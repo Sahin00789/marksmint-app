@@ -1,0 +1,214 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { useNavigate, useLocation, useOutlet } from 'react-router-dom';
+import { AnimatePresence } from 'framer-motion';
+import { useAuthStore } from '../stores/auth.store.js';
+import { useUiStore } from '../stores/ui.store.js';
+import { useAcademicYears } from '../hooks/useAcademicYears.js';
+import {
+  ADMIN_NAV_ITEMS,
+  TEACHER_NAV_ITEMS,
+  MOBILE_BOTTOM_NAV_IDS,
+  ADMIN_PROFILE_SCREEN_ITEMS,
+  TEACHER_PROFILE_SCREEN_ITEMS,
+  getSessionsNavItem,
+  type NavItemConfig,
+} from '../constants/nav.js';
+import { DesktopSidenav } from '../components/layout/DesktopSidenav.js';
+import { DesktopTopbar } from '../components/layout/DesktopTopbar.js';
+import { MobileTopbar } from '../components/layout/MobileTopbar.js';
+import { MobileBottomNav } from '../components/layout/MobileBottomNav.js';
+import { HamburgerMenu } from '../components/layout/HamburgerMenu.js';
+import { SecondaryScreenAdapter } from '../components/layout/SecondaryScreenAdapter.js';
+import { AcademicYearSwitcherModal } from '../components/academic/AcademicYearSwitcherModal.js';
+import { PageTransition } from '../components/motion/PageTransition.js';
+import { notifySuccess } from '../utils/toast.js';
+import { useNotificationStore } from '../stores/notification.store.js';
+
+export const WorkspaceLayout: React.FC = () => {
+  const user = useAuthStore((state) => state.user);
+  const school = useAuthStore((state) => state.school);
+  const csrfToken = useAuthStore((state) => state.csrfToken);
+  const clearAuth = useAuthStore((state) => state.clearAuth);
+  const navigate = useNavigate();
+  const location = useLocation();
+  const outlet = useOutlet();
+
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const academicYearModalOpen = useUiStore((state) => state.academicYearModalOpen);
+  const openAcademicYearModal = useUiStore((state) => state.openAcademicYearModal);
+  const closeAcademicYearModal = useUiStore((state) => state.closeAcademicYearModal);
+  const yearsQuery = useAcademicYears(Boolean(user));
+  const activeYear = (yearsQuery.data ?? []).find((year) => year.status === 'ACTIVE') ?? null;
+  const selectedYear = yearsQuery.isLoading
+    ? 'Loading year…'
+    : activeYear
+      ? `${activeYear.name} (Active)`
+      : 'No active year';
+
+  const isAdmin = user?.role === 'SCHOOL_ADMIN';
+  const workspaceKey = isAdmin ? 'schooladmin' : 'teacher';
+  const navItems: NavItemConfig[] = isAdmin ? ADMIN_NAV_ITEMS : TEACHER_NAV_ITEMS;
+  const sessionsItem = getSessionsNavItem(workspaceKey);
+  const profileScreenItems = isAdmin ? ADMIN_PROFILE_SCREEN_ITEMS : TEACHER_PROFILE_SCREEN_ITEMS;
+  const schoolProfilePath = isAdmin ? '/schooladmin/school' : '/teacher/school';
+  const userProfilePath = isAdmin ? '/schooladmin/profile' : '/teacher/profile';
+
+  const highFreqItems = navItems.filter((i) => i.isHighFrequency);
+  const lowFreqItems = navItems.filter((i) => !i.isHighFrequency);
+
+  const mobileTabIds = MOBILE_BOTTOM_NAV_IDS[isAdmin ? 'SCHOOL_ADMIN' : 'TEACHER'];
+  const bottomTabs = mobileTabIds
+    .map((id) => navItems.find((item) => item.id === id))
+    .filter((item): item is NavItemConfig => Boolean(item));
+  const bottomTabIdSet = new Set(bottomTabs.map((item) => item.id));
+  const hamburgerHighFreqItems = highFreqItems.filter((item) => !bottomTabIdSet.has(item.id));
+  const hamburgerLowFreqItems = lowFreqItems.filter((item) => !bottomTabIdSet.has(item.id));
+  const secondaryItems = [
+    ...hamburgerLowFreqItems,
+    sessionsItem,
+    ...profileScreenItems,
+  ];
+  const isSecondaryRoute = secondaryItems.some(
+    (item) =>
+      location.pathname === item.path || location.pathname.startsWith(`${item.path}/`),
+  );
+
+  const activeItem =
+    [...navItems, sessionsItem, ...profileScreenItems].find(
+      (item) =>
+        location.pathname === item.path || location.pathname.startsWith(`${item.path}/`),
+    ) || highFreqItems[0];
+
+  // Remember the last non-secondary screen so "Back" never defaults to Students
+  // when the user arrived from Marks, Classes, or another Management screen.
+  const lastPrimaryPathRef = useRef('');
+  useEffect(() => {
+    if (!isSecondaryRoute) lastPrimaryPathRef.current = `${location.pathname}${location.search}`;
+  }, [isSecondaryRoute, location.pathname, location.search]);
+
+  const pinnedSecondary =
+    activeItem?.id === 'marksheets' || activeItem?.id === 'co-scholastic-records';
+  const defaultSecondaryFallback =
+    activeItem?.id === 'marksheets'
+      ? '/schooladmin/marks'
+      : activeItem?.id === 'co-scholastic-records'
+        ? '/schooladmin/classes'
+        : highFreqItems[0]?.path ?? '/schooladmin/students';
+  // These two screens always return to their parent, even if the user opened
+  // them from Students, so they never auto-bounce back to the roster.
+  const secondaryFallbackPath = pinnedSecondary
+    ? defaultSecondaryFallback
+    : lastPrimaryPathRef.current || defaultSecondaryFallback;
+
+  const handleLogout = async () => {
+    try {
+      await fetch('/api/v1/auth/logout', {
+        method: 'POST',
+        headers: csrfToken ? { 'x-csrf-token': csrfToken } : undefined,
+      });
+    } catch {
+      // ignore
+    }
+    clearAuth();
+    notifySuccess('Signed out successfully.');
+    useNotificationStore.getState().clear();
+    navigate('/auth/login');
+  };
+
+  return (
+    <div className="app-shell h-dvh overflow-hidden bg-[#F6F7F9] lg:h-screen select-none">
+      {/* 1. Desktop Sidenav (Fixed 248px left rail, VidyaSetu style) */}
+      <DesktopSidenav
+        isAdmin={isAdmin}
+        userFullName={user?.fullName || 'User'}
+        userEmail={user?.email || ''}
+        schoolName={school?.name || 'Academic Institution'}
+        schoolDetail={school?.motto || school?.slug || 'Institution'}
+        userDetail={isAdmin ? 'School administrator' : 'Teacher'}
+        schoolProfilePath={schoolProfilePath}
+        userProfilePath={userProfilePath}
+        highFreqItems={highFreqItems}
+        lowFreqItems={lowFreqItems}
+        sessionsItem={sessionsItem}
+        onLogout={handleLogout}
+      />
+
+      {/* 2. Main Viewport Container */}
+      <div className="flex h-dvh flex-col overflow-hidden lg:ml-[248px] lg:h-screen">
+        {/* Desktop Topbar — visible on every desktop screen, including management screens.
+            It already hides itself below lg via `hidden ... lg:flex`. */}
+        <DesktopTopbar
+          schoolName={school?.name || 'MarksMint'}
+          activeItem={activeItem}
+          selectedYear={selectedYear}
+          onYearClick={isAdmin ? openAcademicYearModal : undefined}
+        />
+
+        {/* Mobile Topbar — secondary screens keep their own back header instead. */}
+        {!isSecondaryRoute && (
+          <MobileTopbar
+            schoolName={school?.name || 'MarksMint'}
+            schoolLogoUrl={school?.logoUrl ?? null}
+            drawerOpen={drawerOpen}
+            onToggleDrawer={() => setDrawerOpen((prev) => !prev)}
+            selectedYear={selectedYear}
+            onYearClick={isAdmin ? openAcademicYearModal : undefined}
+          />
+        )}
+
+        {/* Scrollable Page Canvas (only this element scrolls) */}
+        <main
+          className={`flex-1 overflow-y-auto w-full p-4 sm:p-6 md:p-8 ${
+            isSecondaryRoute ? 'pb-8' : 'pb-24'
+          } lg:pb-8`}
+        >
+          <AnimatePresence mode="wait" initial={false}>
+            <PageTransition key={location.pathname}>
+              {isSecondaryRoute && activeItem ? (
+                <SecondaryScreenAdapter
+                  item={activeItem}
+                  fallbackPath={secondaryFallbackPath}
+                  useHistoryBack={!pinnedSecondary}
+                >
+                  {outlet}
+                </SecondaryScreenAdapter>
+              ) : (
+                outlet
+              )}
+            </PageTransition>
+          </AnimatePresence>
+        </main>
+      </div>
+
+      {/* 3. Mobile Bottom Nav — primary tabs only; everything else lives in the hamburger */}
+      {!isSecondaryRoute && <MobileBottomNav primaryItems={bottomTabs} />}
+
+      {/* 4. Mobile Hamburger Drawer */}
+      <HamburgerMenu
+        isAdmin={isAdmin}
+        userFullName={user?.fullName || 'User'}
+        userEmail={user?.email || ''}
+        schoolName={school?.name || 'Academic Institution'}
+        schoolLogoUrl={school?.logoUrl ?? null}
+        schoolDetail={school?.motto || school?.slug || 'Institution'}
+        userDetail={isAdmin ? 'School administrator' : 'Teacher'}
+        schoolProfilePath={schoolProfilePath}
+        userProfilePath={userProfilePath}
+        highFreqItems={hamburgerHighFreqItems}
+        lowFreqItems={hamburgerLowFreqItems}
+        sessionsItem={sessionsItem}
+        open={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        onLogout={handleLogout}
+      />
+
+      {isAdmin && (
+        <AcademicYearSwitcherModal
+          open={academicYearModalOpen}
+          onClose={closeAcademicYearModal}
+        />
+      )}
+
+    </div>
+  );
+};

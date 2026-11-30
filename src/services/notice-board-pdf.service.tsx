@@ -1,0 +1,567 @@
+/**
+ * Frontend PDF generation for the exam-wise, class-wise notice board result
+ * sheet. Only published snapshot rows are passed in; this service never
+ * recalculates marks, percentages or ranks.
+ *
+ * Rendered with @react-pdf/renderer as A4 landscape pages, with the school
+ * header and table heading repeated on every page.
+ */
+
+import { Document, Page, StyleSheet, Text, View, pdf } from '@react-pdf/renderer';
+import type { ReactNode } from 'react';
+import type { SchoolProfile } from '../types/profile.js';
+import type { TabulationRow, TabulationSheet } from '../types/results.js';
+import { PRINT_THEMES } from '../constants/print-themes.js';
+import { PDF_FONT, PDF_FONT_BOLD } from './pdf/print-fonts.js';
+import { layoutScale, printDensity } from './pdf/print-density.js';
+import {
+  SINGLE_DOC_ASSET_PERCENT,
+  scalePercent,
+  yieldToUi,
+  type PdfProgressCallback,
+} from './pdf/pdf-progress.js';
+import {
+  BrandHeader,
+  TitleBand,
+  buildDocumentAssets,
+  clip,
+  dash,
+  scalePdfStyle,
+} from './pdf/pdf-shared.js';
+import type { DocumentSchool } from './pdf/pdf-shared.js';
+
+export interface NoticeBoardPdfData {
+  school: SchoolProfile;
+  examinationName: string;
+  academicYearName: string;
+  className: string;
+  publishedDate: string | null;
+  publicationVersion: number;
+  tabulation: TabulationSheet;
+}
+
+/** Printable notice boards keep the teal palette (never red or pink). */
+const THEME = PRINT_THEMES.noticeBoard;
+const ACCENT = THEME.primary;
+const SOFT = THEME.soft;
+const CONTENT_WIDTH = 841.89 - 56; // A4 landscape minus 28pt margins
+// A4 landscape height minus the page padding, leaving room for the footer.
+const CONTENT_HEIGHT = 595.28 - 24 - 64;
+const HEADER_ALLOWANCE = 125; // brand band + title band + table heading + gaps
+const BASE_ROW_HEIGHT = 27;
+
+/** Taller main-table rows mean fewer students fit on one sheet. */
+function rowsPerPageFor(rowScale: number): number {
+  const rowHeight = BASE_ROW_HEIGHT * rowScale;
+  const available = CONTENT_HEIGHT - HEADER_ALLOWANCE;
+  return Math.max(6, Math.min(14, Math.floor(available / rowHeight)));
+}
+
+type NoticeStyles = typeof styles;
+
+/**
+ * Sparse notice boards change the table's vertical rhythm, not its type size.
+ * The school header and signature footer stay exactly at their base size.
+ */
+function sheetStyles(rowScale: number): NoticeStyles {
+  return {
+    ...styles,
+    tableHeader: scalePdfStyle(styles.tableHeader, rowScale, ['minHeight']),
+    row: scalePdfStyle(styles.row, rowScale, ['minHeight']),
+    cell: scalePdfStyle(styles.cell, rowScale, ['paddingVertical']),
+  };
+}
+
+type TextAlign = 'left' | 'center' | 'right';
+
+interface Column {
+  key: string;
+  label: string;
+  width: number;
+  align: TextAlign;
+  subjectId?: string;
+  compact?: boolean;
+}
+
+const styles = StyleSheet.create({
+  page: {
+    paddingTop: 24,
+    paddingBottom: 64,
+    paddingHorizontal: 28,
+    backgroundColor: '#FFFFFF',
+    fontFamily: PDF_FONT,
+    fontSize: 9,
+    color: '#0F172A',
+  },
+  tableHeader: {
+    flexDirection: 'row',
+    backgroundColor: ACCENT,
+    borderRadius: 3,
+    minHeight: 28,
+    alignItems: 'center',
+    marginTop: 8,
+    borderWidth: 0.6,
+    borderColor: '#0B5F56',
+  },
+  row: {
+    flexDirection: 'row',
+    minHeight: 26,
+    alignItems: 'center',
+    borderBottomColor: '#CBD5E1',
+    borderBottomWidth: 0.6,
+    borderLeftColor: '#CBD5E1',
+    borderLeftWidth: 0.6,
+    borderRightColor: '#CBD5E1',
+    borderRightWidth: 0.6,
+  },
+  rowAlt: {
+    backgroundColor: '#F8FAFC',
+  },
+  cell: {
+    paddingHorizontal: 5,
+    paddingVertical: 4,
+    justifyContent: 'center',
+    borderRightColor: '#CBD5E1',
+    borderRightWidth: 0.5,
+  },
+  headerCell: {
+    borderRightColor: ACCENT,
+    borderRightWidth: 0.5,
+  },
+  cellText: {
+    fontSize: 9,
+    color: '#0F172A',
+  },
+  headerText: {
+    fontFamily: PDF_FONT_BOLD,
+    fontSize: 8.5,
+    color: '#FFFFFF',
+  },
+  headerTextCompact: {
+    fontFamily: PDF_FONT_BOLD,
+    fontSize: 7.5,
+    color: '#FFFFFF',
+  },
+  nameText: {
+    fontFamily: PDF_FONT_BOLD,
+  },
+  rankText: {
+    fontFamily: PDF_FONT_BOLD,
+    color: ACCENT,
+  },
+  obtainedText: {
+    fontFamily: PDF_FONT_BOLD,
+    color: '#0F172A',
+  },
+  fullMarksText: {
+    color: '#94A3B8',
+    fontFamily: PDF_FONT,
+  },
+  absentText: {
+    color: '#B45309',
+    fontFamily: PDF_FONT_BOLD,
+  },
+  emptyText: {
+    fontSize: 10,
+    color: '#64748B',
+    paddingVertical: 16,
+    textAlign: 'center',
+  },
+  footer: {
+    position: 'absolute',
+    left: 28,
+    right: 28,
+    bottom: 18,
+    borderTopColor: '#CBD5E1',
+    borderTopWidth: 0.6,
+    paddingTop: 7,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  footerLeft: {
+    fontSize: 7.5,
+    color: '#64748B',
+    lineHeight: 1.5,
+  },
+  footerRight: {
+    alignItems: 'flex-end',
+    width: 180,
+  },
+  signatureLabel: {
+    fontFamily: PDF_FONT_BOLD,
+    fontSize: 8.5,
+    color: '#334155',
+    marginBottom: 4,
+  },
+  signatureLine: {
+    borderBottomColor: '#64748B',
+    borderBottomWidth: 0.8,
+    width: 150,
+    marginBottom: 4,
+  },
+  footerNote: {
+    fontSize: 7,
+    color: '#64748B',
+    textAlign: 'right',
+  },
+});
+
+function toNumber(value: number | string | null | undefined): number {
+  const parsed = typeof value === 'number' ? value : Number(value);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function schoolAddress(school: SchoolProfile): string | undefined {
+  const address = [
+    school.addressLine1,
+    school.addressLine2,
+    school.block,
+    school.city,
+    school.district,
+    school.state,
+    school.postalCode,
+    school.country,
+  ]
+    .filter(Boolean)
+    .join(', ');
+  return address || undefined;
+}
+
+function toDocumentSchool(school: SchoolProfile): DocumentSchool {
+  return {
+    name: school.name,
+    motto: school.motto,
+    logoUrl: school.logoUrl,
+    address: schoolAddress(school),
+    trustName: school.trustName,
+    affiliatedBoard: school.affiliatedBoard,
+    registrationNumber: school.registrationNumber,
+    udiseCode: school.udiseCode,
+    phone: school.phone,
+    email: school.email,
+    website: school.website,
+    slug: school.slug,
+  };
+}
+
+function qrPayload(data: NoticeBoardPdfData): string {
+  const examYear = [data.examinationName, data.academicYearName].filter(Boolean).join('-');
+  return `${['MarksMint', data.school.name, examYear, data.className].filter(Boolean).join(' > ')}.`;
+}
+
+function subjectHeader(subject: TabulationSheet['subjects'][number], compact: boolean): string {
+  const code = typeof subject.code === 'string' ? subject.code.trim() : '';
+  if (compact && code) return code.toUpperCase();
+  if (!compact) return subject.name.toUpperCase();
+  if (code) return code.toUpperCase();
+  const words = subject.name.trim().split(/\s+/).filter(Boolean);
+  if (words.length > 1) {
+    const initials = words.map((w) => w[0]).join('').toUpperCase();
+    if (initials.length >= 2 && initials.length <= 5) return initials;
+  }
+  return subject.name.toUpperCase().slice(0, 4);
+}
+
+function buildColumns(subjects: TabulationSheet['subjects']): Column[] {
+  const compact = subjects.length > 7;
+  const roomy = subjects.length <= 4;
+  const rollWidth = compact ? 48 : roomy ? 62 : 56;
+  // With few subjects the freed horizontal space belongs to the student name
+  // and the subject columns, not to empty margins.
+  const nameWidth = compact ? 132 : roomy ? 178 : 150;
+  const totalWidth = compact ? 68 : 76;
+  const percentWidth = compact ? 58 : 64;
+  const rankWidth = compact ? 46 : 52;
+  const fixedWidth = rollWidth + nameWidth + totalWidth + percentWidth + rankWidth;
+  const subjectWidth =
+    subjects.length > 0 ? (CONTENT_WIDTH - fixedWidth) / subjects.length : 0;
+
+  return [
+    { key: 'roll', label: 'ROLL', width: rollWidth, align: 'center', compact },
+    { key: 'name', label: 'STUDENT NAME', width: nameWidth, align: 'left', compact },
+    ...subjects.map((subject) => ({
+      key: `subject:${subject.id}`,
+      label: subjectHeader(subject, compact),
+      width: subjectWidth,
+      align: 'center' as const,
+      subjectId: subject.id,
+      compact,
+    })),
+    { key: 'total', label: 'TOTAL', width: totalWidth, align: 'center', compact },
+    { key: 'percent', label: '%', width: percentWidth, align: 'center', compact },
+    { key: 'rank', label: 'RANK', width: rankWidth, align: 'center', compact },
+  ];
+}
+
+function formatMark(row: TabulationRow, subjectId: string): { text: string; muted?: boolean; absent?: boolean } {
+  const mark = row.subjects[subjectId];
+  if (!mark) return { text: '-', muted: true };
+  if (mark.outcome === 'ABSENT') return { text: 'AB', absent: true };
+  if (mark.outcome === 'EXEMPT') return { text: 'EX', muted: true };
+  if (mark.obtained === null || mark.obtained === undefined) return { text: '-', muted: true };
+  return { text: String(toNumber(mark.obtained)) };
+}
+
+function cellContent(row: TabulationRow, column: Column, s: NoticeStyles): ReactNode {
+  if (column.subjectId) {
+    const mark = formatMark(row, column.subjectId);
+    if (mark.absent) return <Text style={s.absentText}>{mark.text}</Text>;
+    if (mark.muted) return <Text style={s.fullMarksText}>{mark.text}</Text>;
+    return <Text style={s.obtainedText}>{mark.text}</Text>;
+  }
+
+  switch (column.key) {
+    case 'roll':
+      return <Text style={s.obtainedText}>{clip(row.rollNumber, 10)}</Text>;
+    case 'name':
+      return <Text style={[s.cellText, s.nameText]}>{clip(row.studentName, Math.floor(column.width / 5.2))}</Text>;
+    case 'total':
+      return (
+        <Text>
+          <Text style={s.obtainedText}>{toNumber(row.totalObtained)}</Text>
+          <Text style={s.fullMarksText}>/{toNumber(row.totalFull)}</Text>
+        </Text>
+      );
+    case 'percent':
+      return <Text style={s.obtainedText}>{`${toNumber(row.percentage).toFixed(2)}%`}</Text>;
+    case 'rank':
+      return <Text style={s.rankText}>{row.rank ? `#${row.rank}` : '-'}</Text>;
+    default:
+      return <Text style={s.cellText}>-</Text>;
+  }
+}
+
+function TableCell({
+  column,
+  children,
+  header = false,
+  s,
+}: {
+  column: Column;
+  children: ReactNode;
+  header?: boolean;
+  s: NoticeStyles;
+}) {
+  const alignItems =
+    column.align === 'left' ? 'flex-start' : column.align === 'right' ? 'flex-end' : 'center';
+  const compact = Boolean(column.compact);
+
+  return (
+    <View
+      style={[
+        s.cell,
+        header ? s.headerCell : undefined,
+        { width: column.width, alignItems, paddingHorizontal: compact ? 3 : 5 },
+      ]}
+    >
+      {header ? (
+        <Text style={compact ? s.headerTextCompact : s.headerText}>{children}</Text>
+      ) : (
+        children
+      )}
+    </View>
+  );
+}
+
+function chunkRows(rows: TabulationRow[], size: number): TabulationRow[][] {
+  if (rows.length === 0) return [[]];
+  const chunks: TabulationRow[][] = [];
+  for (let index = 0; index < rows.length; index += size) {
+    chunks.push(rows.slice(index, index + size));
+  }
+  return chunks;
+}
+
+function NoticeBoardPage({
+  data,
+  columns,
+  rows,
+  pageNumber,
+  pageCount,
+  logoDataUrl,
+  qrDataUrl,
+  rowScale,
+}: {
+  data: NoticeBoardPdfData;
+  columns: Column[];
+  rows: TabulationRow[];
+  pageNumber: number;
+  pageCount: number;
+  logoDataUrl?: string;
+  qrDataUrl?: string;
+  rowScale: number;
+}) {
+  const school = toDocumentSchool(data.school);
+  const published = data.publishedDate ? String(data.publishedDate).slice(0, 10) : '-';
+  const s = sheetStyles(rowScale);
+
+  return (
+    <Page size="A4" orientation="landscape" style={s.page}>
+      <BrandHeader
+        school={school}
+        accent={ACCENT}
+        soft={SOFT}
+        logoDataUrl={logoDataUrl}
+        qrDataUrl={qrDataUrl}
+        qrSeed={qrPayload(data)}
+        badges={[
+          { label: 'Run by', value: dash(data.school.trustName, '—') },
+          { label: 'Board', value: dash(data.school.affiliatedBoard, '—') },
+          { label: 'Reg. no.', value: dash(data.school.registrationNumber, '—') },
+          { label: 'UDISE', value: dash(data.school.udiseCode, '—') },
+        ]}
+      />
+
+      <TitleBand
+        title={`${data.examinationName} - ${data.className}`}
+        subtitle={`Academic Year ${dash(data.academicYearName)} · Published Result Notice Board`}
+        accent={ACCENT}
+        soft={SOFT}
+        subtitleAsPill
+      />
+
+      <View style={s.tableHeader}>
+        {columns.map((column) => (
+          <TableCell key={column.key} column={column} header s={s}>
+            {clip(column.label, Math.max(4, Math.floor(column.width / (column.compact ? 4.2 : 5.2))))}
+          </TableCell>
+        ))}
+      </View>
+
+      {rows.length === 0 ? (
+        <Text style={s.emptyText}>No students in the published result for this class.</Text>
+      ) : (
+        rows.map((row, index) => (
+          <View
+            key={row.studentId}
+            wrap={false}
+            style={[s.row, index % 2 === 1 ? s.rowAlt : undefined]}
+          >
+            {columns.map((column) => (
+              <TableCell key={column.key} column={column} s={s}>
+                {cellContent(row, column, s)}
+              </TableCell>
+            ))}
+          </View>
+        ))
+      )}
+
+      <View style={s.footer} fixed>
+        <View>
+          <Text style={s.footerLeft}>
+            {`Published snapshot - Version ${data.publicationVersion} - Issued ${published} - MarksMint`}
+          </Text>
+          <Text style={s.footerLeft}>
+            {`Notice board display: ${data.className} - ${data.examinationName} - ${data.academicYearName}  |  Page ${pageNumber} of ${pageCount}`}
+          </Text>
+        </View>
+        <View style={s.footerRight}>
+          <Text style={s.signatureLabel}>Principal / Authorised Officer</Text>
+          <View style={s.signatureLine} />
+          <Text style={s.footerNote}>Verify against the published result before display.</Text>
+        </View>
+      </View>
+    </Page>
+  );
+}
+
+function NoticeBoardDocument({
+  data,
+  logoDataUrl,
+  qrDataUrl,
+}: {
+  data: NoticeBoardPdfData;
+  logoDataUrl?: string;
+  qrDataUrl?: string;
+}) {
+  const columns = buildColumns(data.tabulation.subjects);
+  // One examination, no per-subject evaluation columns on a notice board.
+  const { scale } = printDensity(data.tabulation.subjects.length, 0, 1);
+  const rowScale = layoutScale(scale, data.tabulation.subjects.length, 8);
+  const rowsPerPage = rowsPerPageFor(rowScale);
+  const pages = chunkRows(data.tabulation.rows, rowsPerPage);
+
+  return (
+    <Document
+      title={`${data.examinationName} - ${data.className} - ${data.academicYearName}`}
+      author={data.school.name}
+      subject={`${data.examinationName} published result`}
+      creator="MarksMint"
+    >
+      {pages.map((rows, index) => (
+        <NoticeBoardPage
+          key={`page-${index}`}
+          data={data}
+          columns={columns}
+          rows={rows}
+          pageNumber={index + 1}
+          pageCount={pages.length}
+          logoDataUrl={logoDataUrl}
+          qrDataUrl={qrDataUrl}
+          rowScale={rowScale}
+        />
+      ))}
+    </Document>
+  );
+}
+
+/** Progress split: 0–40% logo / QR assets, 40–100% A4 page layout. */
+export async function generateNoticeBoardPdfBlob(
+  data: NoticeBoardPdfData,
+  onProgress?: PdfProgressCallback,
+): Promise<Blob> {
+  onProgress?.(0);
+  const assets = await buildDocumentAssets(
+    {
+      logoUrl: data.school.logoUrl,
+      qrPayload: qrPayload(data),
+      qrColor: ACCENT,
+      qrCornerColor: THEME.qrCorner,
+    },
+    (percent) => onProgress?.(scalePercent(percent, SINGLE_DOC_ASSET_PERCENT)),
+  );
+  onProgress?.(SINGLE_DOC_ASSET_PERCENT);
+  await yieldToUi();
+  const blob = await pdf(
+    <NoticeBoardDocument data={data} logoDataUrl={assets.logoDataUrl} qrDataUrl={assets.qrDataUrl} />,
+  ).toBlob();
+  onProgress?.(100);
+  await yieldToUi();
+  return blob;
+}
+
+function pdfFilename(data: NoticeBoardPdfData): string {
+  const slug = (value: string): string =>
+    value
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '')
+      .slice(0, 50) || 'result';
+  return `notice-board-${slug(data.examinationName)}-${slug(data.className)}-${slug(data.academicYearName)}.pdf`;
+}
+
+export async function downloadNoticeBoardPdf(
+  data: NoticeBoardPdfData,
+  onProgress?: PdfProgressCallback,
+): Promise<void> {
+  const blob = await generateNoticeBoardPdfBlob(data, onProgress);
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = pdfFilename(data);
+  document.body.appendChild(anchor);
+  anchor.click();
+  document.body.removeChild(anchor);
+  window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+export async function openNoticeBoardPdf(
+  data: NoticeBoardPdfData,
+  onProgress?: PdfProgressCallback,
+): Promise<void> {
+  const blob = await generateNoticeBoardPdfBlob(data, onProgress);
+  const url = URL.createObjectURL(blob);
+  const printWindow = window.open(url, '_blank');
+  if (!printWindow) URL.revokeObjectURL(url);
+  else window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}

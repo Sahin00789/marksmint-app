@@ -1,0 +1,722 @@
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { ClipboardList, Download, FileText, Printer } from 'lucide-react';
+import { ClassSelectorCard } from '../../../components/academic/ClassSelectorCard.js';
+import { ExamSelectorCard } from '../../../components/academic/ExamSelectorCard.js';
+import { Button } from '../../../components/ui/Button.js';
+import { EmptyState, ErrorBanner, LoadingState, Pill } from '../../../components/ui/Feedback.js';
+import { Modal } from '../../../components/ui/Modal.js';
+import { PageHeader } from '../../../components/ui/PageHeader.js';
+import { TaskProgressLoader } from '../../../components/ui/TaskProgressLoader.js';
+import { FlowGuide } from '../../../components/ui/FlowGuide.js';
+import { SCREEN_ACCENTS } from '../../../constants/nav.js';
+import { useActiveAcademicYear } from '../../../hooks/useAcademicYears.js';
+import type { NoticeBoardPdfData } from '../../../services/notice-board-pdf.service.js';
+import type { MarksheetPdfData } from '../../../services/pdf/marksheet-pdf.service.js';
+import { classApi } from '../../../services/endpoints/academic.api.js';
+import { coScholasticApi } from '../../../services/endpoints/co-scholastic.api.js';
+import { examApi } from '../../../services/endpoints/exams.api.js';
+import { marksApi } from '../../../services/endpoints/marks.api.js';
+import { marksheetsApi } from '../../../services/endpoints/marksheets.api.js';
+import { resultsApi } from '../../../services/endpoints/results.api.js';
+import { schoolApi } from '../../../services/endpoints/school.api.js';
+import { studentApi } from '../../../services/endpoints/students.api.js';
+import { useAuthStore } from '../../../stores/auth.store.js';
+import { useSelectionStore } from '../../../stores/selection.store.js';
+import type { ExamSummary, PageEnvelope } from '../../../types/domain.js';
+import type { MarksheetScope, StudentMarksheet } from '../../../types/marksheets.js';
+import { buildStudentMarksheets } from '../../../utils/student-marksheets.js';
+import { notifyError, notifySuccess } from '../../../utils/toast.js';
+import { MarksheetCardPreview } from '../components/MarksheetCardPreview.js';
+import { NoticeBoardResultModal } from '../components/NoticeBoardResultModal.js';
+
+const OVERALL_SELECTION_ID = 'OVERALL';
+
+type PdfTask = 'marksheet' | 'all' | 'notice' | null;
+
+const MarksheetPdfPreview = lazy(async () => {
+  const module = await import('../../../services/pdf/marksheet-pdf.service.js');
+  return { default: module.MarksheetPdfPreview };
+});
+
+async function fetchAllPages<T>(
+  fetchPage: (page: number) => Promise<PageEnvelope<T>>,
+): Promise<T[]> {
+  const first = await fetchPage(1);
+  const items = [...first.data];
+  for (let page = 2; page <= first.meta.totalPages; page += 1) {
+    const next = await fetchPage(page);
+    items.push(...next.data);
+  }
+  return items;
+}
+
+function PrintContextTile({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-xl border border-[#E2E8F0] bg-gradient-to-b from-white to-[#F8FAFC] px-3 py-2.5 shadow-xs">
+      <p className="text-[10px] font-bold uppercase tracking-wider text-[#94A3B8]">{label}</p>
+      <p className="mt-1 truncate text-xs font-bold text-[#0F172A]" title={value}>
+        {value}
+      </p>
+    </div>
+  );
+}
+
+export function MarksheetsPage() {
+  const school = useAuthStore((state) => state.school);
+  const { year: activeYear } = useActiveAcademicYear();
+  const rememberedExamId = useSelectionStore((state) => state.examId);
+  const rememberedClassId = useSelectionStore((state) => state.classId);
+  const setRememberedExamId = useSelectionStore((state) => state.setExamId);
+  const setRememberedClassId = useSelectionStore((state) => state.setClassId);
+
+  const [classId, setClassId] = useState(rememberedClassId);
+  const [examId, setExamId] = useState(rememberedExamId ?? OVERALL_SELECTION_ID);
+  const [previewStudentId, setPreviewStudentId] = useState<string | null>(null);
+  const [printAllOpen, setPrintAllOpen] = useState(false);
+  const [noticeOpen, setNoticeOpen] = useState(false);
+  const [noticeLoading, setNoticeLoading] = useState(false);
+  const [noticePdfBusy, setNoticePdfBusy] = useState(false);
+  const [noticeError, setNoticeError] = useState<unknown>(null);
+  const [noticeData, setNoticeData] = useState<NoticeBoardPdfData | null>(null);
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const [pdfTask, setPdfTask] = useState<PdfTask>(null);
+  const [pdfProgress, setPdfProgress] = useState(0);
+  const [pdfError, setPdfError] = useState<unknown>(null);
+
+  const scope: MarksheetScope = examId === OVERALL_SELECTION_ID ? 'OVERALL' : 'EXAM';
+
+  const classesQuery = useQuery({
+    queryKey: ['classes', 'ACTIVE'],
+    queryFn: () => classApi.list('ACTIVE'),
+    staleTime: 5 * 60_000,
+  });
+
+  const schoolProfileQuery = useQuery({
+    queryKey: ['school-profile'],
+    queryFn: schoolApi.getProfile,
+    staleTime: 5 * 60_000,
+  });
+
+  const examsQuery = useQuery({
+    queryKey: ['examinations', 'marksheets', activeYear?.id ?? 'all'],
+    queryFn: () => examApi.list({ academicYearId: activeYear?.id }),
+    staleTime: 30_000,
+  });
+
+  const classes = classesQuery.data ?? [];
+  const exams: ExamSummary[] = examsQuery.data ?? [];
+  const schoolProfile = schoolProfileQuery.data;
+  const schoolAddress = [
+    schoolProfile?.addressLine1,
+    schoolProfile?.addressLine2,
+    schoolProfile?.block,
+    schoolProfile?.city,
+    schoolProfile?.district,
+    schoolProfile?.state,
+    schoolProfile?.postalCode,
+    schoolProfile?.country,
+  ]
+    .filter(Boolean)
+    .join(', ');
+  const examOptions = useMemo(
+    () => [
+      { id: OVERALL_SELECTION_ID, name: 'Overall (Annual)' },
+      ...exams.map((exam) => ({ id: exam.id, name: exam.name, status: exam.status })),
+    ],
+    [exams],
+  );
+
+  useEffect(() => {
+    if (scope === 'OVERALL') return;
+    if (exams.length === 0) {
+      setExamId(OVERALL_SELECTION_ID);
+      return;
+    }
+    const exists = exams.some((exam) => exam.id === examId);
+    if (exists) return;
+    const preferred =
+      exams.find((exam) => exam.id === rememberedExamId) ??
+      exams.find((exam) => exam.status === 'UNLOCKED') ??
+      exams[0];
+    if (preferred) setExamId(preferred.id);
+  }, [scope, examId, exams, rememberedExamId]);
+
+  useEffect(() => {
+    if (examId !== OVERALL_SELECTION_ID) setRememberedExamId(examId);
+  }, [examId, setRememberedExamId]);
+
+  useEffect(() => {
+    if (classId) setRememberedClassId(classId);
+  }, [classId, setRememberedClassId]);
+
+  useEffect(() => {
+    setPreviewStudentId(null);
+    setPrintAllOpen(false);
+    setNoticeOpen(false);
+    setNoticeLoading(false);
+    setNoticePdfBusy(false);
+    setNoticeError(null);
+    setNoticeData(null);
+    setPdfError(null);
+  }, [scope, examId, classId]);
+
+  const marksheetsQuery = useQuery({
+    queryKey: ['marksheets', 'student-sheet-context', { classId, academicYearId: activeYear?.id }],
+    queryFn: () =>
+      fetchAllPages((page) =>
+        marksApi.list({
+          classId: classId || undefined,
+          academicYearId: activeYear?.id,
+          page,
+          pageSize: 100,
+        }),
+      ),
+    enabled: Boolean(classId),
+    staleTime: 15_000,
+  });
+
+  const studentsQuery = useQuery({
+    queryKey: ['students', 'student-sheets', { classId, academicYearId: activeYear?.id }],
+    queryFn: () =>
+      fetchAllPages((page) =>
+        studentApi.list({
+          academicYearId: activeYear?.id,
+          classId,
+          status: 'ACTIVE',
+          sort: 'rollNumber',
+          page,
+          pageSize: 100,
+        }),
+      ),
+    enabled: Boolean(classId),
+    staleTime: 15_000,
+  });
+
+  const coScholasticQuery = useQuery({
+    queryKey: [
+      'co-scholastic-records',
+      'marksheets',
+      { classId, academicYearId: activeYear?.id },
+    ],
+    queryFn: () => coScholasticApi.listRecords(classId, activeYear!.id),
+    // Co-scholastic grades are annual and exam-independent: only the overall sheet uses them.
+    enabled: scope === 'OVERALL' && Boolean(classId && activeYear?.id),
+    staleTime: 15_000,
+  });
+
+  const marksheets = marksheetsQuery.data ?? [];
+  const selectedExam = useMemo(() => exams.find((exam) => exam.id === examId), [exams, examId]);
+  const selectedClass = useMemo(
+    () => classes.find((item) => item.id === classId),
+    [classes, classId],
+  );
+
+  const examNames = useMemo(
+    () =>
+      new Map([
+        ...exams.map((exam) => [exam.id, exam.name] as const),
+        [OVERALL_SELECTION_ID, 'Overall (Annual)'] as const,
+      ]),
+    [exams],
+  );
+  const subjectNames = useMemo(
+    () => new Map(marksheets.map((marksheet) => [marksheet.subjectId, marksheet.subjectName])),
+    [marksheets],
+  );
+  const previewsReady =
+    Boolean(classId) &&
+    studentsQuery.data !== undefined &&
+    (scope === 'EXAM' ? Boolean(examId) : true);
+
+  const previewsQuery = useQuery({
+    queryKey: [
+      'student-marksheets',
+      'previews',
+      {
+        scope,
+        examId: scope === 'EXAM' ? examId : undefined,
+        classId,
+        academicYearId: activeYear?.id,
+      },
+    ],
+    queryFn: async () => {
+      if (scope === 'EXAM') {
+        return [await marksheetsApi.printExam(examId, classId!, activeYear?.id)];
+      }
+      return [await marksheetsApi.printOverall(classId!, activeYear?.id)];
+    },
+    enabled: previewsReady,
+    staleTime: 15_000,
+  });
+
+  const sheets = useMemo(
+    () =>
+      buildStudentMarksheets({
+        students: studentsQuery.data ?? [],
+        previews: previewsQuery.data ?? [],
+        examNames,
+        subjectNames,
+        className: selectedClass?.name ?? marksheets[0]?.className ?? '',
+      }),
+    [
+      studentsQuery.data,
+      previewsQuery.data,
+      examNames,
+      subjectNames,
+      selectedClass?.name,
+      marksheets,
+    ],
+  );
+
+  const previewSheet = sheets.find((sheet) => sheet.studentId === previewStudentId) ?? null;
+  const scopeTitle =
+    scope === 'EXAM'
+      ? (selectedExam?.name ?? 'Examination')
+      : 'Overall (Annual)';
+
+  const buildPdfData = (sheet: StudentMarksheet): MarksheetPdfData => ({
+    school: {
+      name: school?.name ?? 'MarksMint School',
+      motto: school?.motto,
+      slug: school?.slug,
+      logoUrl: schoolProfile?.logoUrl,
+      address: schoolAddress || undefined,
+      trustName: schoolProfile?.trustName,
+      affiliatedBoard: schoolProfile?.affiliatedBoard,
+      registrationNumber: schoolProfile?.registrationNumber,
+      udiseCode: schoolProfile?.udiseCode,
+      phone: schoolProfile?.phone,
+      email: schoolProfile?.email,
+      website: schoolProfile?.website,
+    },
+    sheet,
+    scope,
+    sheetTitle: scopeTitle,
+    academicYear: activeYear?.name ?? '',
+    coScholastic: (scope === 'OVERALL' ? (coScholasticQuery.data ?? []) : [])
+      .filter((record) => record.studentId === sheet.studentId)
+      .map((record) => ({ name: record.activityName, grade: record.grade }))
+      .sort((a, b) => a.name.localeCompare(b.name)),
+    publishedDate: new Date().toISOString().slice(0, 10),
+  });
+
+  const reportPdfProgress = (percent: number) => setPdfProgress(percent);
+
+  const pdfProgressCopy = (() => {
+    if (pdfTask === 'notice') {
+      return {
+        title: 'Preparing notice board sheet',
+        label:
+          pdfProgress < 40
+            ? 'Preparing the school header and verification QR…'
+            : 'Building the A4 landscape pages…',
+      };
+    }
+    if (pdfTask === 'all') {
+      return {
+        title: 'Preparing all marksheets',
+        label:
+          pdfProgress < 65
+            ? 'Generating student QR codes and images…'
+            : 'Building the combined PDF…',
+      };
+    }
+    return {
+      title: 'Preparing marksheet',
+      label:
+        pdfProgress < 40
+          ? 'Preparing the school logo, photo and QR…'
+          : 'Building the A4 PDF…',
+    };
+  })();
+
+  const handlePdfAction = async (action: 'download' | 'print', sheet: StudentMarksheet) => {
+    setPdfError(null);
+    setPdfBusy(true);
+    setPdfTask('marksheet');
+    setPdfProgress(0);
+    const target = action === 'print' ? window.open('', '_blank') : null;
+    const data = buildPdfData(sheet);
+    try {
+      const service = await import('../../../services/pdf/marksheet-pdf.service.js');
+      if (action === 'download') await service.downloadMarksheetPdf(data, reportPdfProgress);
+      else await service.openMarksheetPdf(data, target, reportPdfProgress);
+      notifySuccess(action === 'download' ? 'Marksheet downloaded.' : 'Marksheet opened for printing.');
+    } catch (error) {
+      target?.close();
+      setPdfError(error);
+      notifyError(error, 'Could not generate marksheet PDF.');
+    } finally {
+      setPdfBusy(false);
+      setPdfTask(null);
+    }
+  };
+
+  const handlePrintAll = async () => {
+    setPdfError(null);
+    setPdfBusy(true);
+    setPdfTask('all');
+    setPdfProgress(0);
+    const target = window.open('', '_blank');
+    try {
+      const service = await import('../../../services/pdf/marksheet-pdf.service.js');
+      await service.openAllMarksheetsPdf(sheets.map(buildPdfData), target, reportPdfProgress);
+      setPrintAllOpen(false);
+      notifySuccess('Marksheets opened for printing.');
+    } catch (error) {
+      target?.close();
+      setPdfError(error);
+      notifyError(error, 'Could not generate marksheets.');
+    } finally {
+      setPdfBusy(false);
+      setPdfTask(null);
+    }
+  };
+
+  const loadNoticeBoardSheet = async () => {
+    if (!activeYear || !classId || examId === OVERALL_SELECTION_ID) return;
+    setNoticeOpen(true);
+    setNoticeLoading(true);
+    setNoticeError(null);
+    setNoticeData(null);
+    try {
+      const publications = await resultsApi.listPublications({
+        academicYearId: activeYear.id,
+        publicationType: 'EXAM_CLASS',
+        examinationId: examId,
+        classId,
+        status: 'PUBLISHED',
+      });
+      const publication = publications.find(
+        (item) => item.id && item.status === 'PUBLISHED' && item.publicationType === 'EXAM_CLASS',
+      );
+      if (!publication?.id) {
+        throw new Error(
+          'No published result is available for this examination and class. Publish the result first.',
+        );
+      }
+      const tabulation = await resultsApi.tabulation(publication.id);
+      const schoolProfile = schoolProfileQuery.data ?? (await schoolApi.getProfile());
+      setNoticeData({
+        school: schoolProfile,
+        examinationName: publication.examinationName ?? selectedExam?.name ?? 'Examination',
+        academicYearName: activeYear.name,
+        className: publication.className ?? selectedClass?.name ?? '',
+        publishedDate: publication.lastPublishedAt ?? publication.publishedAt ?? null,
+        publicationVersion: tabulation.version || publication.currentVersion,
+        tabulation,
+      });
+    } catch (error) {
+      setNoticeError(error);
+    } finally {
+      setNoticeLoading(false);
+    }
+  };
+
+  const handleNoticePdfAction = async (action: 'download' | 'open') => {
+    if (!noticeData || noticePdfBusy) return;
+    setNoticePdfBusy(true);
+    setPdfTask('notice');
+    setPdfProgress(0);
+    try {
+      const { downloadNoticeBoardPdf, openNoticeBoardPdf } = await import(
+        '../../../services/notice-board-pdf.service.js'
+      );
+      if (action === 'download')
+        await downloadNoticeBoardPdf(noticeData, reportPdfProgress);
+      else await openNoticeBoardPdf(noticeData, reportPdfProgress);
+    } finally {
+      setNoticePdfBusy(false);
+      setPdfTask(null);
+    }
+  };
+
+  const isLoading =
+    classesQuery.isLoading ||
+    examsQuery.isLoading ||
+    (Boolean(classId) && (studentsQuery.isLoading || marksheetsQuery.isLoading || previewsQuery.isLoading));
+
+  return (
+    <div className="space-y-6">
+      <div className="no-print">
+        <PageHeader
+          title="Marksheets"
+          description="Student-wise marksheets for the selected class and examination, or a consolidated annual report with co-scholastic grades."
+          breadcrumbs={[{ label: 'Academic Records' }, { label: 'Marksheets' }]}
+          icon={FileText}
+          iconAccent={SCREEN_ACCENTS.marksheets}
+        />
+      </div>
+
+      <div className="no-print">
+        <FlowGuide
+          steps={[
+            { label: 'Choose a scope', detail: 'Select an examination or annual overall view, then a class.' },
+            { label: 'Review a sheet', detail: 'Open a student’s marksheet to see finalised marks without browser recalculation.' },
+            { label: 'Check the class', detail: 'Search the roster for incomplete sheets before release or printing.' },
+            { label: 'Print or export', detail: 'Preview the marksheet, print it, or share a notice-board summary.' },
+          ]}
+          note="Co-scholastic grades appear on annual sheets and stay outside academic marks and results."
+        />
+      </div>
+
+      <div className="no-print">
+        <ExamSelectorCard
+          exams={examOptions}
+          value={examId}
+          onChange={setExamId}
+          label="Report"
+          allowAll={false}
+          loading={examsQuery.isLoading}
+          ariaLabel="Select examination or overall report"
+        />
+      </div>
+
+      <div className="no-print">
+        <ClassSelectorCard
+          classes={classes}
+          value={classId}
+          onChange={setClassId}
+          label="Select Class"
+          allowAll={false}
+          loading={classesQuery.isLoading}
+        />
+      </div>
+
+      {scope === 'EXAM' && (
+        <div className="no-print flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#CCFBF1] bg-gradient-to-r from-[#F0FDFA] to-white px-4 py-3">
+          <div>
+            <p className="text-xs font-bold text-[#0F766E]">Notice board result sheet</p>
+            <p className="mt-0.5 text-[11px] text-[#64748B]">
+              Published results only — class-wise A4 landscape pages with school header, subjects,
+              totals, percentage and ranks.
+            </p>
+          </div>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => void loadNoticeBoardSheet()}
+            disabled={!classId || !examId}
+          >
+            <FileText className="h-3.5 w-3.5" /> Generate sheet
+          </Button>
+        </div>
+      )}
+
+      {scope === 'EXAM' && !examId && (
+        <EmptyState
+          title="Select an examination"
+          description="Choose an examination above to view student marksheets."
+          icon={ClipboardList}
+        />
+      )}
+
+      {!classId && (
+        <EmptyState
+          title="Select a class"
+          description="Choose a class above to load its student marksheets."
+          icon={ClipboardList}
+        />
+      )}
+
+      {classId && (
+        <>
+          {isLoading && <LoadingState label="Loading student marksheets…" />}
+          {studentsQuery.error && (
+            <ErrorBanner
+              error={studentsQuery.error}
+              title="Could not load the student roster"
+              onRetry={() => void studentsQuery.refetch()}
+            />
+          )}
+          {marksheetsQuery.error && (
+            <ErrorBanner
+              error={marksheetsQuery.error}
+              title="Could not load marksheet context"
+              onRetry={() => void marksheetsQuery.refetch()}
+            />
+          )}
+          {previewsQuery.error && (
+            <ErrorBanner
+              error={previewsQuery.error}
+              title="Could not calculate student results"
+              onRetry={() => void previewsQuery.refetch()}
+            />
+          )}
+
+          {!isLoading &&
+            !studentsQuery.error &&
+            !marksheetsQuery.error &&
+            !previewsQuery.error &&
+            scope === 'OVERALL' &&
+            previewsQuery.data?.[0]?.rows.length === 0 && (
+              <EmptyState
+                title="No published overall result"
+                description="Publish the overall class result first; printable marksheets are prepared from the published snapshot."
+                icon={ClipboardList}
+              />
+            )}
+
+          {!isLoading &&
+            !studentsQuery.error &&
+            !marksheetsQuery.error &&
+            !previewsQuery.error &&
+            previewsQuery.data !== undefined &&
+            sheets.length === 0 && (
+              <EmptyState
+                title="No students found"
+                description="No active students are placed in this class for the selected academic year."
+                icon={ClipboardList}
+              />
+            )}
+
+          {!isLoading &&
+            !studentsQuery.error &&
+            !marksheetsQuery.error &&
+            !previewsQuery.error &&
+            previewsQuery.data !== undefined &&
+            sheets.length > 0 && (
+              <MarksheetCardPreview
+                sheets={sheets}
+                scope={scope}
+                coScholasticRecords={scope === 'OVERALL' ? (coScholasticQuery.data ?? []) : []}
+                onOpenStudent={(sheet) => setPreviewStudentId(sheet.studentId)}
+                onPrintAll={() => setPrintAllOpen(true)}
+              />
+            )}
+        </>
+      )}
+
+      <Modal
+        open={Boolean(previewSheet)}
+        onClose={() => setPreviewStudentId(null)}
+        icon={<FileText className="h-5 w-5" />}
+        title="Student marksheet"
+        description={
+          previewSheet
+            ? `${previewSheet.studentName} — Roll ${previewSheet.rollNumber}`
+            : undefined
+        }
+        size="xl"
+        footer={
+          previewSheet ? (
+            <>
+              <Button variant="outline" onClick={() => setPreviewStudentId(null)}>
+                Back to marksheets
+              </Button>
+              <Button
+                variant="secondary"
+                loading={pdfBusy}
+                onClick={() => void handlePdfAction('print', previewSheet)}
+              >
+                <Printer className="h-3.5 w-3.5" /> Print
+              </Button>
+              <Button loading={pdfBusy} onClick={() => void handlePdfAction('download', previewSheet)}>
+                <Download className="h-3.5 w-3.5" /> Download PDF
+              </Button>
+            </>
+          ) : undefined
+        }
+      >
+        {previewSheet && (
+          <div className="space-y-3">
+            {pdfError ? <ErrorBanner error={pdfError} title="Could not prepare the PDF" /> : null}
+            <p className="text-[11px] text-[#64748B]">
+              A4 portrait preview. Print, download and the PDF shown here are generated from the
+              same document.
+            </p>
+            <Suspense fallback={<LoadingState label="Preparing A4 preview…" />}>
+              <MarksheetPdfPreview data={buildPdfData(previewSheet)} />
+            </Suspense>
+          </div>
+        )}
+      </Modal>
+
+      <Modal
+        open={printAllOpen}
+        onClose={() => setPrintAllOpen(false)}
+        icon={<Printer className="h-5 w-5" />}
+        title="Print all marksheets"
+        description="Confirm the current selection before printing every student as a separate A4 sheet."
+        size="lg"
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setPrintAllOpen(false)}>
+              Back
+            </Button>
+            <Button loading={pdfBusy} onClick={() => void handlePrintAll()}>
+              <Printer className="h-3.5 w-3.5" /> Open PDF for printing ({sheets.length})
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          {pdfError ? <ErrorBanner error={pdfError} title="Could not prepare the PDF" /> : null}
+          <div className="grid gap-3 sm:grid-cols-3">
+            <PrintContextTile label="Selected class" value={selectedClass?.name ?? '—'} />
+            <PrintContextTile
+              label="Selected report"
+              value={scope === 'EXAM' ? (selectedExam?.name ?? 'Examination') : 'Overall (Annual)'}
+            />
+            <PrintContextTile label="Academic year" value={activeYear?.name ?? '—'} />
+          </div>
+
+          <div className="overflow-hidden rounded-xl border border-[#E2E8F0] bg-white">
+            <div className="flex items-center justify-between border-b border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3">
+              <p className="text-xs font-bold text-[#0F172A]">Students to print</p>
+              <Pill tone="info">{sheets.length}</Pill>
+            </div>
+            <div className="max-h-64 divide-y divide-[#EEF2F6] overflow-y-auto">
+              {sheets.map((sheet) => (
+                <div key={sheet.studentId} className="flex items-center justify-between px-4 py-2.5">
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-bold text-[#0F172A]">{sheet.studentName}</p>
+                    <p className="text-[11px] text-[#64748B]">Roll {sheet.rollNumber}</p>
+                  </div>
+                  <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wider text-[#94A3B8]">
+                    {sheet.className}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <p className="text-[11px] leading-relaxed text-[#64748B]">
+            One combined A4 PDF will open in a new tab. Each student gets a separate A4 page for the
+            selected class and {scope === 'EXAM' ? 'examination.' : 'annual academic report.'}
+          </p>
+        </div>
+      </Modal>
+
+      <TaskProgressLoader
+        open={pdfTask !== null}
+        percent={pdfProgress}
+        title={pdfProgressCopy.title}
+        label={pdfProgressCopy.label}
+        message="Preparing the printable document. Keep this window open while we finish."
+        detail={
+          pdfTask === 'all'
+            ? `${sheets.length} A4 marksheets from the selected class.`
+            : pdfTask === 'notice'
+              ? 'A4 landscape sheets from the published result snapshot.'
+              : undefined
+        }
+      />
+
+      <NoticeBoardResultModal
+        open={noticeOpen}
+        loading={noticeLoading}
+        pdfBusy={noticePdfBusy}
+        pdfProgress={pdfTask === 'notice' ? pdfProgress : 0}
+        error={noticeError}
+        data={noticeData}
+        onClose={() => setNoticeOpen(false)}
+        onRetry={() => void loadNoticeBoardSheet()}
+        onDownload={() => void handleNoticePdfAction('download')}
+        onOpenPdf={() => void handleNoticePdfAction('open')}
+      />
+
+    </div>
+  );
+}

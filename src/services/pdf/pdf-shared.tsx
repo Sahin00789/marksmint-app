@@ -1,0 +1,1084 @@
+/**
+ * Shared building blocks for the printable MarksMint documents.
+ *
+ * Both the marksheet and the admit card are rendered with
+ * @react-pdf/renderer from a single component tree, so the on-screen preview,
+ * the browser print action and the downloaded PDF can never drift apart.
+ * Every page is a real A4 portrait page.
+ */
+
+import { Circle, Image, Path, StyleSheet, Svg, Text, View } from '@react-pdf/renderer';
+import { useEffect, useMemo, useState } from 'react';
+import dayjs from 'dayjs';
+import { PDF_FONT, PDF_FONT_BOLD, PDF_FONT_ITALIC } from './print-fonts.js';
+import { createQrDataUrl } from './qr-code.js';
+import type { PdfProgressCallback } from './pdf-progress.js';
+import { monogramFontScale, schoolInitials } from '../../utils/school-initials.js';
+
+/** Scale point-based PDF values (one decimal place) without mutating shared styles. */
+export function pdfScale(value: number, scale = 1): number {
+  return Math.round(value * scale * 10) / 10;
+}
+
+/** Return a copy of a PDF style with selected numeric keys scaled. */
+export function scalePdfStyle<T extends object>(
+  style: T,
+  scale: number,
+  keys: (keyof T & string)[],
+): T {
+  const next = { ...style } as Record<string, unknown>;
+  for (const key of keys) {
+    const value = next[key];
+    if (typeof value === 'number') next[key] = pdfScale(value, scale);
+  }
+  return next as T;
+}
+
+/**
+ * Muted subject tones shared by the marksheet and the admit card.
+ * Optional-but-counted stays close to compulsory; optional-excluded uses a
+ * distinct plum hue. All three stay within the premium ink/slate/teal family.
+ */
+export const SUBJECT_TONES = {
+  compulsory: {
+    color: '#2F3E52',
+    softEven: '#FFFFFF',
+    softOdd: '#EDF1F6',
+    border: '#CBD5E1',
+  },
+  counted: {
+    color: '#3A6B7B',
+    softEven: '#F4F9FA',
+    softOdd: '#E2EEF1',
+    border: '#B9D6DE',
+  },
+  excluded: {
+    color: '#6B5B8A',
+    softEven: '#F6F3FA',
+    softOdd: '#EAE4F2',
+    border: '#D5CBE5',
+  },
+} as const;
+
+/* ------------------------------------------------------------------ */
+/* Types                                                              */
+/* ------------------------------------------------------------------ */
+
+export interface DocumentSchool {
+  name: string;
+  motto?: string | null;
+  logoUrl?: string | null;
+  address?: string | null;
+  trustName?: string | null;
+  affiliatedBoard?: string | null;
+  registrationNumber?: string | null;
+  udiseCode?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  website?: string | null;
+  slug?: string | null;
+}
+
+export interface DocumentAssets {
+  logoDataUrl?: string;
+  photoDataUrl?: string;
+  qrDataUrl?: string;
+}
+
+export interface AssetInput {
+  logoUrl?: string | null;
+  photoUrl?: string | null;
+  qrPayload?: string;
+  qrColor?: string;
+  qrCornerColor?: string;
+}
+
+export interface BadgeItem {
+  label: string;
+  value: string;
+}
+
+export interface InfoItem {
+  label: string;
+  value: string;
+  wide?: boolean;
+  /** Optional explicit width, e.g. '46%', for a fixed two-row identity grid. */
+  width?: string;
+  maxChars?: number;
+}
+
+export interface MetricItem {
+  label: string;
+  value: string;
+  color: string;
+  soft: string;
+}
+
+export interface SignatureItem {
+  label: string;
+  imageUrl?: string | null;
+  name?: string | null;
+}
+
+/* ------------------------------------------------------------------ */
+/* Formatting helpers                                                 */
+/* ------------------------------------------------------------------ */
+
+export function clip(value: string | null | undefined, maxChars: number): string {
+  const safe = String(value ?? '').trim();
+  if (safe.length <= maxChars) return safe;
+  return `${safe.slice(0, Math.max(1, maxChars - 1))}…`;
+}
+
+export function dash(value: string | null | undefined, fallback = '—'): string {
+  const safe = String(value ?? '').trim();
+  return safe || fallback;
+}
+
+export function initials(value: string, fallback = 'MM'): string {
+  return (
+    value
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((part) => part.charAt(0).toUpperCase())
+      .join('') ||
+    fallback
+  );
+}
+
+export function formatDocumentDate(value: string | null | undefined): string {
+  if (!value) return '—';
+  const parsed = dayjs(value);
+  return parsed.isValid() ? parsed.format('DD MMM YYYY') : String(value);
+}
+
+export function formatDocumentTime(value: string | null | undefined): string {
+  if (!value) return '—';
+  const [hourText, minuteText] = String(value).split(':');
+  const hour = Number(hourText);
+  const minute = Number(minuteText);
+  if (Number.isNaN(hour) || Number.isNaN(minute)) return String(value);
+  return `${hour % 12 || 12}:${String(minute).padStart(2, '0')} ${hour >= 12 ? 'PM' : 'AM'}`;
+}
+
+export function formatExamWindow(start: string | null | undefined, end: string | null | undefined): string {
+  const from = formatDocumentDate(start);
+  const to = formatDocumentDate(end);
+  return from === to ? from : `${from} – ${to}`;
+}
+
+/* ------------------------------------------------------------------ */
+/* Async image assets (logos / QR codes)                              */
+/* ------------------------------------------------------------------ */
+
+function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error ?? new Error('Could not read image data'));
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function remoteImageToDataUrl(url: string): Promise<string | undefined> {
+  try {
+    const response = await fetch(url, { mode: 'cors' });
+    if (!response.ok) return undefined;
+    const blob = await response.blob();
+    if (!blob.type.startsWith('image/')) return undefined;
+    return await blobToDataUrl(blob);
+  } catch {
+    // A missing/blocked logo must never break document generation.
+    return undefined;
+  }
+}
+
+export async function buildDocumentAssets(
+  input: AssetInput,
+  onProgress?: PdfProgressCallback,
+): Promise<DocumentAssets> {
+  const total =
+    Number(Boolean(input.logoUrl)) +
+    Number(Boolean(input.photoUrl)) +
+    Number(Boolean(input.qrPayload));
+  let completed = 0;
+  const track = <T,>(job: Promise<T>): Promise<T> =>
+    job.finally(() => {
+      completed += 1;
+      if (total > 0) onProgress?.(Math.round((completed / total) * 100));
+    });
+
+  const [logoDataUrl, photoDataUrl, qrDataUrl] = await Promise.all([
+    input.logoUrl ? track(remoteImageToDataUrl(input.logoUrl)) : Promise.resolve(undefined),
+    input.photoUrl ? track(remoteImageToDataUrl(input.photoUrl)) : Promise.resolve(undefined),
+    input.qrPayload
+      ? track(
+          createQrDataUrl(
+            input.qrPayload,
+            input.qrColor ?? '#2F3E52',
+            input.qrCornerColor ?? '#3A6B7B',
+          ),
+        )
+      : Promise.resolve(undefined),
+  ]);
+  return { logoDataUrl, photoDataUrl, qrDataUrl };
+}
+
+/** Preview hook: the PDF viewer re-renders once the optional images are ready. */
+export function useDocumentAssets(input: AssetInput): DocumentAssets {
+  const key = useMemo(
+    () =>
+      JSON.stringify([
+        input.logoUrl ?? '',
+        input.photoUrl ?? '',
+        input.qrPayload ?? '',
+        input.qrColor ?? '',
+        input.qrCornerColor ?? '',
+      ]),
+    [input.logoUrl, input.photoUrl, input.qrPayload, input.qrColor, input.qrCornerColor],
+  );
+  const [assets, setAssets] = useState<DocumentAssets>({});
+
+  useEffect(() => {
+    let active = true;
+    setAssets({});
+    void buildDocumentAssets(JSON.parse(key) as AssetInput).then((next) => {
+      if (active) setAssets(next);
+    });
+    return () => {
+      active = false;
+    };
+  }, [key]);
+
+  return assets;
+}
+
+/* ------------------------------------------------------------------ */
+/* Download / open helpers                                            */
+/* ------------------------------------------------------------------ */
+
+export function downloadPdfBlob(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+/**
+ * Open a generated PDF in a new tab so the browser's own print dialog can be
+ * used. The window is opened synchronously by the caller to avoid pop-up
+ * blockers; if it is blocked we fall back to a download.
+ */
+export function showPdfInWindow(target: Window | null, blob: Blob, filename: string): void {
+  if (!target) {
+    downloadPdfBlob(blob, filename);
+    return;
+  }
+  const url = URL.createObjectURL(blob);
+  target.location.href = url;
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+export function pdfSafeName(value: string): string {
+  return (
+    value
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '')
+      .slice(0, 60) || 'document'
+  );
+}
+
+/** Deterministic visual QR fallback for when canvas export is unavailable. */
+export function qrFallbackMatrix(seed: string, size = 21): boolean[][] {
+  let hash = 2166136261;
+  for (let index = 0; index < seed.length; index += 1) {
+    hash = Math.imul(hash ^ seed.charCodeAt(index), 16777619);
+  }
+  const cells = Array.from({ length: size }, () => Array<boolean>(size).fill(false));
+  for (let y = 0; y < size; y += 1) {
+    for (let x = 0; x < size; x += 1) {
+      hash = (Math.imul(hash, 1664525) + 1013904223) >>> 0;
+      cells[y]![x] = (hash & 7) < 3;
+    }
+  }
+  const finder = (originX: number, originY: number) => {
+    for (let y = -1; y <= 7; y += 1) {
+      for (let x = -1; x <= 7; x += 1) {
+        const row = originY + y;
+        const column = originX + x;
+        if (row < 0 || row >= size || column < 0 || column >= size) continue;
+        const inside = x >= 0 && x <= 6 && y >= 0 && y <= 6;
+        cells[row]![column] =
+          inside &&
+          (x === 0 || x === 6 || y === 0 || y === 6 || (x >= 2 && x <= 4 && y >= 2 && y <= 4));
+      }
+    }
+  };
+  finder(0, 0);
+  finder(size - 7, 0);
+  finder(0, size - 7);
+  return cells;
+}
+
+/* ------------------------------------------------------------------ */
+/* Reusable visual blocks                                             */
+/* ------------------------------------------------------------------ */
+
+/** Small map-pin used at the start of the school address line. */
+function LocationPin({ color, cutout }: { color: string; cutout: string }) {
+  return (
+    <Svg width={7} height={8.4} viewBox="0 0 12 14">
+      <Path
+        d="M6 0.6C3.35 0.6 1.2 2.75 1.2 5.4c0 3.35 4.8 8 4.8 8s4.8-4.65 4.8-8C10.8 2.75 8.65 0.6 6 0.6Z"
+        fill={color}
+      />
+      <Circle cx={6} cy={5.3} r={1.9} fill={cutout} />
+    </Svg>
+  );
+}
+
+export function BrandHeader({
+  school,
+  accent,
+  soft,
+  badges = [],
+  logoDataUrl,
+  qrDataUrl,
+  qrSeed,
+  scale = 1,
+}: {
+  school: DocumentSchool;
+  accent: string;
+  soft: string;
+  badges?: BadgeItem[];
+  logoDataUrl?: string;
+  qrDataUrl?: string;
+  qrSeed?: string;
+  scale?: number;
+}) {
+  const mark = schoolInitials(school.name);
+  const qrSize = Math.round(52 * Math.min(scale, 1.3));
+  const scaled = (value: number) => pdfScale(value, scale);
+  return (
+    <View style={[s.brand, { backgroundColor: accent }]}>
+      <View style={s.brandSide}>
+        {logoDataUrl ? (
+          <Image src={logoDataUrl} style={[s.logo, { width: scaled(46), height: scaled(46) }]} />
+        ) : (
+          <View
+            style={[s.logo, s.monogram, { borderColor: soft, width: scaled(46), height: scaled(46) }]}
+          >
+            <Text
+              style={[
+                s.monogramText,
+                { color: accent, fontSize: scaled(17 * monogramFontScale(mark)) },
+              ]}
+            >
+              {mark}
+            </Text>
+          </View>
+        )}
+      </View>
+
+      <View style={s.brandMain}>
+        <Text style={[s.schoolName, { fontSize: scaled(15) }]}>
+          {clip(school.name.toUpperCase(), Math.round(52 / scale))}
+        </Text>
+        {school.motto ? (
+          <View style={[s.mottoStrip, { backgroundColor: soft }]}>
+            <Text style={[s.mottoQuote, { color: accent, fontSize: scaled(7) }]}>“</Text>
+            <Text style={[s.mottoText, { color: accent, fontSize: scaled(7.6) }]}>
+              {clip(school.motto, Math.round(90 / scale))}
+            </Text>
+            <Text style={[s.mottoQuote, { color: accent, fontSize: scaled(7) }]}>”</Text>
+          </View>
+        ) : null}
+        {school.address ? (
+          <View style={s.addressStrip}>
+            <View style={s.addressPin}>
+              <LocationPin color={soft} cutout={accent} />
+            </View>
+            <Text style={[s.addressText, { color: soft, fontSize: scaled(7.1) }]}>
+              {clip(school.address, Math.round(160 / scale))}
+            </Text>
+          </View>
+        ) : null}
+        {badges.length > 0 ? (
+          <View style={[s.badgeRow, { marginTop: scaled(6) }]}>
+            {badges.map((badge) => (
+              <View
+                key={badge.label}
+                style={[
+                  s.badge,
+                  {
+                    borderColor: soft,
+                    paddingHorizontal: scaled(5),
+                    paddingVertical: scaled(2),
+                  },
+                ]}
+              >
+                <Text style={[s.badgeLabel, { color: accent, fontSize: scaled(5.7) }]}>
+                  {clip(badge.label, 10)}
+                </Text>
+                <Text style={[s.badgeValue, { fontSize: scaled(6.4) }]}>
+                  {clip(badge.value, Math.round(44 / scale))}
+                </Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
+      </View>
+
+      {qrDataUrl || qrSeed ? (
+        <View style={[s.qrBox, { width: qrSize + 10, marginLeft: scaled(8) }]}>
+          <View style={[s.qrFrame, { borderColor: soft, padding: scaled(3) }]}>
+            {qrDataUrl ? (
+              <Image src={qrDataUrl} style={[s.qr, { width: qrSize, height: qrSize }]} />
+            ) : qrSeed ? (
+              <View style={[s.qrMatrix, { width: qrSize, height: qrSize }]}>
+                {qrFallbackMatrix(qrSeed).flatMap((row, rowIndex) =>
+                  row.map((filled, columnIndex) => (
+                    <View
+                      key={`${rowIndex}-${columnIndex}`}
+                      style={[
+                        s.qrCell,
+                        {
+                          width: qrSize / 21,
+                          height: qrSize / 21,
+                          backgroundColor: filled ? accent : '#FFFFFF',
+                        },
+                      ]}
+                    />
+                  )),
+                )}
+              </View>
+            ) : null}
+          </View>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+export function TitleBand({
+  title,
+  subtitle,
+  accent,
+  soft,
+  badge,
+  badgeColor,
+  subtitleAsPill,
+  scale = 1,
+}: {
+  title: string;
+  subtitle?: string;
+  accent: string;
+  soft: string;
+  badge?: string;
+  badgeColor?: string;
+  subtitleAsPill?: boolean;
+  scale?: number;
+}) {
+  const scaled = (value: number) => pdfScale(value, scale);
+  return (
+    <View
+      style={[
+        s.titleBand,
+        {
+          backgroundColor: soft,
+          borderColor: accent,
+          paddingHorizontal: scaled(12),
+          paddingVertical: scaled(8),
+          marginTop: scaled(10),
+        },
+      ]}
+    >
+      <View style={s.titleRow}>
+        <Text style={[s.titleText, { color: accent, fontSize: scaled(12) }]}>
+          {clip(title, Math.round(64 / scale))}
+        </Text>
+        {subtitleAsPill && subtitle ? (
+          <View
+            style={[
+              s.titlePill,
+              {
+                borderColor: accent,
+                paddingHorizontal: scaled(9),
+                paddingVertical: scaled(3),
+              },
+            ]}
+          >
+            <Text style={[s.titlePillText, { color: accent, fontSize: scaled(7.4) }]}>
+              {clip(subtitle, Math.round(52 / scale))}
+            </Text>
+          </View>
+        ) : null}
+        {badge ? (
+          <View
+            style={[
+              s.titleBadge,
+              {
+                backgroundColor: badgeColor ?? accent,
+                paddingHorizontal: scaled(9),
+                paddingVertical: scaled(3),
+              },
+            ]}
+          >
+            <Text style={[s.titleBadgeText, { fontSize: scaled(8) }]}>{clip(badge, 18)}</Text>
+          </View>
+        ) : null}
+      </View>
+      {subtitle && !subtitleAsPill ? (
+        <Text style={[s.titleSubtitle, { fontSize: scaled(8), marginTop: scaled(3) }]}>
+          {clip(subtitle, Math.round(100 / scale))}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+export function SectionTitle({
+  title,
+  right,
+  accent,
+  scale = 1,
+}: {
+  title: string;
+  right?: string;
+  accent: string;
+  scale?: number;
+}) {
+  const scaled = (value: number) => pdfScale(value, scale);
+  return (
+    <View style={[s.sectionTitle, { marginTop: scaled(7), marginBottom: scaled(4) }]}>
+      <View style={[s.sectionBar, { backgroundColor: accent, height: scaled(11) }]} />
+      <Text style={[s.sectionText, { color: accent, fontSize: scaled(9) }]}>{title}</Text>
+      {right ? (
+        <Text style={[s.sectionRight, { fontSize: scaled(7.5) }]}>
+          {clip(right, Math.round(30 / scale))}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+/** Single-line legend with rounded colour swatches for every subject type. */
+export function ColorLegendNote({ scale = 1 }: { scale?: number }) {
+  const scaled = (value: number) => pdfScale(value, Math.min(scale, 1.2));
+  return (
+    <View style={[s.colorNote, { marginTop: scaled(4), flexWrap: scale > 1.15 ? 'wrap' : 'nowrap' }]}>
+      <Text style={[s.colorNoteText, { fontSize: scaled(6.6) }]}>NOTE — </Text>
+      <View
+        style={[
+          s.colorNoteSwatch,
+          { backgroundColor: SUBJECT_TONES.compulsory.color, width: scaled(7), height: scaled(7) },
+        ]}
+      />
+      <Text style={[s.colorNoteText, { fontSize: scaled(6.6) }]}>compulsory subjects</Text>
+      <Text style={[s.colorNoteText, { fontSize: scaled(6.6) }]}>   ·   </Text>
+      <View
+        style={[
+          s.colorNoteSwatch,
+          { backgroundColor: SUBJECT_TONES.counted.color, width: scaled(7), height: scaled(7) },
+        ]}
+      />
+      <Text style={[s.colorNoteText, { fontSize: scaled(6.6) }]}>
+        optional subjects counted in aggregate
+      </Text>
+      <Text style={[s.colorNoteText, { fontSize: scaled(6.6) }]}>   ·   </Text>
+      <View
+        style={[
+          s.colorNoteSwatch,
+          { backgroundColor: SUBJECT_TONES.excluded.color, width: scaled(7), height: scaled(7) },
+        ]}
+      />
+      <Text style={[s.colorNoteText, { fontSize: scaled(6.6) }]}>
+        optional subjects not counted in aggregate
+      </Text>
+    </View>
+  );
+}
+
+export function InfoGrid({ items, scale = 1 }: { items: InfoItem[]; scale?: number }) {
+  const scaled = (value: number) => pdfScale(value, scale);
+  return (
+    <View style={s.infoGrid}>
+      {items.map((item, index) => (
+        <View
+          key={`${item.label}-${index}`}
+          style={[
+            s.infoItem,
+            {
+              width: item.width ?? (item.wide ? '66.66%' : '33.33%'),
+              paddingHorizontal: scaled(9),
+              paddingVertical: scaled(9),
+              minHeight: scaled(39),
+            },
+          ]}
+        >
+          <Text style={[s.infoLabel, { fontSize: scaled(6), marginBottom: scaled(2) }]}>
+            {clip(item.label.toUpperCase(), Math.round(20 / scale))}
+          </Text>
+          <Text style={[s.infoValue, { fontSize: scaled(9.5) }]}>
+            {clip(
+              item.value,
+              Math.round((item.maxChars ?? (item.wide ? 78 : 34)) / scale),
+            )}
+          </Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+export function MetricStrip({ items, scale = 1 }: { items: MetricItem[]; scale?: number }) {
+  const scaled = (value: number) => pdfScale(value, scale);
+  return (
+    <View style={[s.metricRow, { marginTop: scaled(10) }]}>
+      {items.map((item) => (
+        <View
+          key={item.label}
+          style={[
+            s.metric,
+            {
+              backgroundColor: item.soft,
+              borderColor: item.color,
+              paddingVertical: scaled(6),
+              marginRight: scaled(5),
+            },
+          ]}
+        >
+          <Text style={[s.metricLabel, { color: item.color, fontSize: scaled(6) }]}>
+            {clip(item.label.toUpperCase(), Math.round(14 / scale))}
+          </Text>
+          <Text style={[s.metricValue, { color: item.color, fontSize: scaled(11.5) }]}>
+            {clip(item.value, Math.round(13 / scale))}
+          </Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+export function SignatureRow({ items, scale = 1 }: { items: SignatureItem[]; scale?: number }) {
+  const scaled = (value: number) => pdfScale(value, scale);
+  return (
+    <View style={[s.signatureRow, { marginTop: scaled(4) }]}>
+      {items.map((item) => (
+        <View key={item.label} style={[s.signature, { marginRight: scaled(18) }]}>
+          <View style={[s.signatureArea, { height: scaled(18) }]}>
+            {item.imageUrl ? (
+              <Image
+                src={item.imageUrl}
+                style={[s.signatureImage, { maxHeight: scaled(34), maxWidth: scaled(110) }]}
+              />
+            ) : item.name ? (
+              <Text style={[s.signatureName, { fontSize: scaled(9), marginBottom: scaled(2) }]}>
+                {clip(item.name, Math.round(28 / scale))}
+              </Text>
+            ) : null}
+          </View>
+          <View style={[s.signatureLine, { borderBottomWidth: scaled(0.8) }]} />
+          <Text
+            style={[
+              s.signatureLabel,
+              { fontSize: scaled(6.5), marginTop: scaled(3) },
+            ]}
+          >
+            {item.label.toUpperCase()}
+          </Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+export function FooterBand({
+  lines,
+  accent,
+  soft,
+  scale = 1,
+}: {
+  lines: string[];
+  accent: string;
+  soft: string;
+  scale?: number;
+}) {
+  const scaled = (value: number) => pdfScale(value, Math.min(scale, 1.2));
+  return (
+    <View
+      style={[
+        s.footer,
+        {
+          backgroundColor: soft,
+          borderColor: accent,
+          paddingHorizontal: scaled(10),
+          paddingVertical: scaled(6),
+          marginTop: scaled(8),
+        },
+      ]}
+    >
+      {lines.filter(Boolean).map((line) => (
+        <Text key={line} style={[s.footerText, { fontSize: scaled(6.6) }]}>
+          {clip(line, Math.round(300 / scale))}
+        </Text>
+      ))}
+    </View>
+  );
+}
+
+export const docStyles = StyleSheet.create({
+  page: {
+    backgroundColor: '#FFFFFF',
+    color: '#0F172A',
+    fontFamily: PDF_FONT,
+    fontSize: 8,
+    paddingTop: 30,
+    paddingBottom: 28,
+    paddingHorizontal: 26,
+  },
+  topBar: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    width: '100%',
+    height: 7,
+  },
+  bottomBar: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    width: '100%',
+    height: 7,
+  },
+  watermarkCircle: {
+    position: 'absolute',
+    borderRadius: 500,
+    opacity: 0.45,
+  },
+});
+
+const s = StyleSheet.create({
+  brand: {
+    borderRadius: 10,
+    padding: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  brandSide: {
+    width: 52,
+    marginRight: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  logo: {
+    width: 46,
+    height: 46,
+    borderRadius: 9,
+    backgroundColor: '#FFFFFF',
+    objectFit: 'contain',
+    padding: 3,
+  },
+  monogram: {
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  monogramText: {
+    fontFamily: PDF_FONT_BOLD,
+    fontSize: 17,
+  },
+  brandMain: {
+    flex: 1,
+    minWidth: 0,
+  },
+  schoolName: {
+    color: '#FFFFFF',
+    fontFamily: PDF_FONT_BOLD,
+    fontSize: 15,
+    letterSpacing: 0.4,
+    marginBottom: 2,
+  },
+  mottoStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    borderRadius: 2,
+    paddingHorizontal: 4,
+    paddingVertical: 1,
+    marginTop: 2,
+    marginBottom: 2,
+  },
+  mottoQuote: {
+    fontFamily: PDF_FONT_BOLD,
+    fontSize: 7,
+    lineHeight: 1,
+  },
+  mottoText: {
+    fontFamily: PDF_FONT_ITALIC,
+    fontSize: 7.6,
+    lineHeight: 1.1,
+    marginHorizontal: 2,
+  },
+  addressStrip: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+  },
+  addressPin: {
+    width: 8,
+    height: 8.9,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 4,
+  },
+  addressText: {
+    flex: 1,
+    fontSize: 7.1,
+    lineHeight: 1.25,
+  },
+  badgeRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    marginTop: 6,
+  },
+  badge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 0.7,
+    borderRadius: 3,
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 5,
+    paddingVertical: 2,
+    marginRight: 4,
+    marginBottom: 3,
+    maxWidth: 168,
+  },
+  badgeLabel: {
+    fontFamily: PDF_FONT_BOLD,
+    fontSize: 5.7,
+    marginRight: 3,
+  },
+  badgeValue: {
+    color: '#0F172A',
+    fontFamily: PDF_FONT_BOLD,
+    fontSize: 6.4,
+    lineHeight: 1.25,
+  },
+  qrBox: {
+    width: 62,
+    marginLeft: 8,
+    alignItems: 'center',
+  },
+  qrFrame: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1.2,
+    borderRadius: 6,
+    padding: 3,
+  },
+  qr: {
+    width: 52,
+    height: 52,
+  },
+  qrMatrix: {
+    width: 52,
+    height: 52,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+  },
+  qrCell: {
+    width: 52 / 21,
+    height: 52 / 21,
+  },
+  titleBand: {
+    borderWidth: 0.8,
+    borderRadius: 7,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    marginTop: 10,
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  titleText: {
+    fontFamily: PDF_FONT_BOLD,
+    fontSize: 12,
+    letterSpacing: 1,
+  },
+  titleSubtitle: {
+    color: '#475569',
+    fontSize: 8,
+    marginTop: 3,
+  },
+  titleBadge: {
+    borderRadius: 10,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+  },
+  titleBadgeText: {
+    color: '#FFFFFF',
+    fontFamily: PDF_FONT_BOLD,
+    fontSize: 8,
+  },
+  titlePill: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 0.7,
+    borderRadius: 10,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+  },
+  titlePillText: {
+    fontFamily: PDF_FONT_BOLD,
+    fontSize: 7.4,
+    letterSpacing: 0.2,
+  },
+  sectionTitle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 7,
+    marginBottom: 4,
+  },
+  sectionBar: {
+    width: 3,
+    height: 11,
+    borderRadius: 2,
+    marginRight: 6,
+  },
+  sectionText: {
+    fontFamily: PDF_FONT_BOLD,
+    fontSize: 9,
+    letterSpacing: 0.7,
+  },
+  sectionRight: {
+    marginLeft: 'auto',
+    color: '#64748B',
+    fontSize: 7.5,
+  },
+  colorNote: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexWrap: 'nowrap',
+    marginTop: 4,
+  },
+  colorNoteText: {
+    color: '#475569',
+    fontFamily: PDF_FONT_BOLD,
+    fontSize: 6.6,
+    letterSpacing: 0.2,
+  },
+  colorNoteSwatch: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+    marginHorizontal: 3,
+  },
+  infoGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    borderWidth: 0.7,
+    borderColor: '#E2E8F0',
+    borderRadius: 7,
+    backgroundColor: '#F8FAFC',
+    overflow: 'hidden',
+  },
+  infoItem: {
+    paddingHorizontal: 9,
+    paddingVertical: 9,
+    borderRightWidth: 0.5,
+    borderBottomWidth: 0.5,
+    borderColor: '#E2E8F0',
+    minHeight: 39,
+  },
+  infoLabel: {
+    color: '#64748B',
+    fontFamily: PDF_FONT_BOLD,
+    fontSize: 6,
+    letterSpacing: 0.6,
+    marginBottom: 2,
+  },
+  infoValue: {
+    color: '#0F172A',
+    fontFamily: PDF_FONT_BOLD,
+    fontSize: 9.5,
+  },
+  metricRow: {
+    flexDirection: 'row',
+    marginTop: 10,
+  },
+  metric: {
+    flex: 1,
+    borderWidth: 0.7,
+    borderRadius: 6,
+    paddingVertical: 6,
+    marginRight: 5,
+    alignItems: 'center',
+  },
+  metricLabel: {
+    fontFamily: PDF_FONT_BOLD,
+    fontSize: 6,
+    letterSpacing: 0.5,
+    marginBottom: 3,
+  },
+  metricValue: {
+    fontFamily: PDF_FONT_BOLD,
+    fontSize: 11.5,
+  },
+  signatureRow: {
+    flexDirection: 'row',
+    marginTop: 4,
+  },
+  signature: {
+    flex: 1,
+    marginRight: 18,
+  },
+  signatureArea: {
+    height: 18,
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+  },
+  signatureImage: {
+    maxHeight: 34,
+    maxWidth: 110,
+    objectFit: 'contain',
+  },
+  signatureName: {
+    color: '#334155',
+    fontFamily: PDF_FONT_BOLD,
+    fontSize: 9,
+    marginBottom: 2,
+  },
+  signatureLine: {
+    borderBottomWidth: 0.8,
+    borderBottomColor: '#64748B',
+  },
+  signatureLabel: {
+    color: '#475569',
+    fontFamily: PDF_FONT_BOLD,
+    fontSize: 6.5,
+    letterSpacing: 0.6,
+    textAlign: 'center',
+    marginTop: 3,
+  },
+  footer: {
+    borderWidth: 0.7,
+    borderRadius: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    marginTop: 8,
+  },
+  footerText: {
+    color: '#334155',
+    fontFamily: PDF_FONT_BOLD,
+    fontSize: 6.6,
+    textAlign: 'center',
+    lineHeight: 1.5,
+  },
+});

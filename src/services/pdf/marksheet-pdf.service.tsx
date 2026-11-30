@@ -1,0 +1,1205 @@
+/**
+ * The single source of truth for the printable marksheet.
+ *
+ * One @react-pdf/renderer component tree drives the preview, the print
+ * action and the download. Pages are always A4 portrait. Only published
+ * snapshot data (already shaped by buildStudentMarksheets) is consumed here;
+ * no marks, percentages, grades or ranks are recalculated.
+ */
+
+import { Document, Image, Page, PDFViewer, StyleSheet, Text, View, pdf } from '@react-pdf/renderer';
+import { useMemo } from 'react';
+import type { ResultPreviewRow } from '../../types/domain.js';
+import type { MarksheetScope, StudentMarksheet } from '../../types/marksheets.js';
+import { PRINT_THEMES } from '../../constants/print-themes.js';
+import { PDF_FONT_BOLD } from './print-fonts.js';
+import { chromeScale, densityScale, layoutScale } from './print-density.js';
+import {
+  BULK_ASSET_PERCENT,
+  SINGLE_DOC_ASSET_PERCENT,
+  mapWithConcurrency,
+  scalePercent,
+  yieldToUi,
+  type PdfProgressCallback,
+} from './pdf-progress.js';
+import { formatDocumentDate } from './pdf-shared.js';
+import {
+  BrandHeader,
+  ColorLegendNote,
+  FooterBand,
+  InfoGrid,
+  MetricStrip,
+  SectionTitle,
+  SignatureRow,
+  SUBJECT_TONES,
+  TitleBand,
+  buildDocumentAssets,
+  clip,
+  dash,
+  docStyles,
+  downloadPdfBlob,
+  initials,
+  pdfSafeName,
+  pdfScale,
+  scalePdfStyle,
+  showPdfInWindow,
+  useDocumentAssets,
+  type DocumentAssets,
+  type DocumentSchool,
+} from './pdf-shared.js';
+
+export interface MarksheetPdfData {
+  school: DocumentSchool;
+  sheet: StudentMarksheet;
+  scope: MarksheetScope;
+  sheetTitle: string;
+  academicYear: string;
+  coScholastic: Array<{ name: string; grade: string }>;
+  publishedDate?: string | null;
+  showSignatures?: boolean;
+  gradeBands?: Array<{ grade: string; minPercentage: number; maxPercentage: number }>;
+}
+
+/** Printable marksheets use the midnight-cobalt palette (never red or pink). */
+const THEME = PRINT_THEMES.marksheet;
+const ACCENT = THEME.primary;
+const SOFT = THEME.soft;
+
+const outcomeMeta: Record<
+  StudentMarksheet['outcome'],
+  { label: string; color: string; soft: string }
+> = {
+  PASS: { label: 'PASS', color: '#15803D', soft: '#DCFCE7' },
+  // Red/rose is reserved for nothing in printables; amber still signals attention.
+  FAIL: { label: 'FAIL', color: '#92400E', soft: '#FEF3C7' },
+  INCOMPLETE: { label: 'PROVISIONAL', color: '#1D4ED8', soft: '#EFF6FF' },
+};
+
+function percentageText(value: number | null | undefined): string {
+  if (value === null || value === undefined || Number.isNaN(value)) return '—';
+  return `${value.toFixed(2)}%`;
+}
+
+function compactNumber(value: number): string {
+  return Number.isInteger(value) ? String(value) : String(Number(value.toFixed(1)));
+}
+
+function qrPayload(data: MarksheetPdfData): string {
+  return JSON.stringify({
+    school: data.school.name,
+    student: data.sheet.studentName,
+    roll: data.sheet.rollNumber,
+    class: data.sheet.className,
+    record: data.sheetTitle,
+    year: data.academicYear,
+    result: data.sheet.outcome,
+    percentage: Number(data.sheet.percentage.toFixed(2)),
+    status: data.sheet.status,
+  });
+}
+
+function assetsFor(data: MarksheetPdfData, onProgress?: PdfProgressCallback): Promise<DocumentAssets> {
+  return buildDocumentAssets(
+    {
+      logoUrl: data.school.logoUrl,
+      photoUrl: data.sheet.photoUrl,
+      qrPayload: qrPayload(data),
+      qrColor: ACCENT,
+      qrCornerColor: THEME.qrCorner,
+    },
+    onProgress,
+  );
+}
+
+type SubjectRow = NonNullable<ResultPreviewRow['result']>['subjects'][number];
+type EvaluationType = SubjectRow['evaluations'][number]['type'];
+
+const EVALUATION_LABELS: Record<EvaluationType, string> = {
+  WRITTEN: 'Written',
+  ORAL: 'Oral',
+  THEORY: 'Theory',
+  PRACTICAL: 'Practical',
+  INTERNAL: 'Internal',
+  TOTAL: 'Total',
+  OTHER: 'Other',
+};
+
+const EVALUATION_ORDER: EvaluationType[] = [
+  'WRITTEN',
+  'ORAL',
+  'THEORY',
+  'PRACTICAL',
+  'INTERNAL',
+  'TOTAL',
+  'OTHER',
+];
+
+function compareEvaluations(a: EvaluationType, b: EvaluationType): number {
+  return EVALUATION_ORDER.indexOf(a) - EVALUATION_ORDER.indexOf(b);
+}
+
+/** Old snapshots lack an explicit type; recover it from the component name. */
+function evaluationTypeOf(subject: SubjectRow | undefined): EvaluationType {
+  const component = subject?.components[0];
+  if (!component) return 'OTHER';
+  if (component.type && component.type !== 'OTHER') return component.type;
+  const name = component.name.toLowerCase();
+  if (name.includes('writ')) return 'WRITTEN';
+  if (name.includes('oral')) return 'ORAL';
+  if (name.includes('pract')) return 'PRACTICAL';
+  if (name.includes('theory')) return 'THEORY';
+  if (name.includes('intern')) return 'INTERNAL';
+  return 'OTHER';
+}
+
+function evaluationsOf(subject: SubjectRow | undefined): SubjectRow['evaluations'] {
+  if (!subject) return [];
+  if (Array.isArray(subject.evaluations) && subject.evaluations.length > 0) {
+    return subject.evaluations;
+  }
+  const grouped = new Map<EvaluationType, { full: number; obtained: number | null }>();
+  for (const component of subject.components) {
+    const type = component.type && component.type !== 'OTHER'
+      ? component.type
+      : EVALUATION_ORDER.find((candidate) => evaluationTypeOf({ ...subject, components: [component] }) === candidate) ??
+        'OTHER';
+    const current = grouped.get(type) ?? { full: 0, obtained: 0 };
+    current.full += Number(component.maxMarks);
+    if (component.obtained !== null) current.obtained = (current.obtained ?? 0) + Number(component.obtained);
+    grouped.set(type, current);
+  }
+  return [...grouped.entries()]
+    .map(([type, value]) => ({ type, fullMarks: value.full, obtained: value.obtained }))
+    .sort((a, b) => compareEvaluations(a.type, b.type));
+}
+
+/**
+ * Split a name such as "First Summative Evaluation" into its leading word
+ * ("First") and the shared remainder ("Summative Evaluation").
+ */
+function examNameParts(name: string): { lead: string; rest: string } {
+  const words = name.trim().replace(/\s+/g, ' ').split(' ').filter(Boolean);
+  if (words.length === 0) return { lead: '', rest: '' };
+  if (words.length === 1) return { lead: words[0], rest: '' };
+  return { lead: words[0], rest: words.slice(1).join(' ') };
+}
+
+function MarksheetPage({ data, assets }: { data: MarksheetPdfData; assets: DocumentAssets }) {
+  const { sheet } = data;
+  const outcome = outcomeMeta[sheet.outcome];
+  const exams = sheet.exams;
+  const singleExam = exams.length <= 1;
+  const allSubjects = exams.flatMap((exam) => exam.row?.result?.subjects ?? []);
+  const subjectMetaByName = new Map<string, (typeof allSubjects)[number]>();
+  for (const subject of allSubjects) {
+    if (!subjectMetaByName.has(subject.name)) subjectMetaByName.set(subject.name, subject);
+  }
+  const subjectRank = (name: string) => {
+    if (!subjectMetaByName.get(name)?.isOptional) return 0;
+    return allSubjects.some((subject) => subject.name === name && subject.includedInAggregate)
+      ? 1
+      : 2;
+  };
+  const subjectNames = [...subjectMetaByName.keys()].sort(
+    (a, b) => subjectRank(a) - subjectRank(b) || a.localeCompare(b),
+  );
+
+  const findSubject = (examId: string, name: string) =>
+    (exams.find((exam) => exam.examId === examId)?.row?.result?.subjects ?? []).find(
+      (subject) => subject.name === name,
+    );
+
+  // A4 width minus the page's horizontal padding (595.28 - 2 * 26).
+  // Overall sheets can carry four exams, so the subject/total columns shrink
+  // as exam count grows while every exam keeps room for evaluation subcolumns.
+  const CONTENT_WIDTH = 543;
+  const gradeWidth = exams.length >= 4 ? 36 : 40;
+  const totalWidth = exams.length >= 4 ? 46 : 56;
+  const percentageWidth = exams.length >= 4 ? 40 : 46;
+  let subjectWidth = singleExam ? 138 : exams.length >= 4 ? 90 : 122;
+  let examsWidth =
+    CONTENT_WIDTH - subjectWidth - gradeWidth - totalWidth - percentageWidth;
+  let examGroupWidth = exams.length > 0 ? examsWidth / exams.length : examsWidth;
+  const nameParts = exams.map((exam) => examNameParts(exam.examName));
+  const sharedTail =
+    nameParts.length > 0 && nameParts.every(({ rest }) => rest.length > 0)
+      ? nameParts[0].rest.toUpperCase()
+      : '';
+  const splitExamNames =
+    sharedTail.length > 0 && nameParts.every(({ rest }) => rest.toUpperCase() === sharedTail);
+  const leadLimit = Math.max(6, Math.floor(examGroupWidth / 5.5));
+  const restLimit = Math.max(8, Math.floor(examGroupWidth / 2.8));
+  const nameLimit = Math.max(8, Math.floor(examGroupWidth / 3));
+
+  const examGroups = exams.map((exam, index) => {
+    const types = new Set<EvaluationType>();
+    for (const subject of exam.row?.result?.subjects ?? []) {
+      for (const evaluation of evaluationsOf(subject)) types.add(evaluation.type);
+    }
+    const evaluations = [...types].sort(compareEvaluations);
+    const parts = nameParts[index];
+    return {
+      examId: exam.examId,
+      name: clip(exam.examName.toUpperCase(), nameLimit),
+      lead: splitExamNames ? clip(parts.lead.toUpperCase(), leadLimit) : '',
+      rest: splitExamNames ? clip(parts.rest.toUpperCase(), restLimit) : '',
+      evaluations: evaluations.length > 0 ? evaluations : (['OTHER'] as EvaluationType[]),
+    };
+  });
+
+  // Short records (few subjects / evaluations / exams) get larger type and
+  // roomier rows so the A4 sheet is used well instead of leaving large gaps.
+  const evaluationColumns = examGroups.reduce((sum, group) => sum + group.evaluations.length, 0);
+  const contentUnits = subjectNames.length + exams.length + evaluationColumns;
+  const contentScale = densityScale(contentUnits);
+  // Fonts stay near base size. Sparse sheets are filled by changing the table
+  // layout — taller rows and a wider subject column — not by inflating type.
+  const scale = chromeScale(contentScale);
+  const rowScale = layoutScale(contentScale, subjectNames.length, 8);
+  // Sparse sheets have no need for narrow columns: give the subject name more
+  // of the page and let each examination keep the remaining width.
+  if (contentScale > 1) {
+    subjectWidth = Math.round(subjectWidth * Math.min(1.25, contentScale));
+    examsWidth = CONTENT_WIDTH - subjectWidth - gradeWidth - totalWidth - percentageWidth;
+    examGroupWidth = exams.length > 0 ? examsWidth / exams.length : examsWidth;
+  }
+  const s = useMemo(
+    () => ({
+      ...styles,
+      photoHolder: scalePdfStyle(styles.photoHolder, scale, ['width', 'height', 'marginRight']),
+      photo: scalePdfStyle(styles.photo, scale, ['width', 'height']),
+      photoInitial: scalePdfStyle(styles.photoInitial, scale, ['fontSize']),
+      photoTag: scalePdfStyle(styles.photoTag, scale, ['paddingHorizontal', 'paddingVertical']),
+      photoTagText: scalePdfStyle(styles.photoTagText, scale, ['fontSize']),
+      table: scalePdfStyle(styles.table, scale, ['borderRadius']),
+      groupHeader: scalePdfStyle(styles.groupHeader, scale, [
+        'fontSize',
+        'paddingVertical',
+        'paddingHorizontal',
+      ]),
+      examHeaderGroup: scalePdfStyle(styles.examHeaderGroup, scale, [
+        'paddingVertical',
+        'paddingHorizontal',
+      ]),
+      examHeader: scalePdfStyle(styles.examHeader, scale, ['fontSize']),
+      examHeaderLead: scalePdfStyle(styles.examHeaderLead, scale, ['fontSize']),
+      examHeaderRest: scalePdfStyle(styles.examHeaderRest, scale, ['fontSize', 'marginTop']),
+      subHeaderCell: scalePdfStyle(styles.subHeaderCell, scale, ['fontSize', 'paddingVertical']),
+      microHeader: scalePdfStyle(styles.microHeader, scale, ['fontSize', 'paddingVertical']),
+      headerCell: scalePdfStyle(styles.headerCell, scale, [
+        'fontSize',
+        'paddingVertical',
+        'paddingHorizontal',
+      ]),
+      cell: {
+        ...scalePdfStyle(styles.cell, scale, ['fontSize', 'paddingVertical', 'paddingHorizontal']),
+        minHeight: contentScale > 1.05 ? pdfScale(13, rowScale) : undefined,
+      },
+      totalCell: scalePdfStyle(styles.totalCell, scale, ['fontSize']),
+      emptyCell: scalePdfStyle(styles.emptyCell, scale, ['minHeight', 'padding', 'fontSize']),
+      microCell: {
+        ...scalePdfStyle(styles.microCell, scale, ['fontSize', 'paddingVertical', 'paddingHorizontal']),
+        minHeight: contentScale > 1.05 ? pdfScale(13, rowScale) : undefined,
+      },
+      gradeKey: scalePdfStyle(styles.gradeKey, scale, ['marginTop', 'fontSize']),
+      gradeRange: scalePdfStyle(styles.gradeRange, scale, [
+        'marginTop',
+        'paddingVertical',
+        'paddingHorizontal',
+        'fontSize',
+      ]),
+      coItem: scalePdfStyle(styles.coItem, rowScale, [
+        'paddingHorizontal',
+        'paddingVertical',
+        'marginBottom',
+        'marginRight',
+      ]),
+      coName: scalePdfStyle(styles.coName, scale, ['fontSize']),
+      coGrade: scalePdfStyle(styles.coGrade, scale, [
+        'paddingHorizontal',
+        'paddingVertical',
+        'marginLeft',
+      ]),
+      coGradeText: scalePdfStyle(styles.coGradeText, scale, ['fontSize']),
+      computerGeneratedNotice: scalePdfStyle(styles.computerGeneratedNotice, scale, [
+        'marginTop',
+        'paddingVertical',
+        'paddingHorizontal',
+      ]),
+      computerGeneratedTitle: scalePdfStyle(styles.computerGeneratedTitle, scale, ['fontSize']),
+      computerGeneratedSub: scalePdfStyle(styles.computerGeneratedSub, scale, [
+        'marginTop',
+        'fontSize',
+      ]),
+    }),
+    [contentScale, rowScale, scale],
+  );
+
+  const contact = [data.school.phone, data.school.email, data.school.website ?? data.school.slug]
+    .filter(Boolean)
+    .join('   ·   ');
+  const gradeRangeLine = [...(data.gradeBands ?? [])]
+    .sort((a, b) => b.minPercentage - a.minPercentage)
+    .map(
+      (band) =>
+        `${band.grade} ${compactNumber(band.minPercentage)}-${compactNumber(band.maxPercentage)}%`,
+    )
+    .join('   |   ');
+
+  return (
+    <Page
+      size="A4"
+      style={[docStyles.page, { fontSize: pdfScale(8, Math.min(scale, 1.15)) }]}
+    >
+      <View style={[docStyles.topBar, { backgroundColor: ACCENT }]} />
+      <View style={[docStyles.bottomBar, { backgroundColor: ACCENT }]} />
+
+      <BrandHeader
+        school={data.school}
+        accent={ACCENT}
+        soft={SOFT}
+        logoDataUrl={assets.logoDataUrl}
+        qrDataUrl={assets.qrDataUrl}
+        qrSeed={qrPayload(data)}
+        scale={scale}
+        badges={[
+          { label: 'Run by', value: dash(data.school.trustName, '—') },
+          { label: 'Board', value: dash(data.school.affiliatedBoard, '—') },
+          { label: 'Reg. no.', value: dash(data.school.registrationNumber, '—') },
+          { label: 'UDISE', value: dash(data.school.udiseCode, '—') },
+        ]}
+      />
+
+      <TitleBand
+        title={data.scope === 'OVERALL' ? 'PROGRESS REPORT' : 'STATEMENT OF MARKS'}
+        subtitle={`${data.sheetTitle} · Session ${dash(data.academicYear)}`}
+        accent={ACCENT}
+        soft={SOFT}
+        subtitleAsPill
+        scale={scale}
+      />
+
+      <SectionTitle title="STUDENT PARTICULARS" accent={ACCENT} scale={scale} />
+      <View style={s.identityRow}>
+        <View style={s.photoHolder}>
+          {assets.photoDataUrl ? (
+            <Image src={assets.photoDataUrl} style={s.photo} />
+          ) : (
+            <Text style={[s.photoInitial, { color: ACCENT }]}>{initials(sheet.studentName)}</Text>
+          )}
+          <View style={[s.photoTag, { backgroundColor: ACCENT }]}>
+            <Text style={s.photoTagText}>PHOTO</Text>
+          </View>
+        </View>
+        <View style={s.identityInfo}>
+          <InfoGrid
+            scale={scale}
+            items={[
+              { label: 'Student name', value: sheet.studentName, maxChars: 26 },
+              { label: 'Class & section', value: sheet.className, maxChars: 20 },
+              { label: 'Roll number', value: dash(sheet.rollNumber), maxChars: 12 },
+              { label: 'Parent / guardian', value: dash(sheet.guardianName), maxChars: 24 },
+              { label: 'Date of birth', value: formatDocumentDate(sheet.dateOfBirth), maxChars: 16 },
+              {
+                label: 'Address',
+                value: dash(sheet.address ?? data.school.address),
+                maxChars: 24,
+              },
+            ]}
+          />
+        </View>
+      </View>
+
+      <SectionTitle
+        title="ACADEMIC PERFORMANCE"
+        accent={ACCENT}
+        scale={scale}
+        right={`${subjectNames.length} subject${subjectNames.length === 1 ? '' : 's'}`}
+      />
+      <View style={s.table}>
+        {subjectNames.length > 0 ? (
+          <>
+        {/* Level 1 — examination */}
+        <View style={[s.tableRow, s.headerRow]}>
+          <Text
+            style={[s.groupHeader, s.headerDivider, { width: subjectWidth, textAlign: 'left' }]}
+          >
+            SUBJECT
+          </Text>
+          {examGroups.map((group) => (
+            <View
+              key={group.examId}
+              style={[s.examHeaderGroup, s.headerDivider, { width: examGroupWidth }]}
+            >
+              {group.lead ? <Text style={s.examHeaderLead}>{group.lead}</Text> : null}
+              {group.lead ? (
+                <Text style={s.examHeaderRest}>{group.rest}</Text>
+              ) : (
+                <Text style={s.examHeader}>{group.name}</Text>
+              )}
+            </View>
+          ))}
+          <Text style={[s.groupHeader, s.headerDivider, { width: totalWidth }]}>TOTAL</Text>
+          <Text style={[s.groupHeader, s.headerDivider, { width: percentageWidth }]}>%</Text>
+          <Text style={[s.groupHeader, { width: gradeWidth }]}>GRADE</Text>
+        </View>
+
+        {/* Level 2 — evaluation type */}
+        <View style={[s.tableRow, s.subHeaderRow]}>
+          <View style={[s.subHeaderDivider, { width: subjectWidth }]} />
+          {examGroups.map((group) => {
+            const evalWidth = examGroupWidth / Math.max(1, group.evaluations.length);
+            return (
+              <View
+                key={group.examId}
+                style={[s.subHeaderDivider, { width: examGroupWidth, flexDirection: 'row' }]}
+              >
+                {group.evaluations.map((type, evalIndex) => (
+                  <Text
+                    key={type}
+                    style={[
+                      s.subHeaderCell,
+                      evalIndex < group.evaluations.length - 1 ? s.subHeaderDivider : undefined,
+                      { width: evalWidth },
+                    ]}
+                  >
+                    {EVALUATION_LABELS[type] ?? clip(String(type), 9)}
+                  </Text>
+                ))}
+              </View>
+            );
+          })}
+          <View style={[s.subHeaderDivider, { width: totalWidth }]} />
+          <View style={[s.subHeaderDivider, { width: percentageWidth }]} />
+          <View style={{ width: gradeWidth }} />
+        </View>
+
+        {/* Level 3 — full marks and obtained marks */}
+        <View style={[s.tableRow, s.subHeaderRow, s.lastHeaderRow]}>
+          <View style={[s.subHeaderDivider, { width: subjectWidth }]} />
+          {examGroups.map((group) => {
+            const evalWidth = examGroupWidth / Math.max(1, group.evaluations.length);
+            return (
+              <View
+                key={group.examId}
+                style={[s.subHeaderDivider, { width: examGroupWidth, flexDirection: 'row' }]}
+              >
+                {group.evaluations.map((type, evalIndex) => (
+                  <View
+                    key={type}
+                    style={[
+                      evalIndex < group.evaluations.length - 1 ? s.subHeaderDivider : undefined,
+                      { width: evalWidth, flexDirection: 'row' },
+                    ]}
+                  >
+                    <Text style={[s.microHeader, s.subHeaderDivider, { width: '50%' }]}>
+                      F.M.
+                    </Text>
+                    <Text style={[s.microHeader, { width: '50%' }]}>O.M.</Text>
+                  </View>
+                ))}
+              </View>
+            );
+          })}
+          <View style={[s.subHeaderDivider, { width: totalWidth }]} />
+          <View style={[s.subHeaderDivider, { width: percentageWidth }]} />
+          <View style={{ width: gradeWidth }} />
+        </View>
+          </>
+        ) : null}
+
+        {subjectNames.length === 0 ? (
+          <Text style={s.emptyCell}>
+            No published subject marks are available for this record yet. Publish the exam results
+            to populate the academic table.
+          </Text>
+        ) : (
+          subjectNames.map((name, rowIndex) => {
+            const subjectMeta = subjectMetaByName.get(name);
+            const isOptional = Boolean(subjectMeta?.isOptional);
+            const countedInAggregate =
+              isOptional &&
+              allSubjects.some(
+                (subject) => subject.name === name && subject.includedInAggregate,
+              );
+            const rowTone = isOptional
+              ? countedInAggregate
+                ? rowIndex % 2 === 1 ? s.optionalCountedAltRow : s.optionalCountedRow
+                : rowIndex % 2 === 1 ? s.optionalExcludedAltRow : s.optionalExcludedRow
+              : rowIndex % 2 === 1 ? s.altRow : undefined;
+            const subjectTone = isOptional
+              ? countedInAggregate ? s.optionalCountedSubject : s.optionalExcludedSubject
+              : undefined;
+
+            let aggregateObtained = 0;
+            let aggregateFull = 0;
+            let aggregateGrade: string | null = null;
+            for (const exam of exams) {
+              const subject = findSubject(exam.examId, name);
+              if (subject && subject.outcome !== 'ABSENT' && subject.obtained !== null) {
+                aggregateObtained += Number(subject.obtained);
+                aggregateFull += Number(subject.fullMarks);
+                aggregateGrade = subject.grade ?? aggregateGrade;
+              }
+            }
+            const aggregatePercentage =
+              aggregateFull > 0 ? (aggregateObtained / aggregateFull) * 100 : null;
+
+            return (
+              <View
+                key={name}
+                wrap={false}
+                style={[s.tableRow, rowTone]}
+              >
+                <Text
+                  style={[
+                    s.cell,
+                    s.subjectCell,
+                    s.bodyDivider,
+                    subjectTone,
+                    { width: subjectWidth },
+                  ]}
+                >
+                  {clip(name, subjectWidth >= 150 ? 26 : 18)}
+                </Text>
+                {examGroups.map((group, groupIndex) => {
+                  const subject = findSubject(exams[groupIndex]!.examId, name);
+                  const evaluations = evaluationsOf(subject);
+                  const evalWidth = examGroupWidth / Math.max(1, group.evaluations.length);
+                  return (
+                    <View
+                      key={group.examId}
+                      style={[s.bodyDivider, { width: examGroupWidth, flexDirection: 'row' }]}
+                    >
+                      {group.evaluations.map((type, evalIndex) => {
+                        const value = evaluations.find((item) => item.type === type);
+                        return (
+                          <View
+                            key={type}
+                            style={[
+                              evalIndex < group.evaluations.length - 1 ? s.bodyDivider : undefined,
+                              { width: evalWidth, flexDirection: 'row' },
+                            ]}
+                          >
+                            <Text
+                              style={[s.cell, s.microCell, s.bodyDivider, { width: '50%' }]}
+                            >
+                              {value ? value.fullMarks : '—'}
+                            </Text>
+                            <Text
+                              style={[
+                                s.cell,
+                                s.microCell,
+                                s.strongCell,
+                                { width: '50%' },
+                              ]}
+                            >
+                              {value
+                                ? value.obtained === null
+                                  ? subject?.outcome === 'ABSENT'
+                                    ? 'AB'
+                                    : subject?.outcome === 'EXEMPT'
+                                      ? 'EX'
+                                      : '—'
+                                  : value.obtained
+                                : '—'}
+                            </Text>
+                          </View>
+                        );
+                      })}
+                    </View>
+                  );
+                })}
+                <Text
+                  style={[s.cell, s.strongCell, s.bodyDivider, { width: totalWidth }]}
+                >
+                  {aggregateFull > 0 ? `${aggregateObtained}/${aggregateFull}` : '—'}
+                </Text>
+                <Text
+                  style={[s.cell, s.strongCell, s.bodyDivider, { width: percentageWidth }]}
+                >
+                  {percentageText(aggregatePercentage)}
+                </Text>
+                <Text style={[s.cell, s.strongCell, { width: gradeWidth }]}>
+                  {aggregateGrade ?? '—'}
+                </Text>
+              </View>
+            );
+          })
+        )}
+
+        {subjectNames.length > 0 ? (
+          <View style={[s.tableRow, s.totalRow]} wrap={false}>
+            <Text
+              style={[s.cell, s.totalCell, s.totalDivider, { width: subjectWidth }]}
+            >
+              EXAM TOTAL
+            </Text>
+            {exams.map((exam) => (
+              <Text
+                key={exam.examId}
+                style={[s.cell, s.totalCell, s.totalDivider, { width: examGroupWidth }]}
+              >
+                {exam.row?.result
+                  ? `${exam.row.result.totalObtained}/${exam.row.result.totalFull}`
+                  : '—'}
+              </Text>
+            ))}
+            <Text
+              style={[s.cell, s.totalCell, s.totalDivider, { width: totalWidth }]}
+            >
+              {sheet.totalObtained}/{sheet.totalFull}
+            </Text>
+            <Text
+              style={[s.cell, s.totalCell, s.totalDivider, { width: percentageWidth }]}
+            >
+              {percentageText(sheet.percentage)}
+            </Text>
+            <Text style={[s.cell, s.totalCell, { width: gradeWidth }]}>
+              {dash(sheet.grade)}
+            </Text>
+          </View>
+        ) : null}
+      </View>
+
+      {gradeRangeLine ? (
+        <Text style={s.gradeRange}>
+          {clip(`GRADE RANGE   ${gradeRangeLine}`, 150)}
+        </Text>
+      ) : null}
+
+      <ColorLegendNote scale={scale} />
+
+      {data.coScholastic.length > 0 ? (
+        <>
+          <SectionTitle
+            title="CO-SCHOLASTIC ASSESSMENT"
+            accent={ACCENT}
+            scale={scale}
+            right={`${data.coScholastic.length} activities`}
+          />
+          <View style={s.coGrid}>
+            {data.coScholastic.map((record) => (
+              <View key={record.name} style={s.coItem} wrap={false}>
+                <Text style={s.coName}>{clip(record.name, 24)}</Text>
+                <View
+                  style={[
+                    s.coGrade,
+                    { backgroundColor: record.grade === 'D' ? '#FEF3C7' : SOFT },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      s.coGradeText,
+                      { color: record.grade === 'D' ? '#92400E' : ACCENT },
+                    ]}
+                  >
+                    {clip(record.grade, 5)}
+                  </Text>
+                </View>
+              </View>
+            ))}
+          </View>
+          <Text style={s.gradeKey}>
+            GRADE KEY   A — Excellent   ·   B — Good   ·   C — Satisfactory   ·   D — Needs improvement
+          </Text>
+        </>
+      ) : null}
+
+      <MetricStrip
+        scale={scale}
+        items={[
+          {
+            label: 'Marks secured',
+            value: `${sheet.totalObtained}/${sheet.totalFull}`,
+            color: ACCENT,
+            soft: SOFT,
+          },
+          {
+            label: 'Percentage',
+            value: `${sheet.percentage.toFixed(2)}%`,
+            color: THEME.qrCorner,
+            soft: THEME.soft,
+          },
+          { label: 'Final grade', value: dash(sheet.grade), color: THEME.deep, soft: THEME.softest },
+          {
+            label: 'Class rank',
+            value: sheet.rank ? `#${sheet.rank}` : '—',
+            color: THEME.qrCorner,
+            soft: THEME.softest,
+          },
+          { label: 'Result', value: outcome.label, color: outcome.color, soft: outcome.soft },
+        ]}
+      />
+
+      <View style={s.bottomSpacer} />
+      {data.showSignatures !== false ? (
+        <SignatureRow
+          scale={scale}
+          items={[
+            { label: 'Class teacher' },
+            { label: 'Principal' },
+            { label: 'Parent / guardian' },
+          ]}
+        />
+      ) : (
+        <View style={s.computerGeneratedNotice}>
+          <Text style={s.computerGeneratedTitle}>
+            This is a computer-generated document. No signature is required.
+          </Text>
+          <Text style={s.computerGeneratedSub}>
+            Digitally generated from the published academic record.
+          </Text>
+        </View>
+      )}
+
+      <FooterBand
+        accent={ACCENT}
+        soft={SOFT}
+        scale={scale}
+        lines={[
+          [
+            sheet.status === 'COMPLETE'
+              ? 'VERIFIED ACADEMIC RECORD'
+              : 'PROVISIONAL RECORD — NOT FINALIZED',
+            `ISSUED ${formatDocumentDate(data.publishedDate)}`,
+            contact || null,
+            'MarksMint · Academic Records',
+          ]
+            .filter(Boolean)
+            .join('   ·   '),
+        ]}
+      />
+    </Page>
+  );
+}
+
+export function MarksheetDocument({
+  data,
+  assets = {},
+}: {
+  data: MarksheetPdfData;
+  assets?: DocumentAssets;
+}) {
+  return (
+    <Document
+      title={`Marksheet - ${data.sheet.studentName}`}
+      author={data.school.name}
+      subject={`${data.sheetTitle} - ${data.sheet.className}`}
+      creator="MarksMint"
+    >
+      <MarksheetPage data={data} assets={assets} />
+    </Document>
+  );
+}
+
+export function MarksheetPdfPreview({ data }: { data: MarksheetPdfData }) {
+  const assets = useDocumentAssets({
+    logoUrl: data.school.logoUrl,
+    photoUrl: data.sheet.photoUrl,
+    qrPayload: qrPayload(data),
+    qrColor: ACCENT,
+    qrCornerColor: THEME.qrCorner,
+  });
+  return (
+    <div className="pdf-canvas">
+      <PDFViewer key={`${data.sheet.studentId}-${data.scope}-${Boolean(assets.qrDataUrl)}`} style={{ width: '100%', height: '100%' }}>
+        <MarksheetDocument data={data} assets={assets} />
+      </PDFViewer>
+    </div>
+  );
+}
+
+export async function generateMarksheetPdfBlob(
+  data: MarksheetPdfData,
+  onProgress?: PdfProgressCallback,
+): Promise<Blob> {
+  onProgress?.(0);
+  const assets = await assetsFor(data, (percent) =>
+    onProgress?.(scalePercent(percent, SINGLE_DOC_ASSET_PERCENT)),
+  );
+  onProgress?.(SINGLE_DOC_ASSET_PERCENT);
+  await yieldToUi();
+  const blob = await pdf(<MarksheetDocument data={data} assets={assets} />).toBlob();
+  onProgress?.(100);
+  await yieldToUi();
+  return blob;
+}
+
+export function marksheetFilename(data: MarksheetPdfData): string {
+  return `marksheet-${pdfSafeName(`${data.sheet.rollNumber}-${data.sheet.studentName}`)}.pdf`;
+}
+
+export async function downloadMarksheetPdf(
+  data: MarksheetPdfData,
+  onProgress?: PdfProgressCallback,
+): Promise<void> {
+  downloadPdfBlob(await generateMarksheetPdfBlob(data, onProgress), marksheetFilename(data));
+}
+
+export async function openMarksheetPdf(
+  data: MarksheetPdfData,
+  target: Window | null,
+  onProgress?: PdfProgressCallback,
+): Promise<void> {
+  showPdfInWindow(target, await generateMarksheetPdfBlob(data, onProgress), marksheetFilename(data));
+}
+
+/* ------------------------------------------------------------------ */
+/* Bulk document (one A4 page per student)                            */
+/* ------------------------------------------------------------------ */
+
+export function AllMarksheetsDocument({
+  items,
+  assets,
+}: {
+  items: MarksheetPdfData[];
+  assets: DocumentAssets[];
+}) {
+  return (
+    <Document title="Marksheets" author={items[0]?.school.name} creator="MarksMint">
+      {items.map((item, index) => (
+        <MarksheetPage key={`${item.sheet.studentId}-${index}`} data={item} assets={assets[index] ?? {}} />
+      ))}
+    </Document>
+  );
+}
+
+/** Progress split: 0–65% per-student assets, 65–100% combined PDF layout. */
+export async function generateAllMarksheetsPdfBlob(
+  items: MarksheetPdfData[],
+  onProgress?: PdfProgressCallback,
+): Promise<Blob> {
+  onProgress?.(0);
+  const assets = await mapWithConcurrency(
+    items,
+    4,
+    (item) => assetsFor(item),
+    (completed) =>
+      onProgress?.(scalePercent((completed / Math.max(1, items.length)) * 100, BULK_ASSET_PERCENT)),
+  );
+  onProgress?.(BULK_ASSET_PERCENT);
+  await yieldToUi();
+  const blob = await pdf(<AllMarksheetsDocument items={items} assets={assets} />).toBlob();
+  onProgress?.(100);
+  await yieldToUi();
+  return blob;
+}
+
+export async function downloadAllMarksheetsPdf(
+  items: MarksheetPdfData[],
+  onProgress?: PdfProgressCallback,
+): Promise<void> {
+  downloadPdfBlob(
+    await generateAllMarksheetsPdfBlob(items, onProgress),
+    'marksmint-marksheets.pdf',
+  );
+}
+
+export async function openAllMarksheetsPdf(
+  items: MarksheetPdfData[],
+  target: Window | null,
+  onProgress?: PdfProgressCallback,
+): Promise<void> {
+  showPdfInWindow(
+    target,
+    await generateAllMarksheetsPdfBlob(items, onProgress),
+    'marksmint-marksheets.pdf',
+  );
+}
+
+const styles = StyleSheet.create({
+  bottomSpacer: {
+    flexGrow: 1,
+    minHeight: 0,
+  },
+  identityRow: {
+    flexDirection: 'row',
+  },
+  photoHolder: {
+    width: 68,
+    height: 82,
+    marginRight: 8,
+    borderWidth: 0.8,
+    borderColor: THEME.border,
+    borderRadius: 6,
+    backgroundColor: THEME.softest,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  photo: {
+    width: 66,
+    height: 80,
+    objectFit: 'cover',
+  },
+  photoInitial: {
+    fontFamily: PDF_FONT_BOLD,
+    fontSize: 22,
+  },
+  photoTag: {
+    position: 'absolute',
+    left: 0,
+    bottom: 0,
+    paddingHorizontal: 4,
+    paddingVertical: 1.5,
+  },
+  photoTagText: {
+    color: '#FFFFFF',
+    fontFamily: PDF_FONT_BOLD,
+    fontSize: 4.5,
+    letterSpacing: 0.5,
+  },
+  identityInfo: {
+    flex: 1,
+  },
+  table: {
+    width: '100%',
+    borderWidth: 1,
+    borderColor: '#0F172A',
+    borderRadius: 6,
+    overflow: 'hidden',
+  },
+  tableRow: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+  },
+  altRow: {
+    backgroundColor: SUBJECT_TONES.compulsory.softOdd,
+  },
+  optionalCountedRow: {
+    backgroundColor: SUBJECT_TONES.counted.softEven,
+  },
+  optionalCountedAltRow: {
+    backgroundColor: SUBJECT_TONES.counted.softOdd,
+  },
+  optionalExcludedRow: {
+    backgroundColor: SUBJECT_TONES.excluded.softEven,
+  },
+  optionalExcludedAltRow: {
+    backgroundColor: SUBJECT_TONES.excluded.softOdd,
+  },
+  optionalCountedSubject: {
+    color: SUBJECT_TONES.counted.color,
+  },
+  optionalExcludedSubject: {
+    color: SUBJECT_TONES.excluded.color,
+  },
+  totalRow: {
+    backgroundColor: '#FFFBEB',
+    borderBottomWidth: 0,
+    borderTopWidth: 1,
+    borderTopColor: '#B45309',
+  },
+  headerDivider: {
+    borderRightWidth: 0.8,
+    borderRightColor: THEME.border,
+  },
+  subHeaderDivider: {
+    borderRightWidth: 0.6,
+    borderRightColor: THEME.border,
+  },
+  bodyDivider: {
+    borderRightWidth: 0.6,
+    borderRightColor: '#CBD5E1',
+  },
+  totalDivider: {
+    borderRightWidth: 0.8,
+    borderRightColor: '#FCD34D',
+  },
+  groupHeader: {
+    flexShrink: 0,
+    color: '#FFFFFF',
+    fontFamily: PDF_FONT_BOLD,
+    fontSize: 7.6,
+    letterSpacing: 0.4,
+    paddingVertical: 6,
+    paddingHorizontal: 4,
+    textAlign: 'center',
+  },
+  examHeaderGroup: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 6,
+    paddingHorizontal: 2,
+  },
+  examHeader: {
+    flexShrink: 0,
+    color: '#FFFFFF',
+    fontFamily: PDF_FONT_BOLD,
+    fontSize: 5.8,
+    letterSpacing: 0.2,
+    lineHeight: 1.15,
+    textAlign: 'center',
+  },
+  examHeaderLead: {
+    color: '#FFFFFF',
+    fontFamily: PDF_FONT_BOLD,
+    fontSize: 7.4,
+    letterSpacing: 0.2,
+    lineHeight: 1.05,
+    textAlign: 'center',
+  },
+  examHeaderRest: {
+    color: '#FFFFFF',
+    fontFamily: PDF_FONT_BOLD,
+    fontSize: 5.2,
+    letterSpacing: 0.1,
+    lineHeight: 1.15,
+    marginTop: 1,
+    textAlign: 'center',
+  },
+  headerRow: {
+    backgroundColor: ACCENT,
+    borderBottomWidth: 0.8,
+    borderBottomColor: ACCENT,
+  },
+  subHeaderRow: {
+    backgroundColor: THEME.softest,
+    borderBottomWidth: 0.5,
+    borderBottomColor: THEME.border,
+  },
+  lastHeaderRow: {
+    borderBottomWidth: 1,
+    borderBottomColor: ACCENT,
+  },
+  subHeaderCell: {
+    flexShrink: 0,
+    color: THEME.primary,
+    fontFamily: PDF_FONT_BOLD,
+    fontSize: 6.2,
+    paddingVertical: 4,
+    textAlign: 'center',
+  },
+  microHeader: {
+    flexShrink: 0,
+    color: '#475569',
+    fontFamily: PDF_FONT_BOLD,
+    fontSize: 5.8,
+    paddingVertical: 2,
+    textAlign: 'center',
+  },
+  headerCell: {
+    color: '#FFFFFF',
+    fontFamily: PDF_FONT_BOLD,
+    fontSize: 7,
+    letterSpacing: 0.4,
+    paddingVertical: 6,
+    paddingHorizontal: 4,
+    textAlign: 'center',
+  },
+  cell: {
+    flexShrink: 0,
+    paddingVertical: 5,
+    paddingHorizontal: 4,
+    fontSize: 8.5,
+    color: '#334155',
+    textAlign: 'center',
+  },
+  subjectCell: {
+    color: SUBJECT_TONES.compulsory.color,
+    fontFamily: PDF_FONT_BOLD,
+    textAlign: 'left',
+  },
+  strongCell: {
+    fontFamily: PDF_FONT_BOLD,
+    color: '#0F172A',
+  },
+  totalCell: {
+    fontFamily: PDF_FONT_BOLD,
+    color: '#92400E',
+    fontSize: 7.4,
+  },
+  emptyCell: {
+    minHeight: 170,
+    padding: 24,
+    textAlign: 'center',
+    color: '#64748B',
+    fontSize: 9,
+  },
+  microCell: {
+    flexShrink: 0,
+    paddingVertical: 5,
+    paddingHorizontal: 1,
+    fontSize: 8,
+  },
+  gradeKey: {
+    marginTop: 4,
+    color: '#64748B',
+    fontFamily: PDF_FONT_BOLD,
+    fontSize: 6.6,
+    letterSpacing: 0.3,
+    textAlign: 'center',
+  },
+  gradeRange: {
+    marginTop: 6,
+    borderWidth: 0.6,
+    borderColor: THEME.border,
+    borderRadius: 5,
+    backgroundColor: SOFT,
+    paddingVertical: 5,
+    paddingHorizontal: 8,
+    color: ACCENT,
+    fontFamily: PDF_FONT_BOLD,
+    fontSize: 7.2,
+    letterSpacing: 0.2,
+    textAlign: 'center',
+  },
+  coGrid: {
+    flexDirection: 'row',
+    flexWrap: 'nowrap',
+  },
+  coItem: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderWidth: 0.6,
+    borderColor: '#E2E8F0',
+    borderRadius: 5,
+    backgroundColor: '#F8FAFC',
+    paddingHorizontal: 7,
+    paddingVertical: 5,
+    marginBottom: 4,
+    marginRight: 4,
+  },
+  coName: {
+    flex: 1,
+    color: '#334155',
+    fontFamily: PDF_FONT_BOLD,
+    fontSize: 7.4,
+  },
+  coGrade: {
+    borderRadius: 3,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    marginLeft: 5,
+  },
+  coGradeText: {
+    fontFamily: PDF_FONT_BOLD,
+    fontSize: 8.5,
+  },
+  computerGeneratedNotice: {
+    marginTop: 4,
+    borderWidth: 0.8,
+    borderStyle: 'dashed',
+    borderColor: '#94A3B8',
+    borderRadius: 8,
+    backgroundColor: '#F8FAFC',
+    paddingVertical: 9,
+    paddingHorizontal: 12,
+    alignItems: 'center',
+  },
+  computerGeneratedTitle: {
+    color: '#334155',
+    fontFamily: PDF_FONT_BOLD,
+    fontSize: 8.2,
+    textAlign: 'center',
+  },
+  computerGeneratedSub: {
+    marginTop: 2,
+    color: '#64748B',
+    fontSize: 7,
+    textAlign: 'center',
+  },
+});
