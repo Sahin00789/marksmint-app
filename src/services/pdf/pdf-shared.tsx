@@ -10,11 +10,17 @@
 import { Circle, Image, Path, StyleSheet, Svg, Text, View } from '@react-pdf/renderer';
 import { useEffect, useMemo, useState } from 'react';
 import dayjs from 'dayjs';
-import { PDF_FONT, PDF_FONT_BOLD, PDF_FONT_ITALIC } from './print-fonts.js';
+import { PDF_FONT, PDF_FONT_BOLD, PDF_FONT_HEAVY, PDF_FONT_ITALIC } from './print-fonts.js';
 import { createQrDataUrl } from './qr-code.js';
 import type { PdfProgressCallback } from './pdf-progress.js';
 import { monogramFontScale, schoolInitials } from '../../utils/school-initials.js';
 import { normalizeBranchName } from '../../utils/school-branch.js';
+import {
+  MARKS_MINT_COLORS,
+  MARKS_MINT_MARK_PATH,
+  MARKS_MINT_NAME,
+  MARKS_MINT_TAGLINE,
+} from '../../constants/brand.js';
 
 /** Scale point-based PDF values (one decimal place) without mutating shared styles. */
 export function pdfScale(value: number, scale = 1): number {
@@ -85,6 +91,8 @@ export interface DocumentAssets {
   logoDataUrl?: string;
   photoDataUrl?: string;
   qrDataUrl?: string;
+  /** MarksMint symbol; the wordmark beside it is live PDF text. */
+  brandLogoDataUrl?: string;
 }
 
 export interface AssetInput {
@@ -210,6 +218,16 @@ async function remoteImageToDataUrl(url: string): Promise<string | undefined> {
   }
 }
 
+/** The MarksMint symbol is static, so it is fetched once per session. */
+let brandLogoPromise: Promise<string | undefined> | null = null;
+
+function loadBrandLogo(): Promise<string | undefined> {
+  if (!brandLogoPromise) {
+    brandLogoPromise = remoteImageToDataUrl(MARKS_MINT_MARK_PATH);
+  }
+  return brandLogoPromise;
+}
+
 export async function buildDocumentAssets(
   input: AssetInput,
   onProgress?: PdfProgressCallback,
@@ -225,7 +243,7 @@ export async function buildDocumentAssets(
       if (total > 0) onProgress?.(Math.round((completed / total) * 100));
     });
 
-  const [logoDataUrl, photoDataUrl, qrDataUrl] = await Promise.all([
+  const [logoDataUrl, photoDataUrl, qrDataUrl, brandLogoDataUrl] = await Promise.all([
     input.logoUrl ? track(remoteImageToDataUrl(input.logoUrl)) : Promise.resolve(undefined),
     input.photoUrl ? track(remoteImageToDataUrl(input.photoUrl)) : Promise.resolve(undefined),
     input.qrPayload
@@ -237,8 +255,9 @@ export async function buildDocumentAssets(
           ),
         )
       : Promise.resolve(undefined),
+    loadBrandLogo(),
   ]);
-  return { logoDataUrl, photoDataUrl, qrDataUrl };
+  return { logoDataUrl, photoDataUrl, qrDataUrl, brandLogoDataUrl };
 }
 
 /** Preview hook: the PDF viewer re-renders once the optional images are ready. */
@@ -781,6 +800,89 @@ export function FooterBand({
   );
 }
 
+/**
+ * MarksMint lockup at the foot of the white A4 sheet: the local symbol beside
+ * a live, dual-colour wordmark.
+ *
+ * Only the symbol is raster; "MarksMint" is real PDF text in Inter ExtraBold,
+ * so it stays smooth and legible at both the full 100pt and compact sizes.
+ * Printable documents pin it over a reserved bottom strip so every page,
+ * including overflow pages, carries the brand at a predictable position.
+ */
+export function BrandFooterLogo({
+  logoDataUrl,
+  width = 100,
+  bottom = 8,
+  position = 'flow',
+}: {
+  logoDataUrl?: string;
+  /** Overall lockup width in points; every part scales from this. */
+  width?: number;
+  /** Bottom offset for the absolutely positioned variant (notice board). */
+  bottom?: number;
+  /**
+   * `absolute` repeats the lockup at the foot of every page; the page reserves
+   * matching bottom padding. `flow` keeps it in the document body.
+   */
+  position?: 'flow' | 'absolute';
+}) {
+  const scale = width / 100;
+  const iconSize = 26 * scale;
+  const showTagline = width >= 80;
+
+  const lockup = (
+    <View style={s.brandFooterLockup}>
+      {logoDataUrl ? (
+        <Image
+          src={logoDataUrl}
+          style={{ width: iconSize, height: iconSize, objectFit: 'contain' }}
+        />
+      ) : null}
+      {logoDataUrl ? <View style={{ width: 4.5 * scale }} /> : null}
+      <View style={s.brandFooterText}>
+        <Text
+          style={{
+            fontFamily: PDF_FONT_HEAVY,
+            fontSize: 14 * scale,
+            lineHeight: 1,
+            letterSpacing: -0.2 * scale,
+          }}
+        >
+          <Text style={{ color: MARKS_MINT_COLORS.navy }}>{MARKS_MINT_NAME.first}</Text>
+          <Text style={{ color: MARKS_MINT_COLORS.teal }}>{MARKS_MINT_NAME.second}</Text>
+        </Text>
+        {showTagline ? (
+          <Text
+            style={{
+              fontFamily: PDF_FONT_BOLD,
+              fontSize: 3.2 * scale,
+              lineHeight: 1,
+              letterSpacing: 0.9 * scale,
+              color: MARKS_MINT_COLORS.tagline,
+              marginTop: 1.5 * scale,
+            }}
+          >
+            {MARKS_MINT_TAGLINE}
+          </Text>
+        ) : null}
+      </View>
+    </View>
+  );
+
+  if (position === 'absolute') {
+    return (
+      <View style={[s.brandFooterAbsolute, { bottom }]} fixed>
+        {lockup}
+      </View>
+    );
+  }
+  return (
+    <View style={s.brandFooterFlow} wrap={false}>
+      {lockup}
+    </View>
+  );
+}
+
 export const docStyles = StyleSheet.create({
   page: {
     backgroundColor: '#FFFFFF',
@@ -788,7 +890,9 @@ export const docStyles = StyleSheet.create({
     fontFamily: PDF_FONT,
     fontSize: 8,
     paddingTop: 30,
-    paddingBottom: 28,
+    // Documents that pin the brand at the foot override this with a matching
+    // reserve, so the fixed lockup never overlaps flowing content.
+    paddingBottom: 0,
     paddingHorizontal: 26,
   },
   topBar: {
@@ -1146,5 +1250,24 @@ const s = StyleSheet.create({
     fontSize: 6.6,
     textAlign: 'center',
     lineHeight: 1.5,
+  },
+  brandFooterLockup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  brandFooterText: {
+    flexDirection: 'column',
+    justifyContent: 'center',
+  },
+  brandFooterFlow: {
+    alignItems: 'center',
+    marginTop: 4,
+    marginBottom: 20,
+  },
+  brandFooterAbsolute: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    alignItems: 'center',
   },
 });

@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { LogOut } from 'lucide-react';
 import type { NavItemConfig } from '../../constants/nav.js';
 import { SchoolProfileCard, UserProfileCard } from '../profile/ProfileCards.js';
-import { BrandMark } from '../brand/BrandLogo.js';
+import { BrandLogo } from '../brand/BrandLogo.js';
 
 export { initials } from '../../utils/initials.js';
 
@@ -54,10 +54,7 @@ export const DesktopSidenav: React.FC<DesktopSidenavProps> = ({
         className="flex w-full flex-col items-center gap-2 rounded-[13px] px-1 py-1.5 text-center transition hover:bg-white/6"
       >
         <div className="flex w-full items-center justify-center gap-2.5 rounded-[12px] bg-white px-3 py-2 shadow-xs">
-          <BrandMark className="h-8 w-8 shrink-0" />
-          <span className="font-extrabold text-base tracking-tight text-[#0F172A]">
-            MarksMint
-          </span>
+          <BrandLogo size="nav" className="w-auto shrink-0" />
         </div>
         <span className="flex items-center gap-1.5 text-[9.5px] font-semibold tracking-[0.1em] text-[#8ba0c2] uppercase">
           <span

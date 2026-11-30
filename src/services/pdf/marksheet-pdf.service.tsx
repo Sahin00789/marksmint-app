@@ -24,6 +24,7 @@ import {
 } from './pdf-progress.js';
 import { formatDocumentDate } from './pdf-shared.js';
 import {
+  BrandFooterLogo,
   BrandHeader,
   ColorLegendNote,
   FooterBand,
@@ -205,6 +206,9 @@ function MarksheetPage({ data, assets }: { data: MarksheetPdfData; assets: Docum
   const subjectNames = [...subjectMetaByName.keys()].sort(
     (a, b) => subjectRank(a) - subjectRank(b) || a.localeCompare(b),
   );
+  // Keep the full lockup large on normal sheets; step down on dense tables so
+  // the reserved brand strip stays compact.
+  const brandLogoWidth = subjectNames.length <= 8 ? 100 : 68;
 
   const findSubject = (examId: string, name: string) =>
     (exams.find((exam) => exam.examId === examId)?.row?.result?.subjects ?? []).find(
@@ -384,10 +388,23 @@ function MarksheetPage({ data, assets }: { data: MarksheetPdfData; assets: Docum
   return (
     <Page
       size="A4"
-      style={[docStyles.page, { fontSize: pdfScale(8, Math.min(scale, 1.15)) }]}
+      style={[
+        docStyles.page,
+        {
+          fontSize: pdfScale(8, Math.min(scale, 1.15)),
+          // Reserve the fixed brand strip at the foot of every page.
+          paddingBottom: 22 + (26 * brandLogoWidth) / 100,
+        },
+      ]}
     >
       <View style={[docStyles.topBar, { backgroundColor: ACCENT }]} />
       <View style={[docStyles.bottomBar, { backgroundColor: ACCENT }]} />
+      <BrandFooterLogo
+        logoDataUrl={assets.brandLogoDataUrl}
+        width={brandLogoWidth}
+        position="absolute"
+        bottom={10}
+      />
 
       <BrandHeader
         school={data.school}
@@ -777,43 +794,45 @@ function MarksheetPage({ data, assets }: { data: MarksheetPdfData; assets: Docum
       />
 
       <View style={s.bottomSpacer} />
-      {data.showSignatures !== false ? (
-        <SignatureRow
+      <View wrap={false}>
+        {data.showSignatures !== false ? (
+          <SignatureRow
+            scale={scale}
+            items={[
+              { label: 'Class teacher' },
+              { label: 'Principal' },
+              { label: 'Parent / guardian' },
+            ]}
+          />
+        ) : (
+          <View style={s.computerGeneratedNotice}>
+            <Text style={s.computerGeneratedTitle}>
+              This is a computer-generated document. No signature is required.
+            </Text>
+            <Text style={s.computerGeneratedSub}>
+              Digitally generated from the published academic record.
+            </Text>
+          </View>
+        )}
+
+        <FooterBand
+          accent={ACCENT}
+          soft={SOFT}
           scale={scale}
-          items={[
-            { label: 'Class teacher' },
-            { label: 'Principal' },
-            { label: 'Parent / guardian' },
+          lines={[
+            [
+              sheet.status === 'COMPLETE'
+                ? 'VERIFIED ACADEMIC RECORD'
+                : 'PROVISIONAL RECORD — NOT FINALIZED',
+              `ISSUED ${formatDocumentDate(data.publishedDate)}`,
+              contact || null,
+              'MarksMint · Academic Records',
+            ]
+              .filter(Boolean)
+              .join('   ·   '),
           ]}
         />
-      ) : (
-        <View style={s.computerGeneratedNotice}>
-          <Text style={s.computerGeneratedTitle}>
-            This is a computer-generated document. No signature is required.
-          </Text>
-          <Text style={s.computerGeneratedSub}>
-            Digitally generated from the published academic record.
-          </Text>
-        </View>
-      )}
-
-      <FooterBand
-        accent={ACCENT}
-        soft={SOFT}
-        scale={scale}
-        lines={[
-          [
-            sheet.status === 'COMPLETE'
-              ? 'VERIFIED ACADEMIC RECORD'
-              : 'PROVISIONAL RECORD — NOT FINALIZED',
-            `ISSUED ${formatDocumentDate(data.publishedDate)}`,
-            contact || null,
-            'MarksMint · Academic Records',
-          ]
-            .filter(Boolean)
-            .join('   ·   '),
-        ]}
-      />
+      </View>
     </Page>
   );
 }

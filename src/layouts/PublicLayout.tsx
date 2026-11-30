@@ -13,7 +13,7 @@ import {
 import { AnimatePresence, motion } from 'framer-motion';
 import { PageTransition } from '../components/motion/PageTransition.js';
 import { EASE_OUT, listItem, stagger } from '../components/motion/animations.js';
-import { BrandMark } from '../components/brand/BrandLogo.js';
+import { BrandLogo } from '../components/brand/BrandLogo.js';
 import { LEGAL_PUBLIC_LINKS, PRIMARY_PUBLIC_LINKS, SITE } from '../constants/site.js';
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
@@ -48,9 +48,18 @@ export const PublicLayout: React.FC = () => {
           <Link
             to="/publishedresults"
             className="group flex items-center gap-2.5 text-xl font-bold tracking-tight text-[#0F172A]"
+            aria-label="MarksMint — published results"
           >
-            <BrandMark className="h-9 w-9 shrink-0 transition-transform group-hover:-translate-y-0.5" />
-            <span>MarksMint</span>
+            <span className="sm:hidden">
+              <BrandLogo
+                size="sm"
+                tagline={false}
+                className="w-auto shrink-0 transition-transform group-hover:-translate-y-0.5"
+              />
+            </span>
+            <span className="hidden sm:inline-flex">
+              <BrandLogo className="h-12 w-auto shrink-0 transition-transform group-hover:-translate-y-0.5" />
+            </span>
           </Link>
 
           <div className="flex items-center gap-2">
@@ -216,10 +225,9 @@ export const PublicLayout: React.FC = () => {
           <div className="grid gap-x-8 gap-y-7 py-8 md:grid-cols-2 lg:grid-cols-12 lg:py-9">
             <div className="lg:col-span-4">
               <Link to="/publishedresults" className="group inline-flex items-center gap-2.5">
-                <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/95 shadow ring-1 ring-white/20 transition-transform group-hover:-rotate-3">
-                  <BrandMark className="h-8 w-8 shrink-0" />
+                <span className="flex h-14 items-center justify-center rounded-lg bg-white/95 px-2.5 shadow ring-1 ring-white/20">
+                  <BrandLogo className="h-12 w-auto shrink-0" />
                 </span>
-                <span className="text-lg font-bold tracking-tight text-white">MarksMint</span>
               </Link>
               <p className="mt-2.5 max-w-sm text-[11px] leading-5 text-slate-400">
                 {SITE.shortDescription}

@@ -29,7 +29,7 @@ import {
 import { notifyError, notifySuccess } from '../../../utils/toast.js';
 import { Spinner } from '../../../components/motion/Spinner.js';
 import { ConnectionStatusPanel } from '../../../components/status/ConnectionStatus.js';
-import { BrandLogo, BrandMark } from '../../../components/brand/BrandLogo.js';
+import { BrandLogo } from '../../../components/brand/BrandLogo.js';
 
 type StaffRole = 'SCHOOL_ADMIN' | 'TEACHER';
 
@@ -295,7 +295,9 @@ export const LoginPage: React.FC = () => {
                 aria-label="MarksMint — view public results"
               >
                 <BrandLogo
-                  className="h-24 w-auto rounded-[11px] shadow-[0_20px_45px_-24px_rgba(0,0,0,0.75)] transition-shadow group-hover:shadow-[0_26px_50px_-22px_rgba(0,0,0,0.8)] xl:h-28 xl:rounded-[13px]"
+                  size="xl"
+                  tone="dark"
+                  className="transition-transform group-hover:-translate-y-0.5"
                 />
               </Link>
 
@@ -391,9 +393,11 @@ export const LoginPage: React.FC = () => {
             <div className="relative w-full max-w-[420px] lg:max-w-[460px] xl:max-w-[480px] 2xl:max-w-[520px]">
               <div className="mb-5 flex items-center justify-between lg:hidden">
                 <Link to="/publishedresults" className="flex items-center gap-2.5">
-                  <BrandMark className="h-9 w-9 shrink-0" />
-                  <span className="text-lg font-bold tracking-tight text-[#0F172A]">
-                    MarksMint
+                  <span className="sm:hidden">
+                    <BrandLogo size="sm" tagline={false} className="w-auto shrink-0" />
+                  </span>
+                  <span className="hidden sm:inline-flex">
+                    <BrandLogo className="h-12 w-auto shrink-0" />
                   </span>
                 </Link>
                 <Link

@@ -13,6 +13,7 @@ import {
 import { printIcon } from '../../../constants/print-icons.js';
 import { SCHOOL_BRANCH_CHIP_CSS, schoolBranchChipHtml } from '../../../constants/school-branch-print.js';
 import { PRINT_THEMES, printThemeCssVars } from '../../../constants/print-themes.js';
+import { marksMintLockupHtml } from '../../../constants/brand.js';
 import { schoolApi } from '../../../services/endpoints/school.api.js';
 import { mapWithConcurrency } from '../../../services/pdf/pdf-progress.js';
 import { useAuthStore } from '../../../stores/auth.store.js';
@@ -137,6 +138,52 @@ ${printThemeCssVars(THEME)}
   vertical-align: -0.35mm; color: var(--print-border);
 }
 .id-card__school-address-icon svg { width: 100%; height: 100%; display: block; }
+
+/* Branched schools use two stacked sections: centered school identity on top,
+   board / registration details below. */
+.id-card__school--split {
+  flex-direction: column; padding: 0.3mm 1.2mm 0.4mm; gap: 0.15mm; align-items: stretch;
+}
+.id-card__school-identity {
+  flex: none; min-width: 0; display: grid;
+  grid-template-columns: 6mm 1fr 6mm; align-items: center; gap: 1mm; text-align: center;
+}
+.id-card__school-identity > .id-card__mark { grid-column: 1; grid-row: 1; justify-self: center; }
+.id-card__school-identity-copy { grid-column: 2; grid-row: 1; min-width: 0; }
+.id-card__school--split .id-card__mark {
+  width: 6mm; height: 6mm; padding: 0; border-radius: 1.2mm;
+  border-width: 0.15mm; align-self: center;
+}
+.id-card__school--split .id-card__mark span { font-size: 4.8pt !important; }
+.id-card__school--split .id-card__mark img { width: 100%; height: 100%; }
+.id-card__school--split .id-card__school-name {
+  font-size: 6.2pt; line-height: 1.05; text-align: center; white-space: normal;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.id-card__school--split .id-card__branch-divider { justify-content: center; margin: 0.08mm 0 0; gap: 0.3mm; }
+.id-card__school--split .id-card__branch-line { flex: 0 0 3mm; }
+.id-card__school--split .id-card__branch-divider .school-branch-chip {
+  max-width: 100%; padding: 0.05mm 0.5mm; font-size: 4.1pt; line-height: 1.05;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.id-card__school-separator {
+  flex: none; width: 100%; height: 0.15mm; margin: 0.05mm 0;
+  background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.45), rgba(255,255,255,0));
+}
+.id-card__school-board { flex: none; min-width: 0; display: flex; flex-direction: column; gap: 0.15mm; }
+.id-card__school--split .id-card__school-grid {
+  grid-template-columns: 1fr 1fr; gap: 0.15mm 1.1mm; font-size: 4.5pt;
+}
+.id-card__school--split .id-card__meta { justify-content: space-between; gap: 0.6mm; }
+.id-card__school--split .id-card__meta b { width: auto; font-size: 4.3pt; }
+.id-card__school--split .id-card__meta span {
+  font-size: 4.4pt; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.id-card__school--split .id-card__school-address {
+  margin-top: 0.1mm; padding-top: 0.1mm; font-size: 4pt; line-height: 1.1;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.id-card__school--split .id-card__school-address-icon { width: 1.5mm; height: 1.5mm; margin-right: 0.4mm; }
 
 .id-card__profile { display: flex; gap: 1.8mm; padding: 1mm 1.6mm 0.8mm; flex: none; min-height: 16mm; }
 .id-card__photo {
@@ -269,6 +316,7 @@ ${SCHOOL_BRANCH_CHIP_CSS}
 
 const SHEET_CSS = `
 .a4-id-sheet {
+  position: relative;
   width: 297mm; height: 210mm; padding: 8mm; box-sizing: border-box;
   display: flex; align-items: center; justify-content: center;
   background: #fff; border: 1px solid #eef2f7; border-radius: 3mm;
@@ -280,6 +328,9 @@ const SHEET_CSS = `
   flex: 0 0 auto;
   display: grid; grid-template-columns: repeat(5, 53mm); grid-template-rows: repeat(2, 84mm);
   gap: 4mm; width: 281mm; height: 172mm;
+}
+.a4-id-sheet__brand {
+  position: absolute; left: 50%; bottom: 3mm; transform: translateX(-50%);
 }
 `;
 
@@ -419,24 +470,36 @@ function buildCardMarkup(student: StudentListItem, options: CardOptions): string
     return clean ? meta(label, clean) : '';
   };
 
-  const signatureBlock = options.signatureDataUrl
-    ? `<div class="id-card__signature"><img src="${escapeHtml(options.signatureDataUrl)}" alt="" /></div><div class="id-card__signature-label">${escapeHtml(options.signatory)}</div>`
-    : `<div class="id-card__signature-line"></div><div class="id-card__signature-label">${escapeHtml(options.signatory)}</div>`;
-
-  return `
-  <div class="id-card" data-watermark="${watermark}" contenteditable="false" spellcheck="false">
-    <div class="id-card__top">Student Identity Card</div>
-
+  const schoolHeader = branchName
+    ? `
+    <div class="id-card__school id-card__school--split">
+      <div class="id-card__school-identity">
+        <div class="id-card__mark">${mark}</div>
+        <div class="id-card__school-identity-copy">
+          <div class="id-card__school-name" title="${escapeHtml(options.schoolName)}">${escapeHtml(options.schoolName)}</div>
+          <div class="id-card__branch-divider">
+            <span class="id-card__branch-line id-card__branch-line--left"></span>
+            ${schoolBranchChipHtml(branchName)}
+            <span class="id-card__branch-line id-card__branch-line--right"></span>
+          </div>
+        </div>
+      </div>
+      <div class="id-card__school-separator"></div>
+      <div class="id-card__school-board">
+        <div class="id-card__school-grid">
+          ${meta('BOARD', options.affiliatedBoard)}
+          ${optionalMeta('UDISE', options.udiseCode)}
+          ${meta('REG. NO.', options.registrationNumber)}
+          ${meta('RUN BY', options.trustName)}
+        </div>
+        <div class="id-card__school-address" title="${escapeHtml(schoolContact)}"><span class="id-card__school-address-icon">${printIcon('mapPin')}</span>${escapeHtml(schoolContact)}</div>
+      </div>
+    </div>`
+    : `
     <div class="id-card__school">
       <div class="id-card__mark">${mark}</div>
       <div class="id-card__school-info">
         <div class="id-card__school-name" title="${escapeHtml(options.schoolName)}">${escapeHtml(options.schoolName)}</div>
-        ${branchName ? `
-        <div class="id-card__branch-divider">
-          <span class="id-card__branch-line id-card__branch-line--left"></span>
-          ${schoolBranchChipHtml(branchName)}
-          <span class="id-card__branch-line id-card__branch-line--right"></span>
-        </div>` : ''}
         <div class="id-card__school-rule"></div>
         <div class="id-card__school-grid">
           ${meta('BOARD', options.affiliatedBoard)}
@@ -446,7 +509,17 @@ function buildCardMarkup(student: StudentListItem, options: CardOptions): string
         </div>
         <div class="id-card__school-address" title="${escapeHtml(schoolContact)}"><span class="id-card__school-address-icon">${printIcon('mapPin')}</span>${escapeHtml(schoolContact)}</div>
       </div>
-    </div>
+    </div>`;
+
+  const signatureBlock = options.signatureDataUrl
+    ? `<div class="id-card__signature"><img src="${escapeHtml(options.signatureDataUrl)}" alt="" /></div><div class="id-card__signature-label">${escapeHtml(options.signatory)}</div>`
+    : `<div class="id-card__signature-line"></div><div class="id-card__signature-label">${escapeHtml(options.signatory)}</div>`;
+
+  return `
+  <div class="id-card" data-watermark="${watermark}" contenteditable="false" spellcheck="false">
+    <div class="id-card__top">Student Identity Card</div>
+
+    ${schoolHeader}
 
     <div class="id-card__profile">
       <div class="id-card__photo"><div class="id-card__photo-inner">${photo}</div></div>
@@ -546,6 +619,7 @@ function buildSheetMarkup(
         )
         .join('')}
     </div>
+    ${marksMintLockupHtml('a4-id-sheet__brand', { heightMm: 12 })}
   </div>`;
 }
 

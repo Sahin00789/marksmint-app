@@ -10,6 +10,7 @@ import {
   printFontFaceCss,
 } from '../../../constants/print-fonts.js';
 import { PRINT_THEMES, printThemeCssVars } from '../../../constants/print-themes.js';
+import { marksMintLockupHtml } from '../../../constants/brand.js';
 import { SCHOOL_BRANCH_CHIP_CSS, schoolBranchChipHtml } from '../../../constants/school-branch-print.js';
 import { layoutScale, printDensity } from '../../../services/pdf/print-density.js';
 import { schoolApi } from '../../../services/endpoints/school.api.js';
@@ -97,7 +98,7 @@ ${printThemeCssVars(THEME)}
 .es-school-meta { margin-top: 1.2mm; display: flex; gap: 5mm; font-size: 6.2pt; font-weight: 800; color: var(--print-on-dark); }
 .es-school-meta b { color: #fff; margin-right: 0.6mm; }
 .es-exam {
-  flex: none; height: 8mm; margin-top: 2mm; display: flex; align-items: center; justify-content: center;
+  flex: none; height: 10mm; margin-top: 2mm; display: flex; align-items: center; justify-content: center;
   border-radius: 1.2mm; color: var(--print-primary); text-align: center;
   background: var(--print-soft); border: 0.2mm solid var(--print-border);
   font-size: 8.5pt; font-weight: 900; letter-spacing: 0.2mm; text-transform: uppercase;
@@ -137,7 +138,11 @@ ${printThemeCssVars(THEME)}
 }
 .es-note { max-width: 190mm; font-size: 6pt; font-weight: 700; color: #64748b; }
 .es-sign { min-width: 45mm; text-align: center; font-size: 6.5pt; font-weight: 900; color: #0f172a; border-top: 0.2mm solid #0f172a; padding-top: 1mm; }
-.es-page { flex: none; margin-top: 1mm; text-align: right; font-size: 5.8pt; font-weight: 700; color: #94a3b8; }
+.es-page {
+  flex: none; margin-top: 1mm; display: flex; align-items: center; justify-content: space-between;
+  font-size: 5.8pt; font-weight: 700; color: #94a3b8;
+}
+.es-brand { flex: none; }
 ${SCHOOL_BRANCH_CHIP_CSS}
 `;
 
@@ -288,7 +293,7 @@ function buildPage(
       <div class="es-note">Only scheduled evaluations are listed. Date, start time and end time are shown together for every slot. Please display this schedule on the notice board.</div>
       <div class="es-sign">Principal</div>
     </div>
-    <div class="es-page">Page ${pageIndex + 1} of ${pageCount}</div>
+    <div class="es-page">${marksMintLockupHtml('es-brand', { heightMm: 9 })}<span>Page ${pageIndex + 1} of ${pageCount}</span></div>
   </div>`;
 }
 

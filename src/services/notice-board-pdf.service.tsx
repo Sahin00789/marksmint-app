@@ -21,6 +21,7 @@ import {
   type PdfProgressCallback,
 } from './pdf/pdf-progress.js';
 import {
+  BrandFooterLogo,
   BrandHeader,
   TitleBand,
   buildDocumentAssets,
@@ -47,8 +48,9 @@ const THEME = PRINT_THEMES.noticeBoard;
 const ACCENT = THEME.primary;
 const SOFT = THEME.soft;
 const CONTENT_WIDTH = 841.89 - 56; // A4 landscape minus 28pt margins
-// A4 landscape height minus the page padding, leaving room for the footer.
-const CONTENT_HEIGHT = 595.28 - 24 - 64;
+// A4 landscape height minus the page padding, leaving room for the footer and
+// the full MarksMint lockup pinned below it.
+const CONTENT_HEIGHT = 595.28 - 24 - 96;
 const HEADER_ALLOWANCE = 125; // brand band + title band + table heading + gaps
 const BASE_ROW_HEIGHT = 27;
 
@@ -88,7 +90,7 @@ interface Column {
 const styles = StyleSheet.create({
   page: {
     paddingTop: 24,
-    paddingBottom: 64,
+    paddingBottom: 96,
     paddingHorizontal: 28,
     backgroundColor: '#FFFFFF',
     fontFamily: PDF_FONT,
@@ -173,7 +175,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 28,
     right: 28,
-    bottom: 18,
+    bottom: 60,
     borderTopColor: '#CBD5E1',
     borderTopWidth: 0.6,
     paddingTop: 7,
@@ -383,6 +385,7 @@ function NoticeBoardPage({
   pageCount,
   logoDataUrl,
   qrDataUrl,
+  brandLogoDataUrl,
   rowScale,
 }: {
   data: NoticeBoardPdfData;
@@ -392,6 +395,7 @@ function NoticeBoardPage({
   pageCount: number;
   logoDataUrl?: string;
   qrDataUrl?: string;
+  brandLogoDataUrl?: string;
   rowScale: number;
 }) {
   const school = toDocumentSchool(data.school);
@@ -464,6 +468,13 @@ function NoticeBoardPage({
           <Text style={s.footerNote}>Verify against the published result before display.</Text>
         </View>
       </View>
+
+      <BrandFooterLogo
+        logoDataUrl={brandLogoDataUrl}
+        width={120}
+        bottom={8}
+        position="absolute"
+      />
     </Page>
   );
 }
@@ -472,10 +483,12 @@ function NoticeBoardDocument({
   data,
   logoDataUrl,
   qrDataUrl,
+  brandLogoDataUrl,
 }: {
   data: NoticeBoardPdfData;
   logoDataUrl?: string;
   qrDataUrl?: string;
+  brandLogoDataUrl?: string;
 }) {
   const columns = buildColumns(data.tabulation.subjects);
   // One examination, no per-subject evaluation columns on a notice board.
@@ -501,6 +514,7 @@ function NoticeBoardDocument({
           pageCount={pages.length}
           logoDataUrl={logoDataUrl}
           qrDataUrl={qrDataUrl}
+          brandLogoDataUrl={brandLogoDataUrl}
           rowScale={rowScale}
         />
       ))}
@@ -526,7 +540,12 @@ export async function generateNoticeBoardPdfBlob(
   onProgress?.(SINGLE_DOC_ASSET_PERCENT);
   await yieldToUi();
   const blob = await pdf(
-    <NoticeBoardDocument data={data} logoDataUrl={assets.logoDataUrl} qrDataUrl={assets.qrDataUrl} />,
+    <NoticeBoardDocument
+      data={data}
+      logoDataUrl={assets.logoDataUrl}
+      qrDataUrl={assets.qrDataUrl}
+      brandLogoDataUrl={assets.brandLogoDataUrl}
+    />,
   ).toBlob();
   onProgress?.(100);
   await yieldToUi();

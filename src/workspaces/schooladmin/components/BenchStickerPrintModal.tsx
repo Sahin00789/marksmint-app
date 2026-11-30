@@ -9,6 +9,7 @@ import {
   printFontFaceCss,
 } from '../../../constants/print-fonts.js';
 import { PRINT_THEMES, printThemeCssVars } from '../../../constants/print-themes.js';
+import { marksMintLockupHtml } from '../../../constants/brand.js';
 import { SCHOOL_BRANCH_CHIP_CSS, schoolBranchChipHtml } from '../../../constants/school-branch-print.js';
 import { schoolApi } from '../../../services/endpoints/school.api.js';
 import { monogramFontScale, schoolInitials } from '../../../utils/school-initials.js';
@@ -94,6 +95,11 @@ ${printThemeCssVars(THEME)}
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .bench-sticker__field--roll .bench-sticker__field-value { font-size: 15pt; color: var(--print-deep); }
+.bench-sticker__brandline {
+  flex: none; height: 6mm; padding: 0 1.4mm 0.6mm;
+  display: flex; align-items: flex-end; justify-content: flex-end;
+}
+.bench-sticker__brand { flex: none; }
 ${SCHOOL_BRANCH_CHIP_CSS}
 `;
 
@@ -209,6 +215,7 @@ function buildStickerMarkup(student: AdmitCardStudent, options: StickerOptions):
         <div class="bench-sticker__field-value" title="${escapeHtml(student.rollNumber)}">${escapeHtml(student.rollNumber || '—')}</div>
       </div>
     </div>
+    <div class="bench-sticker__brandline">${marksMintLockupHtml('bench-sticker__brand', { heightMm: 5 })}</div>
   </div>`;
 }
 

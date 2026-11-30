@@ -17,7 +17,7 @@ import {
   ShieldCheck,
   Sparkles,
 } from 'lucide-react';
-import { BrandMark } from '../../../components/brand/BrandLogo.js';
+import { BrandLogo } from '../../../components/brand/BrandLogo.js';
 import { EASE_OUT } from '../../../components/motion/animations.js';
 import {
   platformPage,
@@ -464,8 +464,7 @@ export const AcademicRecordsPlatformPage: React.FC = () => {
             <div className="relative rounded-[28px] border border-white/20 bg-[#F9FBFA] p-4 text-[#0B1F24] shadow-[0_45px_110px_-35px_rgba(0,0,0,0.8)] sm:p-6">
               <div className="flex items-center justify-between gap-3 border-b border-[#E2EAE8] pb-4">
                 <div className="flex items-center gap-2.5">
-                  <BrandMark className="h-9 w-9" />
-                  <span className="text-base font-bold tracking-tight">MarksMint</span>
+                  <BrandLogo className="h-12 w-auto" />
                 </div>
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E9F7F3] px-2.5 py-1 text-[9px] font-bold uppercase tracking-[0.14em] text-[#0F766E] ring-1 ring-[#CBEAE3]">
                   <ShieldCheck className="h-3 w-3" />

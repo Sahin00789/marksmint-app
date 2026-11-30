@@ -7,24 +7,84 @@
  * Output: ../sample-pdfs/ (override with SAMPLE_PDF_OUT=<folder-name>)
  */
 import React from 'react';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const PUBLIC_ROOT = path.join(ROOT, 'client', 'public');
 const OUT = path.join(ROOT, process.env.SAMPLE_PDF_OUT ?? 'sample-pdfs');
 
 // print-fonts.ts reads window.location.origin at import time. Point it at the
 // bundled TTF files so @react-pdf can load them from disk in Node.
 (globalThis as any).window = {
-  location: { origin: path.join(ROOT, 'client', 'public').replace(/\\/g, '/') },
+  location: { origin: PUBLIC_ROOT.replace(/\\/g, '/') },
   devicePixelRatio: 1,
+};
+
+// `buildDocumentAssets` converts blobs with the browser FileReader API.
+// Node has Blob/Response but no FileReader, so provide the minimal shim.
+class NodeFileReader {
+  result: string | ArrayBuffer | null = null;
+  onload: (() => void) | null = null;
+  onerror: ((error: unknown) => void) | null = null;
+
+  readAsDataURL(blob: Blob): void {
+    blob
+      .arrayBuffer()
+      .then((buffer) => {
+        this.result = `data:${blob.type};base64,${Buffer.from(buffer).toString('base64')}`;
+        this.onload?.();
+      })
+      .catch((error) => this.onerror?.(error));
+  }
+}
+(globalThis as any).FileReader = NodeFileReader;
+
+// The browser build fetches local brand assets. In Node there is no HTTP
+// origin, so serve anything under the public folder from disk instead.
+const nativeFetch = globalThis.fetch.bind(globalThis);
+const CONTENT_TYPES: Record<string, string> = {
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.ttf': 'font/ttf',
+};
+globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+  const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+  const origin = PUBLIC_ROOT.replace(/\\/g, '/');
+  const relativeUrl = url.startsWith('/')
+    ? url
+    : url.startsWith(origin)
+      ? url.slice(origin.length)
+      : null;
+  if (relativeUrl !== null) {
+    const relative = decodeURIComponent(relativeUrl).replace(/^\/+/, '');
+    try {
+      const bytes = await readFile(path.join(PUBLIC_ROOT, relative));
+      return new Response(bytes, {
+        status: 200,
+        headers: {
+          'content-type': CONTENT_TYPES[path.extname(relative).toLowerCase()] ?? 'application/octet-stream',
+        },
+      });
+    } catch {
+      // Fall through to the native fetch so missing assets fail normally.
+    }
+  }
+  return nativeFetch(input as RequestInfo, init);
 };
 
 // A tiny placeholder QR image for admit-card samples. Real QR generation
 // needs a browser canvas; the layout is what these samples demonstrate.
 const PNG_DATA_URL =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4////fwAJ+wP9KobjigAAAABJRU5ErkJggg==';
+
+// Admit-card samples receive assets directly, so load the same symbol the app
+// fetches at runtime.
+const BRAND_MARK_DATA_URL = `data:image/png;base64,${(
+  await readFile(path.join(PUBLIC_ROOT, 'branding', 'marksmint-mark.png'))
+).toString('base64')}`;
 
 const { generateMarksheetPdfBlob } = await import('../src/services/pdf/marksheet-pdf.service.js');
 const { buildPublicResultPdfData } = await import('../src/workspaces/publishedresults/data/result-pdf.js');
@@ -481,7 +541,10 @@ async function main() {
   console.log('Admit card PDF');
   for (const [subjects, evals] of [[2, 1], [3, 2], [6, 2], [12, 2]]) {
     const blob = await pdf(
-      <AdmitCardDocument data={buildAdmitCard(subjects, evals)} assets={{ qrDataUrl: PNG_DATA_URL }} />,
+      <AdmitCardDocument
+        data={buildAdmitCard(subjects, evals)}
+        assets={{ qrDataUrl: PNG_DATA_URL, brandLogoDataUrl: BRAND_MARK_DATA_URL }}
+      />,
     ).toBlob();
     await writePdf(
       `admit-card-s${subjects}-e${evals}.pdf`,
