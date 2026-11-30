@@ -22,6 +22,8 @@ export interface SchoolSummary {
   name: string;
   slug: string;
   motto: string | null;
+  branchName: string | null;
+  udiseCode: string | null;
   logoUrl: string | null;
   timezone: string;
   status: 'ACTIVE' | 'SUSPENDED';

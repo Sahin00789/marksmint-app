@@ -256,6 +256,7 @@ export interface PublicOverallResultGroup {
 
 export interface PublicSchoolInfo {
   motto: string | null;
+  branchName: string | null;
   trustName: string | null;
   affiliatedBoard: string | null;
   registrationNumber: string | null;

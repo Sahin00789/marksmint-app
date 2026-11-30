@@ -37,8 +37,10 @@ import {
   formatDocumentDate,
   formatDocumentTime,
   initials,
+  optionalBadge,
   pdfSafeName,
   pdfScale,
+  presentBadges,
   scalePdfStyle,
   showPdfInWindow,
   useDocumentAssets,
@@ -221,6 +223,7 @@ function AdmitCardPage({ data, assets }: { data: AdmitCardPdfData; assets: Docum
       <BrandHeader
         school={{
           name: bundle.school.name,
+          branchName: bundle.school.branchName,
           motto: bundle.school.motto,
           address: bundle.school.address,
           trustName: bundle.school.trustName,
@@ -232,11 +235,11 @@ function AdmitCardPage({ data, assets }: { data: AdmitCardPdfData; assets: Docum
         qrDataUrl={assets.qrDataUrl}
         qrSeed={admitCardQrPayload(data)}
         scale={scale}
-        badges={[
+        badges={presentBadges([
           { label: 'Reg. no.', value: dash(bundle.school.registrationNumber, '—') },
           { label: 'Run by', value: dash(bundle.school.trustName, '—') },
-          { label: 'UDISE', value: dash(bundle.school.udiseCode, '—') },
-        ]}
+          optionalBadge('UDISE', bundle.school.udiseCode),
+        ])}
       />
 
       <TitleBand

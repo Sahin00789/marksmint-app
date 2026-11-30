@@ -7,6 +7,7 @@ import {
   BadgeCheck,
   Building2,
   Check,
+  ClipboardPaste,
   FileCheck2,
   KeyRound,
   Mail,
@@ -20,6 +21,11 @@ import { RegisterSchoolModal } from '../components/RegisterSchoolModal.js';
 import { GoogleAuthButton } from '../components/GoogleAuthButton.js';
 import { useGoogleLogin, type GoogleLoginResult } from '../hooks/useGoogleLogin.js';
 import { getOrCreateDeviceId } from '../../../utils/device.js';
+import {
+  extractOtpFromClipboard,
+  readOtpFromClipboard,
+  sanitizeOtpCode,
+} from '../../../utils/otp.js';
 import { notifyError, notifySuccess } from '../../../utils/toast.js';
 import { Spinner } from '../../../components/motion/Spinner.js';
 import { ConnectionStatusPanel } from '../../../components/status/ConnectionStatus.js';
@@ -192,6 +198,17 @@ export const LoginPage: React.FC = () => {
     } finally {
       setResending(false);
     }
+  };
+
+  const handlePasteOtp = async () => {
+    setError(null);
+    const code = await readOtpFromClipboard();
+    if (!code) {
+      setError('No 6-digit code found in your clipboard. Copy the code from your email first.');
+      return;
+    }
+    setOtp(code);
+    notifySuccess('Code pasted.', 'Review it, then continue.');
   };
 
   const handleVerifyOtp = async (e: React.FormEvent) => {
@@ -585,12 +602,33 @@ export const LoginPage: React.FC = () => {
                           autoFocus
                           inputMode="numeric"
                           pattern="[0-9]*"
+                          autoComplete="one-time-code"
                           maxLength={6}
                           value={otp}
-                          onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                          onChange={(e) => setOtp(sanitizeOtpCode(e.target.value))}
+                          onPaste={(e) => {
+                            const pasted = extractOtpFromClipboard(e.clipboardData.getData('text'));
+                            if (!pasted) return;
+                            e.preventDefault();
+                            setOtp(pasted);
+                            notifySuccess('Code pasted.');
+                          }}
                           className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] py-3 pl-10 pr-3 text-center text-lg font-bold tracking-[0.3em] text-[#0F172A] outline-none transition-all placeholder:text-[#94A3B8] focus:border-[#0F766E] focus:bg-white focus:ring-4 focus:ring-[#0F766E]/10"
                           placeholder="••••••"
                         />
+                      </div>
+                      <div className="mt-2 flex items-center justify-between gap-3">
+                        <span className="text-[11px] leading-relaxed text-[#94A3B8]">
+                          Pasted text is cleaned to six digits automatically.
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => void handlePasteOtp()}
+                          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#0F766E] transition-colors hover:border-[#0F766E]/40 hover:bg-[#F0FDFA]"
+                        >
+                          <ClipboardPaste className="h-3.5 w-3.5" />
+                          Paste code
+                        </button>
                       </div>
                     </div>
 

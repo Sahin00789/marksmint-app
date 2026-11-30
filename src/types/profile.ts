@@ -3,6 +3,7 @@ export interface SchoolProfile {
   name: string;
   slug: string;
   motto: string | null;
+  branchName: string | null;
   logoUrl: string | null;
   trustName: string | null;
   affiliatedBoard: string | null;
@@ -26,6 +27,7 @@ export interface SchoolProfile {
 export interface SchoolProfilePatch {
   name: string;
   motto: string | null;
+  branchName: string | null;
   logoDataUrl: string | null;
   trustName: string | null;
   affiliatedBoard: string | null;

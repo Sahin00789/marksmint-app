@@ -9,6 +9,7 @@ import {
   printFontFaceCss,
 } from '../../../constants/print-fonts.js';
 import { PRINT_THEMES, printThemeCssVars } from '../../../constants/print-themes.js';
+import { SCHOOL_BRANCH_CHIP_CSS, schoolBranchChipHtml } from '../../../constants/school-branch-print.js';
 import { schoolApi } from '../../../services/endpoints/school.api.js';
 import { monogramFontScale, schoolInitials } from '../../../utils/school-initials.js';
 import { useAuthStore } from '../../../stores/auth.store.js';
@@ -29,6 +30,7 @@ export interface HallPlanPrintModalProps {
   onClose: () => void;
   school: {
     name: string;
+    branchName: string | null;
     address: string | null;
     registrationNumber: string | null;
     trustName: string | null;
@@ -164,6 +166,7 @@ ${printThemeCssVars(THEME)}
 .hp-unassigned { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2mm 4mm; margin-top: 4mm; font-size: 8pt; }
 .hp-unassigned div { padding: 1mm 0; border-bottom: 0.15mm solid #e2e8f0; font-weight: 700; }
 .hp-unassigned b { color: var(--print-primary); margin-right: 1mm; }
+${SCHOOL_BRANCH_CHIP_CSS}
 `;
 
 const PREVIEW_CSS = `
@@ -196,6 +199,7 @@ function escapeHtml(value: string | null | undefined): string {
 
 interface HeaderOptions {
   schoolName: string;
+  branchName: string | null;
   logoUrl: string | null;
   address: string | null;
   registrationNumber: string | null;
@@ -211,17 +215,24 @@ function buildHeader(options: HeaderOptions): string {
     : `<span style="font-size:${(12 * monogramFontScale(mark)).toFixed(1)}pt">${escapeHtml(mark)}</span>`;
   const meta = (label: string, value: string | null) =>
     `<span><b>${label}</b>&nbsp;${escapeHtml(value?.trim() || '—')}</span>`;
+  const optionalMeta = (label: string, value: string | null | undefined) => {
+    const clean = value?.trim();
+    return clean ? meta(label, clean) : '';
+  };
 
   return `
     <div class="hp-header">
       <div class="hp-logo">${logo}</div>
       <div class="hp-school">
-        <div class="hp-school-name" title="${escapeHtml(options.schoolName)}">${escapeHtml(options.schoolName)}</div>
+        <div class="school-branch-line">
+          <div class="hp-school-name" title="${escapeHtml(options.schoolName)}">${escapeHtml(options.schoolName)}</div>
+          ${schoolBranchChipHtml(options.branchName)}
+        </div>
         <div class="hp-school-address" title="${escapeHtml(options.address)}">${escapeHtml(options.address || '—')}</div>
         <div class="hp-school-meta">
           ${meta('Reg:', options.registrationNumber)}
           ${meta('Run by:', options.trustName)}
-          ${meta('UDISE:', options.udiseCode)}
+          ${optionalMeta('UDISE:', options.udiseCode)}
         </div>
       </div>
     </div>
@@ -397,11 +408,12 @@ export function HallPlanPrintModal({
   const header = useMemo<HeaderOptions>(
     () => ({
       schoolName: profileQuery.data?.name ?? logoSchool?.name ?? school.name,
+      branchName: profileQuery.data?.branchName ?? logoSchool?.branchName ?? school.branchName,
       logoUrl: profileQuery.data?.logoUrl ?? logoSchool?.logoUrl ?? null,
       address: school.address ?? profileQuery.data?.addressLine1 ?? null,
       registrationNumber: school.registrationNumber ?? profileQuery.data?.registrationNumber ?? null,
       trustName: school.trustName ?? profileQuery.data?.trustName ?? null,
-      udiseCode: school.udiseCode ?? profileQuery.data?.udiseCode ?? null,
+      udiseCode: school.udiseCode ?? profileQuery.data?.udiseCode ?? logoSchool?.udiseCode ?? null,
       examLabel: `${examName.replace(/[\s,;:-]+$/, '')} - ${academicYearName}`,
     }),
     [academicYearName, examName, logoSchool, profileQuery.data, school],

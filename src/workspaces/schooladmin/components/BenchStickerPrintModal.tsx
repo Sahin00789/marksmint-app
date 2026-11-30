@@ -9,6 +9,7 @@ import {
   printFontFaceCss,
 } from '../../../constants/print-fonts.js';
 import { PRINT_THEMES, printThemeCssVars } from '../../../constants/print-themes.js';
+import { SCHOOL_BRANCH_CHIP_CSS, schoolBranchChipHtml } from '../../../constants/school-branch-print.js';
 import { schoolApi } from '../../../services/endpoints/school.api.js';
 import { monogramFontScale, schoolInitials } from '../../../utils/school-initials.js';
 import { useAuthStore } from '../../../stores/auth.store.js';
@@ -93,6 +94,7 @@ ${printThemeCssVars(THEME)}
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .bench-sticker__field--roll .bench-sticker__field-value { font-size: 15pt; color: var(--print-deep); }
+${SCHOOL_BRANCH_CHIP_CSS}
 `;
 
 const SHEET_CSS = `
@@ -141,6 +143,7 @@ function escapeHtml(value: string | null | undefined): string {
 
 interface StickerOptions {
   schoolName: string;
+  branchName: string | null;
   logoUrl: string | null;
   address: string | null;
   registrationNumber: string | null;
@@ -172,6 +175,10 @@ function buildStickerMarkup(student: AdmitCardStudent, options: StickerOptions):
 
   const meta = (label: string, value: string | null | undefined) =>
     `<span title="${escapeHtml(value ?? '')}"><b>${escapeHtml(label)}</b> ${escapeHtml(value?.trim() || '—')}</span>`;
+  const optionalMeta = (label: string, value: string | null | undefined) => {
+    const clean = value?.trim();
+    return clean ? meta(label, clean) : '';
+  };
   const examLabel = formatExamLabel(options.examName, options.academicYearName);
 
   return `
@@ -179,14 +186,17 @@ function buildStickerMarkup(student: AdmitCardStudent, options: StickerOptions):
     <div class="bench-sticker__head">
       <div class="bench-sticker__logo">${logo}</div>
       <div class="bench-sticker__school">
-        <div class="bench-sticker__school-name" title="${escapeHtml(options.schoolName)}">${escapeHtml(options.schoolName)}</div>
+        <div class="school-branch-line">
+          <div class="bench-sticker__school-name" title="${escapeHtml(options.schoolName)}">${escapeHtml(options.schoolName)}</div>
+          ${schoolBranchChipHtml(options.branchName)}
+        </div>
         <div class="bench-sticker__address" title="${escapeHtml(options.address)}">${escapeHtml(options.address || '—')}</div>
       </div>
     </div>
     <div class="bench-sticker__meta">
       ${meta('REG:', options.registrationNumber)}
       ${meta('RUN BY:', options.trustName)}
-      ${meta('UDISE:', options.udiseCode)}
+      ${optionalMeta('UDISE:', options.udiseCode)}
     </div>
     <div class="bench-sticker__exam" title="${escapeHtml(examLabel)}">${escapeHtml(examLabel)}</div>
     <div class="bench-sticker__identity">
@@ -267,19 +277,21 @@ export function BenchStickerPrintModal({
       visibleBundles.flatMap((bundle) => {
         const options: StickerOptions = {
           schoolName: profile?.name ?? school?.name ?? bundle.school.name,
+          branchName: profile?.branchName ?? school?.branchName ?? bundle.school.branchName,
           logoUrl: profile?.logoUrl ?? school?.logoUrl ?? null,
           address: bundle.school.address?.trim() || profile?.addressLine1 || null,
           registrationNumber:
             bundle.school.registrationNumber ?? profile?.registrationNumber ?? null,
           trustName: bundle.school.trustName ?? profile?.trustName ?? null,
-          udiseCode: bundle.school.udiseCode ?? profile?.udiseCode ?? null,
+          udiseCode:
+            bundle.school.udiseCode ?? profile?.udiseCode ?? school?.udiseCode ?? null,
           academicYearName: bundle.academicYear.name,
           examName: bundle.examination.name,
           className: bundle.class.className,
         };
         return bundle.students.map((student) => ({ student, options }));
       }),
-    [visibleBundles, profile, school?.name, school?.logoUrl],
+    [visibleBundles, profile, school?.name, school?.logoUrl, school?.udiseCode],
   );
 
   const pages = useMemo(() => {

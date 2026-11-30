@@ -39,8 +39,10 @@ import {
   docStyles,
   downloadPdfBlob,
   initials,
+  optionalBadge,
   pdfSafeName,
   pdfScale,
+  presentBadges,
   scalePdfStyle,
   showPdfInWindow,
   useDocumentAssets,
@@ -263,6 +265,19 @@ function MarksheetPage({ data, assets }: { data: MarksheetPdfData; assets: Docum
     examsWidth = CONTENT_WIDTH - subjectWidth - gradeWidth - totalWidth - percentageWidth;
     examGroupWidth = exams.length > 0 ? examsWidth / exams.length : examsWidth;
   }
+
+  // Co-scholastic rows stay compact as the activity count grows: more items
+  // wrap onto additional lines while type and padding scale down together.
+  const coCount = data.coScholastic.length;
+  // Keep each activity label + grade on one line. Very dense lists wrap onto
+  // more rows instead of squeezing columns until names break mid-word.
+  const coColumns =
+    coCount <= 5 ? Math.max(1, coCount) : coCount <= 12 ? 3 : 2;
+  const coScale =
+    coCount <= 3 ? 1 : coCount <= 5 ? 0.92 : coCount <= 8 ? 0.84 : coCount <= 12 ? 0.76 : 0.68;
+  const coGap = pdfScale(4, coScale);
+  const coItemWidth = (CONTENT_WIDTH - coGap * (coColumns - 1)) / coColumns;
+
   const s = useMemo(
     () => ({
       ...styles,
@@ -272,6 +287,14 @@ function MarksheetPage({ data, assets }: { data: MarksheetPdfData; assets: Docum
       photoTag: scalePdfStyle(styles.photoTag, scale, ['paddingHorizontal', 'paddingVertical']),
       photoTagText: scalePdfStyle(styles.photoTagText, scale, ['fontSize']),
       table: scalePdfStyle(styles.table, scale, ['borderRadius']),
+      headerRow: scalePdfStyle(styles.headerRow, scale, [
+        'borderTopLeftRadius',
+        'borderTopRightRadius',
+      ]),
+      totalRow: scalePdfStyle(styles.totalRow, scale, [
+        'borderBottomLeftRadius',
+        'borderBottomRightRadius',
+      ]),
       groupHeader: scalePdfStyle(styles.groupHeader, scale, [
         'fontSize',
         'paddingVertical',
@@ -301,26 +324,38 @@ function MarksheetPage({ data, assets }: { data: MarksheetPdfData; assets: Docum
         ...scalePdfStyle(styles.microCell, scale, ['fontSize', 'paddingVertical', 'paddingHorizontal']),
         minHeight: contentScale > 1.05 ? pdfScale(13, rowScale) : undefined,
       },
-      gradeKey: scalePdfStyle(styles.gradeKey, scale, ['marginTop', 'fontSize']),
+      gradeKey: scalePdfStyle(styles.gradeKey, coScale, ['marginTop', 'fontSize']),
       gradeRange: scalePdfStyle(styles.gradeRange, scale, [
         'marginTop',
         'paddingVertical',
         'paddingHorizontal',
         'fontSize',
       ]),
-      coItem: scalePdfStyle(styles.coItem, rowScale, [
-        'paddingHorizontal',
-        'paddingVertical',
-        'marginBottom',
-        'marginRight',
-      ]),
-      coName: scalePdfStyle(styles.coName, scale, ['fontSize']),
-      coGrade: scalePdfStyle(styles.coGrade, scale, [
+      coGrid: {
+        ...styles.coGrid,
+        flexWrap: coCount > 4 ? ('wrap' as const) : ('nowrap' as const),
+      },
+      coItem: {
+        ...scalePdfStyle(styles.coItem, coScale, [
+          'paddingHorizontal',
+          'paddingVertical',
+          'marginBottom',
+          'borderRadius',
+        ]),
+        flex: undefined,
+        width: coItemWidth,
+        flexBasis: coItemWidth,
+        flexGrow: 0,
+        flexShrink: 0,
+        marginRight: 0,
+      },
+      coName: scalePdfStyle(styles.coName, coScale, ['fontSize']),
+      coGrade: scalePdfStyle(styles.coGrade, coScale, [
         'paddingHorizontal',
         'paddingVertical',
         'marginLeft',
       ]),
-      coGradeText: scalePdfStyle(styles.coGradeText, scale, ['fontSize']),
+      coGradeText: scalePdfStyle(styles.coGradeText, coScale, ['fontSize']),
       computerGeneratedNotice: scalePdfStyle(styles.computerGeneratedNotice, scale, [
         'marginTop',
         'paddingVertical',
@@ -332,7 +367,7 @@ function MarksheetPage({ data, assets }: { data: MarksheetPdfData; assets: Docum
         'fontSize',
       ]),
     }),
-    [contentScale, rowScale, scale],
+    [contentScale, coCount, coItemWidth, coScale, rowScale, scale],
   );
 
   const contact = [data.school.phone, data.school.email, data.school.website ?? data.school.slug]
@@ -362,12 +397,12 @@ function MarksheetPage({ data, assets }: { data: MarksheetPdfData; assets: Docum
         qrDataUrl={assets.qrDataUrl}
         qrSeed={qrPayload(data)}
         scale={scale}
-        badges={[
+        badges={presentBadges([
           { label: 'Run by', value: dash(data.school.trustName, '—') },
           { label: 'Board', value: dash(data.school.affiliatedBoard, '—') },
           { label: 'Reg. no.', value: dash(data.school.registrationNumber, '—') },
-          { label: 'UDISE', value: dash(data.school.udiseCode, '—') },
-        ]}
+          optionalBadge('UDISE', data.school.udiseCode),
+        ])}
       />
 
       <TitleBand
@@ -679,9 +714,18 @@ function MarksheetPage({ data, assets }: { data: MarksheetPdfData; assets: Docum
             right={`${data.coScholastic.length} activities`}
           />
           <View style={s.coGrid}>
-            {data.coScholastic.map((record) => (
-              <View key={record.name} style={s.coItem} wrap={false}>
-                <Text style={s.coName}>{clip(record.name, 24)}</Text>
+            {data.coScholastic.map((record, index) => (
+              <View
+                key={record.name}
+                style={[
+                  s.coItem,
+                  index < data.coScholastic.length - 1 && (index + 1) % coColumns !== 0
+                    ? { marginRight: coGap }
+                    : undefined,
+                ]}
+                wrap={false}
+              >
+                <Text style={s.coName}>{clip(record.name, Math.round(24 / coScale))}</Text>
                 <View
                   style={[
                     s.coGrade,
@@ -958,7 +1002,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#0F172A',
     borderRadius: 6,
-    overflow: 'hidden',
   },
   tableRow: {
     flexDirection: 'row',
@@ -990,6 +1033,8 @@ const styles = StyleSheet.create({
     borderBottomWidth: 0,
     borderTopWidth: 1,
     borderTopColor: '#B45309',
+    borderBottomLeftRadius: 6,
+    borderBottomRightRadius: 6,
   },
   headerDivider: {
     borderRightWidth: 0.8,
@@ -1053,6 +1098,8 @@ const styles = StyleSheet.create({
     backgroundColor: ACCENT,
     borderBottomWidth: 0.8,
     borderBottomColor: ACCENT,
+    borderTopLeftRadius: 6,
+    borderTopRightRadius: 6,
   },
   subHeaderRow: {
     backgroundColor: THEME.softest,

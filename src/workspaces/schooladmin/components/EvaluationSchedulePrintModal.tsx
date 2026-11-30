@@ -10,6 +10,7 @@ import {
   printFontFaceCss,
 } from '../../../constants/print-fonts.js';
 import { PRINT_THEMES, printThemeCssVars } from '../../../constants/print-themes.js';
+import { SCHOOL_BRANCH_CHIP_CSS, schoolBranchChipHtml } from '../../../constants/school-branch-print.js';
 import { layoutScale, printDensity } from '../../../services/pdf/print-density.js';
 import { schoolApi } from '../../../services/endpoints/school.api.js';
 import { monogramFontScale, schoolInitials } from '../../../utils/school-initials.js';
@@ -137,6 +138,7 @@ ${printThemeCssVars(THEME)}
 .es-note { max-width: 190mm; font-size: 6pt; font-weight: 700; color: #64748b; }
 .es-sign { min-width: 45mm; text-align: center; font-size: 6.5pt; font-weight: 900; color: #0f172a; border-top: 0.2mm solid #0f172a; padding-top: 1mm; }
 .es-page { flex: none; margin-top: 1mm; text-align: right; font-size: 5.8pt; font-weight: 700; color: #94a3b8; }
+${SCHOOL_BRANCH_CHIP_CSS}
 `;
 
 const PREVIEW_CSS = `
@@ -177,6 +179,7 @@ function formatTime(value: string): string {
 
 interface HeaderOptions {
   schoolName: string;
+  branchName: string | null;
   logoUrl: string | null;
   address: string | null;
   registrationNumber: string | null;
@@ -206,17 +209,24 @@ function buildHeader(options: HeaderOptions): string {
     : `<span style="font-size:${(12 * monogramFontScale(mark)).toFixed(1)}pt">${escapeHtml(mark)}</span>`;
   const meta = (label: string, value: string | null) =>
     `<span><b>${label}</b>${escapeHtml(value?.trim() || '—')}</span>`;
+  const optionalMeta = (label: string, value: string | null | undefined) => {
+    const clean = value?.trim();
+    return clean ? meta(label, clean) : '';
+  };
 
   return `
     <div class="es-header">
       <div class="es-logo">${logo}</div>
       <div class="es-school">
-        <div class="es-school-name">${escapeHtml(options.schoolName)}</div>
+        <div class="school-branch-line">
+          <div class="es-school-name">${escapeHtml(options.schoolName)}</div>
+          ${schoolBranchChipHtml(options.branchName)}
+        </div>
         <div class="es-school-address">${escapeHtml(options.address || '—')}</div>
         <div class="es-school-meta">
           ${meta('Reg:', options.registrationNumber)}
           ${meta('Run by:', options.trustName)}
-          ${meta('UDISE:', options.udiseCode)}
+          ${optionalMeta('UDISE:', options.udiseCode)}
         </div>
       </div>
     </div>
@@ -352,6 +362,7 @@ export function EvaluationSchedulePrintModal({
   const header = useMemo<HeaderOptions>(
     () => ({
       schoolName: profileQuery.data?.name ?? logoSchool?.name ?? 'School',
+      branchName: profileQuery.data?.branchName ?? logoSchool?.branchName ?? null,
       logoUrl: profileQuery.data?.logoUrl ?? logoSchool?.logoUrl ?? null,
       address:
         [profileQuery.data?.addressLine1, profileQuery.data?.city, profileQuery.data?.district]
@@ -359,7 +370,7 @@ export function EvaluationSchedulePrintModal({
           .join(', ') || null,
       registrationNumber: profileQuery.data?.registrationNumber ?? null,
       trustName: profileQuery.data?.trustName ?? null,
-      udiseCode: profileQuery.data?.udiseCode ?? null,
+      udiseCode: profileQuery.data?.udiseCode ?? logoSchool?.udiseCode ?? null,
       examLabel: `${examName.replace(/[\s,;:-]+$/, '')} · ${academicYearName}`,
     }),
     [academicYearName, examName, logoSchool, profileQuery.data],
@@ -399,7 +410,7 @@ export function EvaluationSchedulePrintModal({
       );
     }
     return pages;
-  }, [classes, header.examLabel, slots]);
+  }, [classes, header, slots]);
 
   const handlePrint = () => {
     setPrintBlocked(false);

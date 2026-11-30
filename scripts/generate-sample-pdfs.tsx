@@ -158,6 +158,7 @@ function buildPublicResultSession(subjectCount: number, evaluationCount: number)
       activeAcademicYearName: '2025-26',
       info: {
         motto: school.motto,
+        branchName: null,
         trustName: school.trustName,
         affiliatedBoard: school.affiliatedBoard,
         registrationNumber: school.registrationNumber,
@@ -389,6 +390,7 @@ function buildAdmitCard(subjectCount: number, evaluationCount: number) {
         id: school.id,
         name: school.name,
         motto: school.motto,
+        branchName: null,
         logoKey: null,
         address: school.addressLine1,
         trustName: school.trustName,

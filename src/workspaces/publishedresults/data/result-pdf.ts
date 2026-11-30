@@ -100,6 +100,7 @@ export function buildPublicResultPdfData(session: ResultSession): MarksheetPdfDa
   const school: DocumentSchool = {
     name: session.school.name,
     slug: session.school.slug,
+    branchName: info?.branchName,
     motto: info?.motto,
     logoUrl: info?.logoUrl ?? undefined,
     address: address || undefined,

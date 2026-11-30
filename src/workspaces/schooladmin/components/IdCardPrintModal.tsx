@@ -11,6 +11,7 @@ import {
   printFontFaceCss,
 } from '../../../constants/print-fonts.js';
 import { printIcon } from '../../../constants/print-icons.js';
+import { SCHOOL_BRANCH_CHIP_CSS, schoolBranchChipHtml } from '../../../constants/school-branch-print.js';
 import { PRINT_THEMES, printThemeCssVars } from '../../../constants/print-themes.js';
 import { schoolApi } from '../../../services/endpoints/school.api.js';
 import { mapWithConcurrency } from '../../../services/pdf/pdf-progress.js';
@@ -18,6 +19,7 @@ import { useAuthStore } from '../../../stores/auth.store.js';
 import type { SchoolClass, StudentListItem } from '../../../types/domain.js';
 import { formatDate } from '../../../utils/format.js';
 import { monogramFontScale, schoolInitials } from '../../../utils/school-initials.js';
+import { normalizeBranchName } from '../../../utils/school-branch.js';
 import { sortIdCardStudents, studentInitials } from './id-card.utils.js';
 
 export interface IdCardPrintModalProps {
@@ -90,12 +92,30 @@ ${printThemeCssVars(THEME)}
   display: flex; align-items: center; justify-content: center; overflow: hidden;
 }
 .id-card__mark img { width: 100%; height: 100%; object-fit: contain; }
-.id-card__school-info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.id-card__school-info { flex: 1; min-width: 0; display: flex; flex-direction: column; text-align: center; }
 .id-card__school-name {
   font-size: 8.4pt; line-height: 1.08; font-weight: 600; letter-spacing: -0.02mm;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .id-card__school-name span { color: var(--print-border); }
+.id-card__branch-divider {
+  flex: none; display: flex; align-items: center; justify-content: center;
+  gap: 0.7mm; min-width: 0; margin: 0.3mm 0 0.45mm;
+}
+.id-card__branch-line {
+  flex: 1 1 0; height: 0.42mm; min-width: 0;
+  background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,0.9));
+  clip-path: polygon(0 38%, 100% 0, 100% 100%, 0 62%);
+}
+.id-card__branch-line--right {
+  background: linear-gradient(90deg, rgba(255,255,255,0.9), rgba(255,255,255,0));
+  clip-path: polygon(0 0, 100% 38%, 100% 62%, 0 100%);
+}
+.id-card__branch-divider .school-branch-chip {
+  flex: 0 1 auto; max-width: 64%; padding: 0.12mm 0.85mm;
+  font-size: 5.1pt; line-height: 1.05; letter-spacing: 0.01mm;
+  border-width: 0.12mm; text-align: center;
+}
 .id-card__school-rule {
   height: 0.3mm; margin: 0.4mm 0 0.5mm; flex: none;
   background: linear-gradient(90deg, var(--print-border), rgba(255,255,255,.35));
@@ -244,6 +264,7 @@ ${printThemeCssVars(THEME)}
   background: linear-gradient(90deg, var(--print-accent), var(--print-primary) 55%, var(--print-deep));
   clip-path: polygon(0 35%, 35% 100%, 72% 35%, 100% 0, 100% 100%, 0 100%);
 }
+${SCHOOL_BRANCH_CHIP_CSS}
 `;
 
 const SHEET_CSS = `
@@ -346,6 +367,7 @@ function buildSecurityCode(student: StudentListItem, context: SecurityContext): 
 
 interface CardOptions {
   schoolName: string;
+  branchName: string | null;
   motto: string | null;
   logoUrl: string | null;
   affiliatedBoard: string | null;
@@ -363,6 +385,7 @@ interface CardOptions {
 
 function buildCardMarkup(student: StudentListItem, options: CardOptions): string {
   const markText = schoolInitials(options.schoolName);
+  const branchName = normalizeBranchName(options.branchName);
 
   const mark = options.logoUrl
     ? `<img src="${escapeHtml(options.logoUrl)}" alt="" />`
@@ -391,6 +414,10 @@ function buildCardMarkup(student: StudentListItem, options: CardOptions): string
     const display = value && String(value).trim() ? String(value) : '—';
     return `<div class="id-card__meta"><b>${escapeHtml(label)}</b><span title="${escapeHtml(display)}">${escapeHtml(display)}</span></div>`;
   };
+  const optionalMeta = (label: string, value: string | null | undefined) => {
+    const clean = value?.trim();
+    return clean ? meta(label, clean) : '';
+  };
 
   const signatureBlock = options.signatureDataUrl
     ? `<div class="id-card__signature"><img src="${escapeHtml(options.signatureDataUrl)}" alt="" /></div><div class="id-card__signature-label">${escapeHtml(options.signatory)}</div>`
@@ -404,10 +431,16 @@ function buildCardMarkup(student: StudentListItem, options: CardOptions): string
       <div class="id-card__mark">${mark}</div>
       <div class="id-card__school-info">
         <div class="id-card__school-name" title="${escapeHtml(options.schoolName)}">${escapeHtml(options.schoolName)}</div>
+        ${branchName ? `
+        <div class="id-card__branch-divider">
+          <span class="id-card__branch-line id-card__branch-line--left"></span>
+          ${schoolBranchChipHtml(branchName)}
+          <span class="id-card__branch-line id-card__branch-line--right"></span>
+        </div>` : ''}
         <div class="id-card__school-rule"></div>
         <div class="id-card__school-grid">
           ${meta('BOARD', options.affiliatedBoard)}
-          ${meta('UDISE', options.udiseCode)}
+          ${optionalMeta('UDISE', options.udiseCode)}
           ${meta('REG. NO.', options.registrationNumber)}
           ${meta('RUN BY', options.trustName)}
         </div>
@@ -576,10 +609,10 @@ export function IdCardPrintModal({
       academicYear,
       affiliatedBoard: profile?.affiliatedBoard ?? null,
       registrationNumber: profile?.registrationNumber ?? null,
-      udiseCode: profile?.udiseCode ?? null,
+      udiseCode: profile?.udiseCode ?? school?.udiseCode ?? null,
       addressLine,
     }),
-    [schoolName, academicYear, profile, addressLine],
+    [schoolName, academicYear, profile, school?.udiseCode, addressLine],
   );
   const securityCodes = useMemo(() => {
     const codes: Record<string, string> = {};
@@ -649,12 +682,13 @@ export function IdCardPrintModal({
   const cardOptions = useMemo<Omit<CardOptions, 'qrSvg' | 'securityCode'>>(() => {
     return {
       schoolName,
+      branchName: profile?.branchName ?? school?.branchName ?? null,
       motto: profile?.motto ?? school?.motto ?? null,
       logoUrl: profile?.logoUrl ?? school?.logoUrl ?? null,
       affiliatedBoard: profile?.affiliatedBoard ?? null,
       trustName: profile?.trustName ?? null,
       registrationNumber: profile?.registrationNumber ?? null,
-      udiseCode: profile?.udiseCode ?? null,
+      udiseCode: profile?.udiseCode ?? school?.udiseCode ?? null,
       addressLine,
       phone: profile?.phone ?? null,
       academicYearName: academicYear,
@@ -665,6 +699,7 @@ export function IdCardPrintModal({
     profile,
     school?.logoUrl,
     school?.motto,
+    school?.udiseCode,
     user?.designation,
     user?.signatureDataUrl,
     schoolName,

@@ -14,6 +14,7 @@ import { PDF_FONT, PDF_FONT_BOLD, PDF_FONT_ITALIC } from './print-fonts.js';
 import { createQrDataUrl } from './qr-code.js';
 import type { PdfProgressCallback } from './pdf-progress.js';
 import { monogramFontScale, schoolInitials } from '../../utils/school-initials.js';
+import { normalizeBranchName } from '../../utils/school-branch.js';
 
 /** Scale point-based PDF values (one decimal place) without mutating shared styles. */
 export function pdfScale(value: number, scale = 1): number {
@@ -66,6 +67,7 @@ export const SUBJECT_TONES = {
 
 export interface DocumentSchool {
   name: string;
+  branchName?: string | null;
   motto?: string | null;
   logoUrl?: string | null;
   address?: string | null;
@@ -133,6 +135,20 @@ export function clip(value: string | null | undefined, maxChars: number): string
 export function dash(value: string | null | undefined, fallback = '—'): string {
   const safe = String(value ?? '').trim();
   return safe || fallback;
+}
+
+/** A badge that disappears entirely when the underlying value is unavailable. */
+export function optionalBadge(
+  label: string,
+  value: string | null | undefined,
+): BadgeItem | null {
+  const safe = String(value ?? '').trim();
+  return safe ? { label, value: safe } : null;
+}
+
+/** Drop absent optional badges before passing them to the PDF header. */
+export function presentBadges(badges: Array<BadgeItem | null | undefined>): BadgeItem[] {
+  return badges.filter((badge): badge is BadgeItem => badge !== null && badge !== undefined);
 }
 
 export function initials(value: string, fallback = 'MM'): string {
@@ -343,6 +359,35 @@ function LocationPin({ color, cutout }: { color: string; cutout: string }) {
   );
 }
 
+/** Print-safe branch label: light fill and dark ink survive monochrome printing. */
+export function BrandBranchChip({
+  branchName,
+  scale = 1,
+}: {
+  branchName?: string | null;
+  scale?: number;
+}) {
+  const label = normalizeBranchName(branchName);
+  if (!label) return null;
+  const scaled = (value: number) => pdfScale(value, scale);
+  return (
+    <View
+      style={[
+        s.branchChip,
+        {
+          paddingHorizontal: scaled(4),
+          paddingVertical: scaled(1),
+          borderRadius: scaled(7),
+        },
+      ]}
+    >
+      <Text style={[s.branchChipText, { fontSize: scaled(6.8) }]}>
+        {clip(label, Math.round(36 / scale))}
+      </Text>
+    </View>
+  );
+}
+
 export function BrandHeader({
   school,
   accent,
@@ -387,9 +432,12 @@ export function BrandHeader({
       </View>
 
       <View style={s.brandMain}>
-        <Text style={[s.schoolName, { fontSize: scaled(15) }]}>
-          {clip(school.name.toUpperCase(), Math.round(52 / scale))}
-        </Text>
+        <View style={s.schoolNameRow}>
+          <Text style={[s.schoolName, { fontSize: scaled(15) }]}>
+            {clip(school.name.toUpperCase(), Math.round(52 / scale))}
+          </Text>
+          <BrandBranchChip branchName={school.branchName} scale={scale} />
+        </View>
         {school.motto ? (
           <View style={[s.mottoStrip, { backgroundColor: soft }]}>
             <Text style={[s.mottoQuote, { color: accent, fontSize: scaled(7) }]}>“</Text>
@@ -798,12 +846,30 @@ const s = StyleSheet.create({
     flex: 1,
     minWidth: 0,
   },
+  schoolNameRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    marginBottom: 0,
+  },
   schoolName: {
     color: '#FFFFFF',
     fontFamily: PDF_FONT_BOLD,
     fontSize: 15,
     letterSpacing: 0.4,
-    marginBottom: 2,
+    minWidth: 0,
+  },
+  branchChip: {
+    backgroundColor: '#EEF2FF',
+    borderColor: '#C7D2FE',
+    borderWidth: 0.6,
+    alignSelf: 'center',
+    marginLeft: 4,
+    marginBottom: 0,
+  },
+  branchChipText: {
+    color: '#312E81',
+    fontFamily: PDF_FONT_BOLD,
   },
   mottoStrip: {
     flexDirection: 'row',
@@ -812,7 +878,7 @@ const s = StyleSheet.create({
     borderRadius: 2,
     paddingHorizontal: 4,
     paddingVertical: 1,
-    marginTop: 2,
+    marginTop: 1,
     marginBottom: 2,
   },
   mottoQuote: {

@@ -26,6 +26,8 @@ import {
   buildDocumentAssets,
   clip,
   dash,
+  optionalBadge,
+  presentBadges,
   scalePdfStyle,
 } from './pdf/pdf-shared.js';
 import type { DocumentSchool } from './pdf/pdf-shared.js';
@@ -230,6 +232,7 @@ function schoolAddress(school: SchoolProfile): string | undefined {
 function toDocumentSchool(school: SchoolProfile): DocumentSchool {
   return {
     name: school.name,
+    branchName: school.branchName,
     motto: school.motto,
     logoUrl: school.logoUrl,
     address: schoolAddress(school),
@@ -404,12 +407,12 @@ function NoticeBoardPage({
         logoDataUrl={logoDataUrl}
         qrDataUrl={qrDataUrl}
         qrSeed={qrPayload(data)}
-        badges={[
+        badges={presentBadges([
           { label: 'Run by', value: dash(data.school.trustName, '—') },
           { label: 'Board', value: dash(data.school.affiliatedBoard, '—') },
           { label: 'Reg. no.', value: dash(data.school.registrationNumber, '—') },
-          { label: 'UDISE', value: dash(data.school.udiseCode, '—') },
-        ]}
+          optionalBadge('UDISE', data.school.udiseCode),
+        ])}
       />
 
       <TitleBand

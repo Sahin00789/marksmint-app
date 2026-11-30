@@ -5,6 +5,8 @@ import { useAuthStore } from '../../stores/auth.store.js';
 import { schoolApi } from '../../services/endpoints/school.api.js';
 import type { SchoolProfile, SchoolProfilePatch } from '../../types/profile.js';
 import { Field, SelectInput, TextInput } from '../ui/Form.js';
+import { SchoolBranchChip } from './SchoolBranchChip.js';
+import { isBranchNameTooLong } from '../../utils/school-branch.js';
 
 import { Button } from '../ui/Button.js';
 import { Modal } from '../ui/Modal.js';
@@ -14,6 +16,7 @@ import { timezoneOptions } from '../../utils/timezones.js';
 interface FormState {
   name: string;
   motto: string;
+  branchName: string;
   logoDataUrl: string;
   trustName: string;
   affiliatedBoard: string;
@@ -39,6 +42,7 @@ const MAX_LOGO_BYTES = 512 * 1024;
 const EMPTY_FORM: FormState = {
   name: '',
   motto: '',
+  branchName: '',
   logoDataUrl: '',
   trustName: '',
   affiliatedBoard: '',
@@ -78,6 +82,7 @@ function toForm(profile: SchoolProfile): FormState {
   return {
     name: profile.name,
     motto: profile.motto ?? '',
+    branchName: profile.branchName ?? '',
     logoDataUrl: profile.logoUrl ?? '',
     trustName: profile.trustName ?? '',
     affiliatedBoard: profile.affiliatedBoard ?? '',
@@ -106,6 +111,7 @@ function toPayload(form: FormState): SchoolProfilePatch {
   return {
     name: form.name.trim(),
     motto: emptyToNull(form.motto),
+    branchName: emptyToNull(form.branchName),
     logoDataUrl: emptyToNull(form.logoDataUrl),
     trustName: emptyToNull(form.trustName),
     affiliatedBoard: emptyToNull(form.affiliatedBoard),
@@ -170,6 +176,7 @@ export function SchoolProfilePanel() {
   }));
   const [saved, setSaved] = useState<FormState>(form);
   const [localError, setLocalError] = useState<string | null>(null);
+  const [branchError, setBranchError] = useState<string | null>(null);
   const [editOpen, setEditOpen] = useState(false);
 
   useEffect(() => {
@@ -186,6 +193,7 @@ export function SchoolProfilePanel() {
         ...current,
         name: profile.name,
         motto: profile.motto,
+        branchName: profile.branchName,
         timezone: profile.timezone,
         logoUrl: profile.logoUrl,
       });
@@ -201,6 +209,8 @@ export function SchoolProfilePanel() {
       setForm((prev) => ({ ...next, logoDataUrl: prev.logoDataUrl }));
       syncSchoolState(profile);
       setLocalError(null);
+      setBranchError(null);
+      queryClient.setQueryData(['school-profile'], profile);
       setEditOpen(false);
       void queryClient.invalidateQueries({ queryKey: ['school-profile'] });
     },
@@ -226,6 +236,13 @@ export function SchoolProfilePanel() {
     setLocalError(null);
   };
 
+  const setBranchName = (value: string) => {
+    set('branchName', value);
+    setBranchError(
+      isBranchNameTooLong(value) ? 'Keep the branch name under 120 characters.' : null,
+    );
+  };
+
   const onLogoPick = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -240,6 +257,7 @@ export function SchoolProfilePanel() {
   const openEdit = () => {
     setForm((prev) => ({ ...saved, logoDataUrl: prev.logoDataUrl }));
     setLocalError(null);
+    setBranchError(null);
     detailsMutation.reset();
     setEditOpen(true);
   };
@@ -247,6 +265,7 @@ export function SchoolProfilePanel() {
   const closeEdit = () => {
     setForm((prev) => ({ ...saved, logoDataUrl: prev.logoDataUrl }));
     setLocalError(null);
+    setBranchError(null);
     detailsMutation.reset();
     setEditOpen(false);
   };
@@ -260,6 +279,10 @@ export function SchoolProfilePanel() {
     }
     if (payload.motto && payload.motto.length > 160) {
       setLocalError('Keep the motto under 160 characters.');
+      return;
+    }
+    if (isBranchNameTooLong(payload.branchName)) {
+      setBranchError('Keep the branch name under 120 characters.');
       return;
     }
     detailsMutation.mutate(payload);
@@ -312,7 +335,12 @@ export function SchoolProfilePanel() {
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="sm:col-span-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-3">
             <p className="text-[10px] font-semibold uppercase tracking-wide text-[#64748B]">Institute</p>
-            <p className="mt-0.5 text-base font-bold text-[#0F172A]">{displayValue(saved.name)}</p>
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span className="min-w-0 break-words text-base font-bold text-[#0F172A]">
+                {displayValue(saved.name)}
+              </span>
+              <SchoolBranchChip branchName={saved.branchName} />
+            </div>
             <p className="mt-0.5 text-xs text-[#64748B]">{displayValue(saved.motto, 'No motto added')}</p>
           </div>
 
@@ -481,6 +509,22 @@ export function SchoolProfilePanel() {
                 id="school-name"
                 value={form.name}
                 onChange={(event) => set('name', event.target.value)}
+              />
+            </Field>
+
+            <Field
+              label="Branch Name (Optional)"
+              htmlFor="school-branch-name"
+              hint="Optional display name shown beside your school name on cards and printable documents."
+              error={branchError ?? undefined}
+              className="sm:col-span-2"
+            >
+              <TextInput
+                id="school-branch-name"
+                value={form.branchName}
+                placeholder="e.g. Main Branch, Balurghat Branch"
+                aria-invalid={branchError !== null}
+                onChange={(event) => setBranchName(event.target.value)}
               />
             </Field>
 

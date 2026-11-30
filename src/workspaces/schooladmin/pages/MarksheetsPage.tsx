@@ -278,6 +278,7 @@ export function MarksheetsPage() {
   const buildPdfData = (sheet: StudentMarksheet): MarksheetPdfData => ({
     school: {
       name: school?.name ?? 'MarksMint School',
+      branchName: schoolProfile?.branchName ?? school?.branchName,
       motto: school?.motto,
       slug: school?.slug,
       logoUrl: schoolProfile?.logoUrl,
@@ -285,7 +286,8 @@ export function MarksheetsPage() {
       trustName: schoolProfile?.trustName,
       affiliatedBoard: schoolProfile?.affiliatedBoard,
       registrationNumber: schoolProfile?.registrationNumber,
-      udiseCode: schoolProfile?.udiseCode,
+      udiseCode:
+        previewsQuery.data?.[0]?.udiseCode ?? schoolProfile?.udiseCode ?? school?.udiseCode ?? null,
       phone: schoolProfile?.phone,
       email: schoolProfile?.email,
       website: schoolProfile?.website,
@@ -399,7 +401,10 @@ export function MarksheetsPage() {
       const tabulation = await resultsApi.tabulation(publication.id);
       const schoolProfile = schoolProfileQuery.data ?? (await schoolApi.getProfile());
       setNoticeData({
-        school: schoolProfile,
+        school: {
+          ...schoolProfile,
+          udiseCode: schoolProfile.udiseCode ?? school?.udiseCode ?? null,
+        },
         examinationName: publication.examinationName ?? selectedExam?.name ?? 'Examination',
         academicYearName: activeYear.name,
         className: publication.className ?? selectedClass?.name ?? '',

@@ -127,6 +127,7 @@ export function HallPlanPage() {
   const academicYearName = bundles[0]?.academicYear.name ?? activeYear?.name ?? '';
   const school = {
     name: bundles[0]?.school.name ?? profileQuery.data?.name ?? '',
+    branchName: bundles[0]?.school.branchName ?? profileQuery.data?.branchName ?? null,
     address: bundles[0]?.school.address ?? profileQuery.data?.addressLine1 ?? null,
     registrationNumber:
       bundles[0]?.school.registrationNumber ?? profileQuery.data?.registrationNumber ?? null,

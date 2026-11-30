@@ -542,6 +542,7 @@ export interface AdmitCardBundle {
     id: string;
     name: string;
     motto: string | null;
+    branchName: string | null;
     logoKey: string | null;
     address: string;
     trustName: string | null;
@@ -640,6 +641,8 @@ export interface ExamResultPreview {
   classId: string;
   className: string;
   policyVersion: number;
+  /** School identity sent by the printable endpoint so documents use the DB value. */
+  udiseCode?: string | null;
   rows: ResultPreviewRow[];
   summary: { students: number; complete: number; incomplete: number };
 }
