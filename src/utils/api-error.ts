@@ -31,7 +31,7 @@ export function apiErrorMessage(error: unknown, fallback = 'Something went wrong
     if (body?.error?.message) return body.error.message;
     if (body?.message) return body.message;
     if (isNetworkError(error)) {
-      return 'Unable to reach the server. Check your connection and try again.';
+      return 'Server is not online/unreachable. Start the backend server (e.g. http://localhost:5000) and try again.';
     }
     if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT' || /timeout/i.test(error.message)) {
       return 'The server took too long to respond. Please try again.';

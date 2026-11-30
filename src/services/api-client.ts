@@ -3,8 +3,10 @@ import { isDefinitiveSessionFailure } from './auth-errors.js';
 import { useAuthStore } from '../stores/auth.store.js';
 import { getOrCreateDeviceId } from '../utils/device.js';
 
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '') || '/api/v1';
+
 export const apiClient = axios.create({
-  baseURL: '/api/v1',
+  baseURL: API_BASE_URL,
   withCredentials: true,
   headers: {
     'Content-Type': 'application/json',
