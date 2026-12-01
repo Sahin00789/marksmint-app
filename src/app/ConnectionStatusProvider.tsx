@@ -12,12 +12,14 @@ const PONG_TIMEOUT_MS = 45_000;
 
 type StatusFrame = { type?: unknown; status?: unknown };
 
-async function fetchStatus(url: string): Promise<Response> {
+async function fetchStatus(url: string, allowedStatus?: number): Promise<Response> {
   const controller = new AbortController();
   const timeout = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
     const response = await fetch(url, { cache: 'no-store', signal: controller.signal });
-    if (!response.ok) throw new Error(`Health check failed: ${response.status}`);
+    if (!response.ok && response.status !== allowedStatus) {
+      throw new Error(`Health check failed: ${response.status}`);
+    }
     // A static host's SPA fallback can answer with index.html and HTTP 200.
     // Only a JSON response can honestly represent an API health check.
     if (!(response.headers.get('content-type') ?? '').includes('application/json')) {
@@ -96,14 +98,11 @@ export const ConnectionStatusProvider: React.FC<{ children: React.ReactNode }> =
         }
 
         try {
-          const ready = await fetchStatus(apiUrl('/health/ready'));
-          if (ready.status === 200) {
-            useConnectionStore.getState().setStatus({ database: 'connected' });
-          } else if (ready.status === 503) {
-            useConnectionStore.getState().setStatus({ database: 'unavailable' });
-          } else {
-            useConnectionStore.getState().setStatus({ database: 'unknown' });
-          }
+          // 503 is a valid readiness answer: the API is up but PostgreSQL is not.
+          const ready = await fetchStatus(apiUrl('/health/ready'), 503);
+          useConnectionStore.getState().setStatus({
+            database: ready.status === 200 ? 'connected' : 'unavailable',
+          });
         } catch {
           useConnectionStore.getState().setStatus({ database: 'unknown' });
         }
