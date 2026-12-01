@@ -51,6 +51,8 @@ export const GoogleAuthButton: React.FC<GoogleAuthButtonProps> = ({
   const requestRef = useRef(0);
   const prepareRunRef = useRef(0);
   const preparingRef = useRef<Promise<void> | null>(null);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const [buttonWidth, setButtonWidth] = useState(400);
   const [nonce, setNonce] = useState<string | null>(null);
   const [phase, setPhase] = useState<'loading' | 'ready' | 'error'>('loading');
   const [submitting, setSubmitting] = useState(false);
@@ -126,6 +128,21 @@ export const GoogleAuthButton: React.FC<GoogleAuthButtonProps> = ({
     return () => window.clearTimeout(timeout);
   }, [submitting]);
 
+  useEffect(() => {
+    const element = containerRef.current;
+    if (!element) return;
+
+    const updateWidth = () => {
+      const nextWidth = Math.floor(element.getBoundingClientRect().width);
+      if (nextWidth > 0) setButtonWidth(nextWidth);
+    };
+
+    updateWidth();
+    const observer = new ResizeObserver(updateWidth);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
   const handleSuccess = useCallback(
     (result: CredentialResponse) => {
       const activeNonce = nonce;
@@ -165,7 +182,7 @@ export const GoogleAuthButton: React.FC<GoogleAuthButtonProps> = ({
 
   return (
     <>
-      <div className={`relative min-h-11 w-full ${className}`}>
+      <div ref={containerRef} className={`relative min-h-11 w-full ${className}`}>
         <button
           type="button"
           disabled={disabled}
@@ -179,7 +196,7 @@ export const GoogleAuthButton: React.FC<GoogleAuthButtonProps> = ({
         {!disabled && nonce && (
           <div
             aria-hidden="true"
-            className="absolute inset-0 cursor-pointer overflow-hidden opacity-0 [&>div]:!w-full [&_iframe]:!w-full"
+            className="absolute inset-0 z-10 cursor-pointer overflow-hidden opacity-0 [&>div]:!w-full [&_iframe]:!w-full"
           >
             <GoogleLogin
               nonce={nonce}
@@ -189,7 +206,7 @@ export const GoogleAuthButton: React.FC<GoogleAuthButtonProps> = ({
               size="large"
               shape="rectangular"
               text="continue_with"
-              width="400"
+              width={String(buttonWidth)}
               use_fedcm_for_prompt
             />
           </div>
