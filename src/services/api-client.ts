@@ -2,8 +2,7 @@ import axios, { type InternalAxiosRequestConfig } from 'axios';
 import { isDefinitiveSessionFailure } from './auth-errors.js';
 import { useAuthStore } from '../stores/auth.store.js';
 import { getOrCreateDeviceId } from '../utils/device.js';
-
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '') || '/api/v1';
+import { API_BASE_URL, apiUrl } from '../config/api.js';
 
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
@@ -71,7 +70,7 @@ apiClient.interceptors.response.use(
       try {
         const { csrfToken } = useAuthStore.getState();
         const refreshRes = await axios.post(
-          '/api/v1/auth/refresh',
+          apiUrl('/auth/refresh'),
           {},
           {
             withCredentials: true,

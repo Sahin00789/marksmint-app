@@ -6,6 +6,7 @@ import { isDefinitiveSessionFailure } from '../services/auth-errors.js';
 import { useAuthStore } from '../stores/auth.store.js';
 import { useConnectionStore } from '../stores/connection.store.js';
 import { getOrCreateDeviceId } from '../utils/device.js';
+import { apiUrl } from '../config/api.js';
 
 /**
  * Singleton promise keeps React StrictMode's double effect from rotating the
@@ -18,7 +19,7 @@ function runBootstrap(): Promise<void> {
   return (async () => {
     try {
       const response = await axios.post(
-        '/api/v1/auth/refresh/bootstrap',
+        apiUrl('/auth/refresh/bootstrap'),
         {},
         {
           withCredentials: true,

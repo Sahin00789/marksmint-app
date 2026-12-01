@@ -80,6 +80,8 @@ VITE_API_BASE_URL=https://api.yourdomain.com/api/v1
 
 ## Other notes
 
-- `public/_redirects` was added so React Router deep links (e.g. `/school/results`) serve `index.html` instead of a 404.
+- `public/api/404.html` makes every unmatched `/api/*` request return a real 404, while Cloudflare Pages' built-in SPA fallback still serves `index.html` for client routes like `/school/results`. A catch-all `_redirects` rewrite would wrongly answer `/api/v1/health` with `index.html` 200 and make the status panel show false green "Server/Postgres" badges.
+- Health checks, the status WebSocket, logout and token refresh all use `VITE_API_BASE_URL` via `src/config/api.ts`. If that variable is empty in a Pages build, the site has no backend at its own origin and those checks correctly show offline.
+- Google sign-in is disabled until `VITE_GOOGLE_CLIENT_ID` is present **at build time** and the API can serve `/auth/google/nonce` to the browser. Add the variable in Pages, then redeploy; also ensure the server's `GOOGLE_CLIENT_ID` matches.
 - The service worker caches the app shell. If a browser still shows an old build after a successful deployment, do a hard reload (Ctrl+Shift+R) or unregister the service worker once.
 - `cloudflared tunnel --url http://localhost:5173` only creates a temporary public URL to your local dev server. It is not a deployment and does not replace either method above.

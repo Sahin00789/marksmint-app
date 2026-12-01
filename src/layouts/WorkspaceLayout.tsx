@@ -23,6 +23,7 @@ import { AcademicYearSwitcherModal } from '../components/academic/AcademicYearSw
 import { PageTransition } from '../components/motion/PageTransition.js';
 import { notifySuccess } from '../utils/toast.js';
 import { useNotificationStore } from '../stores/notification.store.js';
+import { apiUrl } from '../config/api.js';
 
 export const WorkspaceLayout: React.FC = () => {
   const user = useAuthStore((state) => state.user);
@@ -102,7 +103,7 @@ export const WorkspaceLayout: React.FC = () => {
 
   const handleLogout = async () => {
     try {
-      await fetch('/api/v1/auth/logout', {
+      await fetch(apiUrl('/auth/logout'), {
         method: 'POST',
         headers: csrfToken ? { 'x-csrf-token': csrfToken } : undefined,
       });
