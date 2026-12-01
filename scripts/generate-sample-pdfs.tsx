@@ -80,10 +80,13 @@ globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
 const PNG_DATA_URL =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4////fwAJ+wP9KobjigAAAABJRU5ErkJggg==';
 
-// Admit-card samples receive assets directly, so load the same symbol the app
-// fetches at runtime.
+// Admit-card samples receive assets directly, so load the same brand artwork
+// the app fetches at runtime.
 const BRAND_MARK_DATA_URL = `data:image/png;base64,${(
   await readFile(path.join(PUBLIC_ROOT, 'branding', 'marksmint-mark.png'))
+).toString('base64')}`;
+const FULL_BRAND_LOGO_DATA_URL = `data:image/png;base64,${(
+  await readFile(path.join(PUBLIC_ROOT, 'branding', 'marksmint-logo-trimmed.png'))
 ).toString('base64')}`;
 
 const { generateMarksheetPdfBlob } = await import('../src/services/pdf/marksheet-pdf.service.js');
@@ -543,7 +546,11 @@ async function main() {
     const blob = await pdf(
       <AdmitCardDocument
         data={buildAdmitCard(subjects, evals)}
-        assets={{ qrDataUrl: PNG_DATA_URL, brandLogoDataUrl: BRAND_MARK_DATA_URL }}
+        assets={{
+          qrDataUrl: PNG_DATA_URL,
+          brandLogoDataUrl: BRAND_MARK_DATA_URL,
+          fullBrandLogoDataUrl: FULL_BRAND_LOGO_DATA_URL,
+        }}
       />,
     ).toBlob();
     await writePdf(

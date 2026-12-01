@@ -24,7 +24,6 @@ import {
 } from './pdf-progress.js';
 import { formatDocumentDate } from './pdf-shared.js';
 import {
-  BrandFooterLogo,
   BrandHeader,
   ColorLegendNote,
   FooterBand,
@@ -206,10 +205,6 @@ function MarksheetPage({ data, assets }: { data: MarksheetPdfData; assets: Docum
   const subjectNames = [...subjectMetaByName.keys()].sort(
     (a, b) => subjectRank(a) - subjectRank(b) || a.localeCompare(b),
   );
-  // Keep the full lockup large on normal sheets; step down on dense tables so
-  // the reserved brand strip stays compact.
-  const brandLogoWidth = subjectNames.length <= 8 ? 100 : 68;
-
   const findSubject = (examId: string, name: string) =>
     (exams.find((exam) => exam.examId === examId)?.row?.result?.subjects ?? []).find(
       (subject) => subject.name === name,
@@ -392,19 +387,12 @@ function MarksheetPage({ data, assets }: { data: MarksheetPdfData; assets: Docum
         docStyles.page,
         {
           fontSize: pdfScale(8, Math.min(scale, 1.15)),
-          // Reserve the fixed brand strip at the foot of every page.
-          paddingBottom: 22 + (26 * brandLogoWidth) / 100,
+          paddingBottom: 22,
         },
       ]}
     >
       <View style={[docStyles.topBar, { backgroundColor: ACCENT }]} />
       <View style={[docStyles.bottomBar, { backgroundColor: ACCENT }]} />
-      <BrandFooterLogo
-        logoDataUrl={assets.brandLogoDataUrl}
-        width={brandLogoWidth}
-        position="absolute"
-        bottom={10}
-      />
 
       <BrandHeader
         school={data.school}
@@ -819,17 +807,17 @@ function MarksheetPage({ data, assets }: { data: MarksheetPdfData; assets: Docum
           accent={ACCENT}
           soft={SOFT}
           scale={scale}
+          logoDataUrl={assets.fullBrandLogoDataUrl}
           lines={[
             [
               sheet.status === 'COMPLETE'
                 ? 'VERIFIED ACADEMIC RECORD'
                 : 'PROVISIONAL RECORD — NOT FINALIZED',
               `ISSUED ${formatDocumentDate(data.publishedDate)}`,
-              contact || null,
-              'MarksMint · Academic Records',
             ]
               .filter(Boolean)
               .join('   ·   '),
+            contact,
           ]}
         />
       </View>

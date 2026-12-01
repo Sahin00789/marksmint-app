@@ -12,6 +12,9 @@ export const MARKS_MINT_MARK_PATH = '/branding/marksmint-mark.png';
 /** Source lockup kept for reference and non-rendered brand assets. */
 export const MARKS_MINT_LOGO_PATH = '/branding/marksmint-logo.png';
 
+/** Lockup cropped to its ink bounds for the printable footer cards. */
+export const MARKS_MINT_LOGO_TRIMMED_PATH = '/branding/marksmint-logo-trimmed.png';
+
 /** Dual-colour wordmark: "Marks" in navy, "Mint" in teal. */
 export const MARKS_MINT_NAME = {
   first: 'Marks',

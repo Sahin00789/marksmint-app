@@ -21,8 +21,9 @@ import {
   type PdfProgressCallback,
 } from './pdf/pdf-progress.js';
 import {
-  BrandFooterLogo,
   BrandHeader,
+  FooterBrandMark,
+  FooterTopBorder,
   TitleBand,
   buildDocumentAssets,
   clip,
@@ -48,9 +49,11 @@ const THEME = PRINT_THEMES.noticeBoard;
 const ACCENT = THEME.primary;
 const SOFT = THEME.soft;
 const CONTENT_WIDTH = 841.89 - 56; // A4 landscape minus 28pt margins
-// A4 landscape height minus the page padding, leaving room for the footer and
-// the full MarksMint lockup pinned below it.
-const CONTENT_HEIGHT = 595.28 - 24 - 96;
+const PAGE_PADDING_BOTTOM = 80;
+const FOOTER_BOTTOM = 32;
+// A4 landscape height minus the page padding. The footer card sits inside the
+// reserved bottom band and spans the same content width as the table.
+const CONTENT_HEIGHT = 595.28 - 24 - PAGE_PADDING_BOTTOM;
 const HEADER_ALLOWANCE = 125; // brand band + title band + table heading + gaps
 const BASE_ROW_HEIGHT = 27;
 
@@ -90,7 +93,7 @@ interface Column {
 const styles = StyleSheet.create({
   page: {
     paddingTop: 24,
-    paddingBottom: 96,
+    paddingBottom: PAGE_PADDING_BOTTOM,
     paddingHorizontal: 28,
     backgroundColor: '#FFFFFF',
     fontFamily: PDF_FONT,
@@ -175,12 +178,18 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 28,
     right: 28,
-    bottom: 60,
-    borderTopColor: '#CBD5E1',
-    borderTopWidth: 0.6,
-    paddingTop: 7,
+    bottom: FOOTER_BOTTOM,
+  },
+  footerRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    paddingTop: 9,
+  },
+  footerLeftCol: {
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 0,
+    paddingRight: 16,
   },
   footerLeft: {
     fontSize: 7.5,
@@ -190,6 +199,10 @@ const styles = StyleSheet.create({
   footerRight: {
     alignItems: 'flex-end',
     width: 180,
+    marginRight: 16,
+  },
+  footerBrand: {
+    alignItems: 'flex-end',
   },
   signatureLabel: {
     fontFamily: PDF_FONT_BOLD,
@@ -385,7 +398,7 @@ function NoticeBoardPage({
   pageCount,
   logoDataUrl,
   qrDataUrl,
-  brandLogoDataUrl,
+  fullBrandLogoDataUrl,
   rowScale,
 }: {
   data: NoticeBoardPdfData;
@@ -395,7 +408,7 @@ function NoticeBoardPage({
   pageCount: number;
   logoDataUrl?: string;
   qrDataUrl?: string;
-  brandLogoDataUrl?: string;
+  fullBrandLogoDataUrl?: string;
   rowScale: number;
 }) {
   const school = toDocumentSchool(data.school);
@@ -454,27 +467,26 @@ function NoticeBoardPage({
       )}
 
       <View style={s.footer} fixed>
-        <View>
-          <Text style={s.footerLeft}>
-            {`Published snapshot - Version ${data.publicationVersion} - Issued ${published} - MarksMint`}
-          </Text>
-          <Text style={s.footerLeft}>
-            {`Notice board display: ${data.className} - ${data.examinationName} - ${data.academicYearName}  |  Page ${pageNumber} of ${pageCount}`}
-          </Text>
-        </View>
-        <View style={s.footerRight}>
-          <Text style={s.signatureLabel}>Principal / Authorised Officer</Text>
-          <View style={s.signatureLine} />
-          <Text style={s.footerNote}>Verify against the published result before display.</Text>
+        <FooterTopBorder />
+        <View style={s.footerRow}>
+          <View style={s.footerLeftCol}>
+            <Text style={s.footerLeft}>
+              {`Published snapshot · Version ${data.publicationVersion} · Issued ${published}`}
+            </Text>
+            <Text style={s.footerLeft}>
+              {`Notice board display: ${data.className} · ${data.examinationName} · ${data.academicYearName}  |  Page ${pageNumber} of ${pageCount}`}
+            </Text>
+          </View>
+          <View style={s.footerRight}>
+            <Text style={s.signatureLabel}>Principal / Authorised Officer</Text>
+            <View style={s.signatureLine} />
+            <Text style={s.footerNote}>Verify against the published result before display.</Text>
+          </View>
+          <View style={s.footerBrand}>
+            <FooterBrandMark logoDataUrl={fullBrandLogoDataUrl} width={90} />
+          </View>
         </View>
       </View>
-
-      <BrandFooterLogo
-        logoDataUrl={brandLogoDataUrl}
-        width={120}
-        bottom={8}
-        position="absolute"
-      />
     </Page>
   );
 }
@@ -483,12 +495,12 @@ function NoticeBoardDocument({
   data,
   logoDataUrl,
   qrDataUrl,
-  brandLogoDataUrl,
+  fullBrandLogoDataUrl,
 }: {
   data: NoticeBoardPdfData;
   logoDataUrl?: string;
   qrDataUrl?: string;
-  brandLogoDataUrl?: string;
+  fullBrandLogoDataUrl?: string;
 }) {
   const columns = buildColumns(data.tabulation.subjects);
   // One examination, no per-subject evaluation columns on a notice board.
@@ -514,7 +526,7 @@ function NoticeBoardDocument({
           pageCount={pages.length}
           logoDataUrl={logoDataUrl}
           qrDataUrl={qrDataUrl}
-          brandLogoDataUrl={brandLogoDataUrl}
+          fullBrandLogoDataUrl={fullBrandLogoDataUrl}
           rowScale={rowScale}
         />
       ))}
@@ -544,7 +556,7 @@ export async function generateNoticeBoardPdfBlob(
       data={data}
       logoDataUrl={assets.logoDataUrl}
       qrDataUrl={assets.qrDataUrl}
-      brandLogoDataUrl={assets.brandLogoDataUrl}
+      fullBrandLogoDataUrl={assets.fullBrandLogoDataUrl}
     />,
   ).toBlob();
   onProgress?.(100);

@@ -7,7 +7,19 @@
  * Every page is a real A4 portrait page.
  */
 
-import { Circle, Image, Path, StyleSheet, Svg, Text, View } from '@react-pdf/renderer';
+import {
+  Circle,
+  Defs,
+  Image,
+  LinearGradient,
+  Path,
+  Rect,
+  Stop,
+  StyleSheet,
+  Svg,
+  Text,
+  View,
+} from '@react-pdf/renderer';
 import { useEffect, useMemo, useState } from 'react';
 import dayjs from 'dayjs';
 import { PDF_FONT, PDF_FONT_BOLD, PDF_FONT_HEAVY, PDF_FONT_ITALIC } from './print-fonts.js';
@@ -17,6 +29,7 @@ import { monogramFontScale, schoolInitials } from '../../utils/school-initials.j
 import { normalizeBranchName } from '../../utils/school-branch.js';
 import {
   MARKS_MINT_COLORS,
+  MARKS_MINT_LOGO_TRIMMED_PATH,
   MARKS_MINT_MARK_PATH,
   MARKS_MINT_NAME,
   MARKS_MINT_TAGLINE,
@@ -93,6 +106,8 @@ export interface DocumentAssets {
   qrDataUrl?: string;
   /** MarksMint symbol; the wordmark beside it is live PDF text. */
   brandLogoDataUrl?: string;
+  /** Trimmed full MarksMint lockup used by the printable footer cards. */
+  fullBrandLogoDataUrl?: string;
 }
 
 export interface AssetInput {
@@ -228,6 +243,16 @@ function loadBrandLogo(): Promise<string | undefined> {
   return brandLogoPromise;
 }
 
+/** The full lockup is static too, so reuse the in-flight fetch across documents. */
+let fullBrandLogoPromise: Promise<string | undefined> | null = null;
+
+function loadFullBrandLogo(): Promise<string | undefined> {
+  if (!fullBrandLogoPromise) {
+    fullBrandLogoPromise = remoteImageToDataUrl(MARKS_MINT_LOGO_TRIMMED_PATH);
+  }
+  return fullBrandLogoPromise;
+}
+
 export async function buildDocumentAssets(
   input: AssetInput,
   onProgress?: PdfProgressCallback,
@@ -243,21 +268,23 @@ export async function buildDocumentAssets(
       if (total > 0) onProgress?.(Math.round((completed / total) * 100));
     });
 
-  const [logoDataUrl, photoDataUrl, qrDataUrl, brandLogoDataUrl] = await Promise.all([
-    input.logoUrl ? track(remoteImageToDataUrl(input.logoUrl)) : Promise.resolve(undefined),
-    input.photoUrl ? track(remoteImageToDataUrl(input.photoUrl)) : Promise.resolve(undefined),
-    input.qrPayload
-      ? track(
-          createQrDataUrl(
-            input.qrPayload,
-            input.qrColor ?? '#2F3E52',
-            input.qrCornerColor ?? '#3A6B7B',
-          ),
-        )
-      : Promise.resolve(undefined),
-    loadBrandLogo(),
-  ]);
-  return { logoDataUrl, photoDataUrl, qrDataUrl, brandLogoDataUrl };
+  const [logoDataUrl, photoDataUrl, qrDataUrl, brandLogoDataUrl, fullBrandLogoDataUrl] =
+    await Promise.all([
+      input.logoUrl ? track(remoteImageToDataUrl(input.logoUrl)) : Promise.resolve(undefined),
+      input.photoUrl ? track(remoteImageToDataUrl(input.photoUrl)) : Promise.resolve(undefined),
+      input.qrPayload
+        ? track(
+            createQrDataUrl(
+              input.qrPayload,
+              input.qrColor ?? '#2F3E52',
+              input.qrCornerColor ?? '#3A6B7B',
+            ),
+          )
+        : Promise.resolve(undefined),
+      loadBrandLogo(),
+      loadFullBrandLogo(),
+    ]);
+  return { logoDataUrl, photoDataUrl, qrDataUrl, brandLogoDataUrl, fullBrandLogoDataUrl };
 }
 
 /** Preview hook: the PDF viewer re-renders once the optional images are ready. */
@@ -766,18 +793,113 @@ export function SignatureRow({ items, scale = 1 }: { items: SignatureItem[]; sca
   );
 }
 
+/** Hairline gradient rule that caps every printable footer card. */
+export function FooterTopBorder({ height = 2 }: { height?: number }) {
+  return (
+    <Svg
+      width="100%"
+      height={height}
+      viewBox="0 0 100 2"
+      preserveAspectRatio="none"
+      style={{ position: 'absolute', top: 0, left: 0 }}
+    >
+      <Defs>
+        <LinearGradient id="footerTopGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+          <Stop offset="0%" stopColor={MARKS_MINT_COLORS.navy} stopOpacity={0.15} />
+          <Stop offset="30%" stopColor={MARKS_MINT_COLORS.navy} stopOpacity={0.9} />
+          <Stop offset="70%" stopColor={MARKS_MINT_COLORS.teal} stopOpacity={0.9} />
+          <Stop offset="100%" stopColor={MARKS_MINT_COLORS.teal} stopOpacity={0.15} />
+        </LinearGradient>
+      </Defs>
+      <Rect x={0} y={0} width={100} height={2} fill="url(#footerTopGradient)" />
+    </Svg>
+  );
+}
+
+/** Trimmed full MarksMint lockup used at the right edge of footer cards. */
+export function FooterBrandMark({
+  logoDataUrl,
+  width = 90,
+}: {
+  logoDataUrl?: string;
+  width?: number;
+}) {
+  if (!logoDataUrl) return null;
+  return (
+    <Image
+      src={logoDataUrl}
+      style={{
+        // The trimmed lockup is 645 x 185, so keep its native aspect ratio.
+        width,
+        height: (width * 185) / 645,
+        objectFit: 'contain',
+        flexShrink: 0,
+      }}
+    />
+  );
+}
+
 export function FooterBand({
   lines,
   accent,
   soft,
   scale = 1,
+  logoDataUrl,
+  logoWidth = 90,
 }: {
   lines: string[];
   accent: string;
   soft: string;
   scale?: number;
+  logoDataUrl?: string;
+  logoWidth?: number;
 }) {
   const scaled = (value: number) => pdfScale(value, Math.min(scale, 1.2));
+  const textLines = lines.filter(Boolean);
+
+  if (logoDataUrl) {
+    return (
+      <View
+        wrap={false}
+        style={{
+          width: '100%',
+          backgroundColor: '#FFFFFF',
+          marginTop: scaled(6),
+        }}
+      >
+        <FooterTopBorder />
+        <View
+          style={{
+            width: '100%',
+            flexDirection: 'row',
+            alignItems: 'center',
+            paddingTop: scaled(9),
+          }}
+        >
+          <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 0, paddingRight: scaled(12) }}>
+            {textLines.map((line, index) => (
+              <Text
+                key={`${index}-${line}`}
+                style={[
+                  s.footerText,
+                  {
+                    fontSize: scaled(index === 0 ? 6.8 : 6.2),
+                    lineHeight: 1.45,
+                    color: index === 0 ? '#1E293B' : '#475569',
+                    textAlign: 'left',
+                  },
+                ]}
+              >
+                {clip(line, Math.round(300 / scale))}
+              </Text>
+            ))}
+          </View>
+          <FooterBrandMark logoDataUrl={logoDataUrl} width={logoWidth} />
+        </View>
+      </View>
+    );
+  }
+
   return (
     <View
       style={[
@@ -791,7 +913,7 @@ export function FooterBand({
         },
       ]}
     >
-      {lines.filter(Boolean).map((line) => (
+      {textLines.map((line) => (
         <Text key={line} style={[s.footerText, { fontSize: scaled(6.6) }]}>
           {clip(line, Math.round(300 / scale))}
         </Text>

@@ -21,7 +21,6 @@ import {
   type PdfProgressCallback,
 } from './pdf-progress.js';
 import {
-  BrandFooterLogo,
   BrandHeader,
   ColorLegendNote,
   FooterBand,
@@ -151,11 +150,6 @@ function AdmitCardPage({ data, assets }: { data: AdmitCardPdfData; assets: Docum
   const { bundle, student } = data;
   const schedule = scheduleFor(data);
   const totalMarks = schedule.reduce((sum, item) => sum + Number(item.fullMarks || 0), 0);
-  const scheduleSubjects = groupScheduleBySubject(schedule).length;
-  // The full-width lockup stays readable on ordinary cards; a very long
-  // schedule steps down, but stays legible, to keep the reserved brand strip
-  // compact.
-  const brandLogoWidth = scheduleSubjects <= 8 ? 100 : 64;
   const contentScale = layoutScale(data);
   // Keep the candidate block and page chrome near base size; the exam schedule
   // is the part that benefits from the extra space.
@@ -225,19 +219,12 @@ function AdmitCardPage({ data, assets }: { data: AdmitCardPdfData; assets: Docum
         docStyles.page,
         {
           fontSize: pdfScale(8, Math.min(scale, 1.15)),
-          // Reserve the fixed brand strip at the foot of every page.
-          paddingBottom: 22 + (26 * brandLogoWidth) / 100,
+          paddingBottom: 22,
         },
       ]}
     >
       <View style={[docStyles.topBar, { backgroundColor: ACCENT }]} />
       <View style={[docStyles.bottomBar, { backgroundColor: CORNER }]} />
-      <BrandFooterLogo
-        logoDataUrl={assets.brandLogoDataUrl}
-        width={brandLogoWidth}
-        position="absolute"
-        bottom={10}
-      />
 
       <BrandHeader
         school={{
@@ -438,14 +425,10 @@ function AdmitCardPage({ data, assets }: { data: AdmitCardPdfData; assets: Docum
           accent={CORNER}
           soft={THEME.softest}
           scale={scale}
+          logoDataUrl={assets.fullBrandLogoDataUrl}
           lines={[
-            [
-              `ISSUED ${formatDocumentDate(bundle.generatedAt)}`,
-              'MarksMint · Admit Card',
-              'Carry this card to the examination hall · Keep it legible until the last paper.',
-            ]
-              .filter(Boolean)
-              .join('   ·   '),
+            `ISSUED ${formatDocumentDate(bundle.generatedAt)}`,
+            'Carry this card to the examination hall · Keep it legible until the last paper.',
           ]}
         />
       </View>
