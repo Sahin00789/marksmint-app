@@ -143,7 +143,7 @@ export const GoogleAuthButton: React.FC<GoogleAuthButtonProps> = ({
     if (!clientId) {
       setPhase('error');
       onErrorRef.current?.(
-        'Google sign-in is not configured. Set VITE_GOOGLE_CLIENT_ID in the Cloudflare Pages build variables and redeploy.',
+        'Google sign-in is not configured. Set VITE_GOOGLE_CLIENT_ID in the Vercel environment variables and redeploy.',
       );
       return;
     }
