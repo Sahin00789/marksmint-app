@@ -9,6 +9,7 @@ import {
   Check,
   CheckCircle2,
   ClipboardPaste,
+  GitBranch,
   Mail,
   MapPin,
   Phone,
@@ -179,12 +180,21 @@ export const RegisterSchoolModal: React.FC<RegisterSchoolModalProps> = ({
 
   // School and administrator details
   const [schoolName, setSchoolName] = useState('');
+  const [branchName, setBranchName] = useState('');
   const [address, setAddress] = useState<InstitutionAddress>(EMPTY_ADDRESS);
   const [addressLookup, setAddressLookup] = useState<AddressLookup>({ status: 'idle' });
   const [manualAddress, setManualAddress] = useState(false);
   const [adminFullName, setAdminFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [acceptedTerms, setAcceptedTerms] = useState(false);
+
+  // Live school identity check while typing (name first, then branch).
+  const [identityCheck, setIdentityCheck] = useState<{
+    status: 'idle' | 'checking' | 'done' | 'error';
+    nameExists: boolean;
+    branchExists: boolean;
+  }>({ status: 'idle', nameExists: false, branchExists: false });
+  const identityRequest = useRef(0);
 
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -195,6 +205,11 @@ export const RegisterSchoolModal: React.FC<RegisterSchoolModalProps> = ({
   const isComplete = step === 3;
   const isGoogle = verifyMethod === 'google';
   const methodLabel = verificationMethod === 'GOOGLE' ? 'Google' : 'email code';
+  const nameTaken = identityCheck.nameExists;
+  const branchTaken = nameTaken && identityCheck.branchExists;
+  const identityBusy = identityCheck.status === 'checking';
+  const identityBlocked =
+    identityCheck.status !== 'error' && nameTaken && (!branchName.trim() || branchTaken);
 
   const handleGoogleVerified = useCallback((data: GoogleRegistrationVerification) => {
     setRegistrationToken(data.registrationToken);
@@ -268,6 +283,50 @@ export const RegisterSchoolModal: React.FC<RegisterSchoolModalProps> = ({
     return () => window.clearTimeout(timer);
   }, [resendIn]);
 
+  // Debounced availability probe. A reused name makes the branch compulsory;
+  // a reused (name, branch) pair blocks the form before the final submit.
+  useEffect(() => {
+    const name = schoolName.trim();
+    const branch = branchName.trim();
+    const requestId = ++identityRequest.current;
+
+    if (name.length < 2) {
+      setIdentityCheck({ status: 'idle', nameExists: false, branchExists: false });
+      return;
+    }
+
+    setIdentityCheck((current) => ({
+      ...current,
+      status: 'checking',
+      branchExists: false,
+    }));
+
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        try {
+          const response = await apiClient.get('/auth/registration/school-identity', {
+            params: { schoolName: name, ...(branch ? { branchName: branch } : {}) },
+          });
+          const result = response.data.data as {
+            nameExists: boolean;
+            branchExists: boolean;
+          };
+          if (requestId !== identityRequest.current) return;
+          setIdentityCheck({ status: 'done', ...result });
+        } catch {
+          if (requestId !== identityRequest.current) return;
+          setIdentityCheck((current) => ({
+            ...current,
+            status: 'error',
+            branchExists: false,
+          }));
+        }
+      })();
+    }, 350);
+
+    return () => window.clearTimeout(timer);
+  }, [schoolName, branchName]);
+
   // Email-OTP loaders get a hard stop so a stalled request can never leave the
   // form disabled forever. Google has its own loader with its own timeout.
   useEffect(() => {
@@ -283,6 +342,8 @@ export const RegisterSchoolModal: React.FC<RegisterSchoolModalProps> = ({
 
   const resetForm = () => {
     lookupRequest.current += 1;
+    identityRequest.current += 1;
+    setIdentityCheck({ status: 'idle', nameExists: false, branchExists: false });
     setStep(0);
     setVerifyMethod('email');
     setEmail('');
@@ -299,6 +360,7 @@ export const RegisterSchoolModal: React.FC<RegisterSchoolModalProps> = ({
     setVerifiedPicture('');
     setVerificationMethod(null);
     setSchoolName('');
+    setBranchName('');
     setAddress(EMPTY_ADDRESS);
     setAddressLookup({ status: 'idle' });
     setManualAddress(false);
@@ -535,6 +597,19 @@ export const RegisterSchoolModal: React.FC<RegisterSchoolModalProps> = ({
       return;
     }
 
+    if (identityCheck.status === 'done' && identityCheck.nameExists) {
+      if (!branchName.trim()) {
+        setError('This school name already exists. Add a branch name to continue.');
+        return;
+      }
+      if (identityCheck.branchExists) {
+        setError(
+          'This school name and branch are already registered. Use a different branch name.',
+        );
+        return;
+      }
+    }
+
     setStep(2);
   };
 
@@ -558,6 +633,7 @@ export const RegisterSchoolModal: React.FC<RegisterSchoolModalProps> = ({
       const response = await apiClient.post('/auth/register-school', {
         registrationToken,
         schoolName: schoolName.trim(),
+        branchName: branchName.trim() || undefined,
         adminFullName: adminFullName.trim(),
         email: verifiedEmail,
         phone: phone.trim() || undefined,
@@ -593,7 +669,7 @@ export const RegisterSchoolModal: React.FC<RegisterSchoolModalProps> = ({
         ? verifyingCode
         : sendingCode
       : step === 1
-        ? addressLookup.status === 'loading'
+        ? addressLookup.status === 'loading' || identityBusy || identityBlocked
         : step === 2
           ? loading
           : false;
@@ -613,7 +689,9 @@ export const RegisterSchoolModal: React.FC<RegisterSchoolModalProps> = ({
         ? 'Verifying...'
         : 'Sending code...'
       : step === 1
-        ? 'Checking PIN...'
+        ? identityBusy
+          ? 'Checking school name...'
+          : 'Checking PIN...'
         : step === 2
           ? 'Creating school...'
           : 'Please wait...';
@@ -1034,7 +1112,18 @@ export const RegisterSchoolModal: React.FC<RegisterSchoolModalProps> = ({
               description="Name your school and confirm its address. State, district and block come directly from the PIN lookup."
             />
 
-            <Field label="School / Institution Name" htmlFor="registrationSchoolName" required>
+            <Field
+              label="School / Institution Name"
+              htmlFor="registrationSchoolName"
+              required
+              hint={
+                identityCheck.status === 'checking'
+                  ? 'Checking school name availability…'
+                  : identityCheck.status === 'error'
+                    ? 'Could not check availability right now. The server will confirm on submit.'
+                    : undefined
+              }
+            >
               <IconInput
                 icon={Building2}
                 id="registrationSchoolName"
@@ -1047,6 +1136,45 @@ export const RegisterSchoolModal: React.FC<RegisterSchoolModalProps> = ({
                 placeholder="Greenwood High Academy"
                 autoFocus
               />
+              {nameTaken ? (
+                <p className="mt-1.5 flex items-start gap-1.5 text-[11px] font-medium text-amber-700">
+                  <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                  This school name is already registered. Add a branch name to distinguish your school.
+                </p>
+              ) : null}
+            </Field>
+
+            <Field
+              label="Branch Name"
+              htmlFor="registrationBranchName"
+              required={nameTaken}
+              error={
+                branchTaken
+                  ? 'This branch is already registered for this school name.'
+                  : undefined
+              }
+              hint={
+                nameTaken
+                  ? 'Required because this school name already exists.'
+                  : 'Optional. Add one if another school already uses this name.'
+              }
+            >
+              <IconInput
+                icon={GitBranch}
+                id="registrationBranchName"
+                type="text"
+                required={nameTaken}
+                maxLength={120}
+                value={branchName}
+                onChange={(event) => setBranchName(event.target.value)}
+                placeholder="Main Branch, Balurghat Branch…"
+              />
+              {nameTaken && branchName.trim() && !branchTaken && identityCheck.status === 'done' ? (
+                <p className="mt-1.5 flex items-start gap-1.5 text-[11px] font-medium text-emerald-700">
+                  <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                  This branch name is available for {schoolName.trim()}.
+                </p>
+              ) : null}
             </Field>
 
             <div className="border-t border-[#E2E8F0] pt-4">
@@ -1310,6 +1438,12 @@ export const RegisterSchoolModal: React.FC<RegisterSchoolModalProps> = ({
                   </dt>
                   <dd className="mt-0.5 font-semibold text-[#0F172A]">
                     {schoolName || '—'}
+                    {branchName.trim() ? (
+                      <span className="ml-2 inline-flex items-center gap-1 rounded-full border border-[#C7D2FE] bg-gradient-to-r from-[#EDE9FE] to-[#DBEAFE] px-2 py-[2px] align-middle text-[10px] font-semibold text-[#312E81]">
+                        <GitBranch className="h-3 w-3" strokeWidth={2.2} />
+                        {branchName.trim()}
+                      </span>
+                    ) : null}
                   </dd>
                 </div>
                 <div>

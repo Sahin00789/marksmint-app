@@ -3,9 +3,11 @@ import { Calendar, ChevronDown } from 'lucide-react';
 import type { NavItemConfig } from '../../constants/nav.js';
 import { ConnectionStatusBadge } from '../status/ConnectionStatus.js';
 import { NotificationBell } from '../notifications/NotificationBell.js';
+import { SchoolBranchChip } from '../profile/SchoolBranchChip.js';
 
 export interface DesktopTopbarProps {
   schoolName: string;
+  branchName?: string | null;
   activeItem?: NavItemConfig;
   selectedYear: string;
   onYearClick?: () => void;
@@ -13,6 +15,7 @@ export interface DesktopTopbarProps {
 
 export const DesktopTopbar: React.FC<DesktopTopbarProps> = ({
   schoolName,
+  branchName,
   activeItem,
   selectedYear,
   onYearClick,
@@ -23,13 +26,20 @@ export const DesktopTopbar: React.FC<DesktopTopbarProps> = ({
     <header className="z-20 hidden h-[70px] flex-none items-center justify-between gap-4 border-b border-[#E2E8F0] bg-white/95 px-6 backdrop-blur-xs lg:flex">
       <div className="flex min-w-0 items-center gap-4">
         {/* School identity — profile shortcuts live in the desktop sidenav */}
-        <div className="flex items-center gap-2.5">
+        <div className="flex min-w-0 items-center gap-2.5">
           <span className="flex h-8 w-8 flex-none items-center justify-center rounded-[9px] bg-[#0F766E] text-[11px] font-extrabold text-white shadow-2xs">
             {schoolName.slice(0, 2).toUpperCase()}
           </span>
-          <span className="max-w-[280px] truncate text-[15px] font-extrabold tracking-tight text-[#0F172A]">
-            {schoolName}
-          </span>
+          <div className="flex min-w-0 flex-col items-start gap-1">
+            <span className="max-w-[280px] truncate text-[15px] font-extrabold tracking-tight text-[#0F172A]">
+              {schoolName}
+            </span>
+            <SchoolBranchChip
+              branchName={branchName}
+              truncate
+              className="max-w-[280px]"
+            />
+          </div>
         </div>
 
         <span className="h-6 w-px bg-[#E2E8F0]" />

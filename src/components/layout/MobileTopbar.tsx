@@ -3,9 +3,11 @@ import { Calendar, Menu, X } from 'lucide-react';
 import { ConnectionStatusBadge } from '../status/ConnectionStatus.js';
 import { BrandMark } from '../brand/BrandLogo.js';
 import { NotificationBell } from '../notifications/NotificationBell.js';
+import { SchoolBranchChip } from '../profile/SchoolBranchChip.js';
 
 export interface MobileTopbarProps {
   schoolName: string;
+  branchName?: string | null;
   schoolLogoUrl?: string | null;
   drawerOpen: boolean;
   onToggleDrawer: () => void;
@@ -15,6 +17,7 @@ export interface MobileTopbarProps {
 
 export const MobileTopbar: React.FC<MobileTopbarProps> = ({
   schoolName,
+  branchName,
   schoolLogoUrl,
   drawerOpen,
   onToggleDrawer,
@@ -39,7 +42,7 @@ export const MobileTopbar: React.FC<MobileTopbarProps> = ({
           {drawerOpen ? <X size={19} strokeWidth={2.3} /> : <Menu size={19} strokeWidth={2.3} />}
         </button>
 
-        <div className="flex items-center gap-2 truncate">
+        <div className="flex min-w-0 items-center gap-2">
           {schoolLogoUrl && !logoFailed ? (
             <img
               src={schoolLogoUrl}
@@ -51,7 +54,12 @@ export const MobileTopbar: React.FC<MobileTopbarProps> = ({
           ) : (
             <BrandMark className="h-6 w-6 shrink-0" />
           )}
-          <span className="truncate text-xs font-bold text-[#0F172A]">{schoolName}</span>
+          <div className="flex min-w-0 flex-col items-start gap-0.5">
+            <span className="max-w-full truncate text-xs font-bold text-[#0F172A]">
+              {schoolName}
+            </span>
+            <SchoolBranchChip branchName={branchName} truncate className="max-w-full" />
+          </div>
         </div>
       </div>
 

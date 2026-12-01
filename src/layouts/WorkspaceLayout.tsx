@@ -143,6 +143,7 @@ export const WorkspaceLayout: React.FC = () => {
             It already hides itself below lg via `hidden ... lg:flex`. */}
         <DesktopTopbar
           schoolName={school?.name || 'MarksMint'}
+          branchName={school?.branchName ?? null}
           activeItem={activeItem}
           selectedYear={selectedYear}
           onYearClick={isAdmin ? openAcademicYearModal : undefined}
@@ -152,6 +153,7 @@ export const WorkspaceLayout: React.FC = () => {
         {!isSecondaryRoute && (
           <MobileTopbar
             schoolName={school?.name || 'MarksMint'}
+            branchName={school?.branchName ?? null}
             schoolLogoUrl={school?.logoUrl ?? null}
             drawerOpen={drawerOpen}
             onToggleDrawer={() => setDrawerOpen((prev) => !prev)}
