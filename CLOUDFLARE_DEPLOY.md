@@ -1,19 +1,31 @@
 # Cloudflare deployment guide (MarksMint client)
 
-## What was broken
+## Current setup
 
-Both local repositories were **ahead of their GitHub remotes**:
+The dashboard shows `marksmint-app` as a **Worker with static assets**, not a classic Pages project:
 
-- `client`: `46250a4 feat: use live icon-and-text MarksMint branding` was not pushed.
-- `server`: `17780fc feat: add school branch labels and branded result PDFs` was not pushed.
+- Build command: `npm run build`
+- Deploy command: `npx wrangler deploy`
+- Root directory: `/`
 
-Cloudflare Pages Git integration builds **the commit on GitHub**, not the files on this PC, so the site kept showing the old version. Both commits have now been pushed and both branches are in sync.
+`wrangler.jsonc` in this folder now matches that setup:
 
-`cloudflared` is installed on this machine, but it is a **tunnel** client. It does not deploy Pages projects and it cannot set Pages environment variables. Use `wrangler` (installed here as a dev dependency) for CLI deploys.
+```jsonc
+{
+  "name": "marksmint-app",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application"
+  }
+}
+```
 
-## Two ways to publish the client
+Without this file, `npx wrangler deploy` has no asset directory or Worker name and the build cannot publish anything.
 
-### 1. Git integration (already configured)
+## Publishing
+
+### Git builds (usual path)
 
 ```powershell
 cd E:\webapps\MarksMint\client
@@ -22,66 +34,49 @@ git commit -m "your change"
 git push origin main
 ```
 
-Cloudflare automatically builds `main`. In the Pages dashboard, check **Deployments** to see the build status. Nothing else is needed.
+Cloudflare builds `main` automatically. Check **Builds → Deployments** for status.
 
-### 2. Direct CLI deploy (fallback / no Git)
-
-First authenticate once:
+### Direct CLI deploy (fallback)
 
 ```powershell
 cd E:\webapps\MarksMint\client
-npx wrangler login
+npx wrangler login        # once, or set CLOUDFLARE_API_TOKEN
+npm run deploy:worker     # build + wrangler deploy
 ```
 
-Find the exact Pages project name (do not guess — a wrong name creates a new project):
+The project name comes from `wrangler.jsonc`, so there is nothing else to configure.
 
-```powershell
-npx wrangler pages project list
-```
+## Variables and secrets
 
-Deploy:
+### Why "Runtime variables and secrets" is unavailable
 
-```powershell
-$env:CLOUDFLARE_PAGES_PROJECT = "your-existing-pages-project"
-npm run deploy:pages
-```
+A Worker that only serves static assets has no Worker code to receive bindings, so Cloudflare correctly disables **Runtime variables**, **Bindings**, **Logpush** and **Triggers**. That is expected and not a problem for this app.
 
-`npm run deploy:pages` runs `npm run build`, then uploads `dist` to that project on branch `main`.
+### Where to put the `VITE_*` values
 
-Alternative for automation: set `CLOUDFLARE_API_TOKEN` instead of logging in.
+Use **Builds → Variables and secrets** (the section currently showing *"No build variables or secrets configured"*). These are injected into `npm run build` and baked into the JavaScript bundle:
 
-## Environment variables
-
-### In the Cloudflare dashboard (Git builds)
-
-Pages → your project → **Settings → Environment variables**.
-
-| Variable | Value | Notes |
+| Variable | Example | Notes |
 | --- | --- | --- |
-| `VITE_GOOGLE_CLIENT_ID` | Web client ID from Google Cloud | Must match the server's `GOOGLE_CLIENT_ID`. Leave empty to use email-code login only. |
-| `VITE_API_BASE_URL` | e.g. `https://api.yourdomain.com/api/v1` | Leave empty to use `/api/v1`. |
+| `VITE_GOOGLE_CLIENT_ID` | `734787...apps.googleusercontent.com` | Required to enable the Google button. Must match the server's `GOOGLE_CLIENT_ID` and allow the Worker domain as an authorized JavaScript origin. |
+| `VITE_API_BASE_URL` | `https://api.yourdomain.com/api/v1` | Required when the API is not hosted at this Worker's own origin. Empty = `/api/v1` relative. |
 
-Important: `VITE_*` variables are **build-time** values baked into the JavaScript bundle. After adding or changing one, you must trigger a **new deployment** (push a commit or click *Retry deployment*). Old deployments do not change retroactively.
+These are **build-time** values. Adding/changing them does not alter existing deployments — trigger a new deployment (push a commit or retry the build).
 
-### For direct `wrangler` deploys
+For a direct `wrangler` run the build is local, so put the same values in a gitignored `client/.env.production` instead.
 
-Wrangler builds locally, so dashboard build variables are not injected into that build. Put the same values in a local, gitignored `client/.env.production` before running `npm run deploy:pages`:
+### Server secrets
 
-```dotenv
-VITE_GOOGLE_CLIENT_ID=
-VITE_API_BASE_URL=https://api.yourdomain.com/api/v1
-```
+`DATABASE_URL`, `JWT_SECRET`, `COOKIE_SECRET`, `IP_HASH_PEPPER`, `SMTP_*`, `CLOUDINARY_*` and the server-side `GOOGLE_CLIENT_ID` belong in `server/.env` on the machine hosting the Fastify API. A static-assets Worker cannot run that Node/PostgreSQL server.
 
-`.env.production` is now ignored by Git. Never commit real credentials.
+## Behaviour notes
 
-### Server variables are not Pages variables
+- Health checks, the status WebSocket, logout and token refresh all use `VITE_API_BASE_URL` via `src/config/api.ts`. Responses must be JSON, so an `index.html` fallback can no longer produce false green badges.
+- Google sign-in stays disabled until the client ID exists at build time **and** the API can serve `/auth/google/nonce` from the browser.
+- `public/api/404.html` is kept as an extra guard against API paths being served HTML.
+- The service worker caches the app shell. After a successful deploy, use Ctrl+Shift+R if a browser shows an old build.
+- `cloudflared tunnel --url http://localhost:5000` can temporarily expose your local API over HTTPS for testing. It is a tunnel, not a deployment method.
 
-`DATABASE_URL`, `JWT_SECRET`, `COOKIE_SECRET`, `IP_HASH_PEPPER`, `SMTP_*`, `CLOUDINARY_*`, and `GOOGLE_CLIENT_ID` belong on the machine hosting the Fastify API (`server/.env`). Cloudflare Pages serves static assets (and Workers functions); it cannot run this Node/PostgreSQL server. Adding those values to Pages will not make the API work.
+## Security
 
-## Other notes
-
-- `public/api/404.html` makes every unmatched `/api/*` request return a real 404, while Cloudflare Pages' built-in SPA fallback still serves `index.html` for client routes like `/school/results`. A catch-all `_redirects` rewrite would wrongly answer `/api/v1/health` with `index.html` 200 and make the status panel show false green "Server/Postgres" badges.
-- Health checks, the status WebSocket, logout and token refresh all use `VITE_API_BASE_URL` via `src/config/api.ts`. If that variable is empty in a Pages build, the site has no backend at its own origin and those checks correctly show offline.
-- Google sign-in is disabled until `VITE_GOOGLE_CLIENT_ID` is present **at build time** and the API can serve `/auth/google/nonce` to the browser. Add the variable in Pages, then redeploy; also ensure the server's `GOOGLE_CLIENT_ID` matches.
-- The service worker caches the app shell. If a browser still shows an old build after a successful deployment, do a hard reload (Ctrl+Shift+R) or unregister the service worker once.
-- `cloudflared tunnel --url http://localhost:5173` only creates a temporary public URL to your local dev server. It is not a deployment and does not replace either method above.
+If you pasted the Cloudflare **API token** from the Builds panel into chat or any document, revoke it now at **Cloudflare dashboard → My Profile → API Tokens**, then create a new one. A token shown in a screenshot or message must be treated as compromised.
