@@ -1,6 +1,7 @@
 import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useParams } from 'react-router-dom';
 import { MutationCache, QueryClientProvider } from '@tanstack/react-query';
+import { GoogleOAuthProvider } from '@react-oauth/google';
 import { MotionConfig } from 'framer-motion';
 import { AppToaster } from '../components/ui/AppToaster.js';
 import { toastMutationError, toastMutationSuccess } from '../utils/toast.js';
@@ -108,13 +109,16 @@ export const App: React.FC = () => {
     switchClientCacheScope(queryClient, cacheScope);
   }, [cacheScope]);
 
+  const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim() ?? '';
+
   return (
     <MotionConfig reducedMotion="user">
-      <QueryClientProvider client={queryClient}>
-        <AppToaster />
-        <ConnectionStatusProvider>
-          <BrowserRouter>
-            <AuthProvider>
+      <GoogleOAuthProvider clientId={googleClientId}>
+        <QueryClientProvider client={queryClient}>
+          <AppToaster />
+          <ConnectionStatusProvider>
+            <BrowserRouter>
+              <AuthProvider>
               <React.Suspense
                 fallback={
                   <div className="flex min-h-[60vh] items-center justify-center gap-2 text-sm text-[#64748B]">
@@ -228,7 +232,8 @@ export const App: React.FC = () => {
             </AuthProvider>
           </BrowserRouter>
         </ConnectionStatusProvider>
-      </QueryClientProvider>
+        </QueryClientProvider>
+      </GoogleOAuthProvider>
     </MotionConfig>
   );
 };

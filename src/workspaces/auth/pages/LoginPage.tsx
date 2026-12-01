@@ -735,7 +735,9 @@ export const LoginPage: React.FC = () => {
         </div>
       </div>
 
-      <RegisterSchoolModal open={registerOpen} onClose={() => setRegisterOpen(false)} />
+      {registerOpen && (
+        <RegisterSchoolModal open onClose={() => setRegisterOpen(false)} />
+      )}
     </>
   );
 };

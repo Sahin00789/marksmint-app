@@ -1,78 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { GoogleLogin, type CredentialResponse } from '@react-oauth/google';
 import { apiClient } from '../../../services/api-client.js';
 import { API_CONFIG_ERROR } from '../../../config/api.js';
 import { FullPageLoader } from '../../../components/ui/FullPageLoader.js';
-
-interface GsiCredentialResponse {
-  credential?: string;
-  error?: string;
-  error_description?: string;
-}
-
-interface GsiIdConfiguration {
-  client_id: string;
-  callback: (response: GsiCredentialResponse) => void;
-  nonce?: string;
-  ux_mode?: 'popup' | 'redirect';
-  use_fedcm_for_prompt?: boolean;
-}
-
-interface GsiRenderOptions {
-  theme?: 'outline' | 'filled_blue' | 'filled_black';
-  size?: 'large' | 'medium' | 'small';
-  shape?: 'rectangular' | 'pill' | 'circle' | 'square';
-  text?: 'signin_with' | 'signup_with' | 'continue_with' | 'signin';
-  width?: number;
-  logo_alignment?: 'left' | 'center';
-}
-
-interface GsiId {
-  initialize: (configuration: GsiIdConfiguration) => void;
-  renderButton: (parent: HTMLElement, options: GsiRenderOptions) => void;
-  prompt?: () => void;
-}
-
-function getGoogleId(): GsiId | null {
-  const accounts = (
-    window as unknown as { google?: { accounts?: { id?: GsiId } } }
-  ).google?.accounts;
-  return accounts?.id ?? null;
-}
-
-let googleScriptPromise: Promise<void> | null = null;
-
-function loadGoogleScript(): Promise<void> {
-  if (getGoogleId()) return Promise.resolve();
-  if (googleScriptPromise) return googleScriptPromise;
-
-  googleScriptPromise = new Promise((resolve, reject) => {
-    const existing = document.querySelector<HTMLScriptElement>(
-      'script[src="https://accounts.google.com/gsi/client"]',
-    );
-    if (existing) {
-      existing.addEventListener('load', () => resolve(), { once: true });
-      existing.addEventListener(
-        'error',
-        () => reject(new Error('Google Identity Services failed to load.')),
-        { once: true },
-      );
-      return;
-    }
-
-    const script = document.createElement('script');
-    script.src = 'https://accounts.google.com/gsi/client';
-    script.async = true;
-    script.defer = true;
-    script.onload = () => resolve();
-    script.onerror = () => {
-      googleScriptPromise = null;
-      reject(new Error('Google Identity Services failed to load.'));
-    };
-    document.head.appendChild(script);
-  });
-
-  return googleScriptPromise;
-}
 
 const GoogleMark: React.FC = () => (
   <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden>
@@ -105,13 +35,9 @@ export interface GoogleAuthButtonProps {
 }
 
 /**
- * Custom-styled button that still uses the official Sign In With Google flow.
- *
- * GIS has no API to start its button flow from your own element, so the real
- * Google button is rendered transparently on top of the custom button. Clicks
- * therefore reach Google as genuine user gestures and the callback still gives
- * us an ID token. The custom button underneath is the fallback if the overlay
- * has not rendered yet.
+ * Uses the official @react-oauth/google ID-token flow. A server-issued nonce is
+ * fetched before rendering the real Google button, which is overlaid invisibly
+ * on top of the custom-styled button to preserve the existing UI.
  */
 export const GoogleAuthButton: React.FC<GoogleAuthButtonProps> = ({
   onToken,
@@ -120,15 +46,12 @@ export const GoogleAuthButton: React.FC<GoogleAuthButtonProps> = ({
   loadingLabel = 'Verifying with Google...',
   className = '',
 }) => {
-  const containerRef = useRef<HTMLDivElement | null>(null);
   const onTokenRef = useRef(onToken);
   const onErrorRef = useRef(onError);
   const requestRef = useRef(0);
-  // React StrictMode (and rapid retries) can call prepare() twice. Only the
-  // latest run may publish its nonce, otherwise the Google token and the
-  // one-use nonce cookie can end up holding different values.
   const prepareRunRef = useRef(0);
   const preparingRef = useRef<Promise<void> | null>(null);
+  const [nonce, setNonce] = useState<string | null>(null);
   const [phase, setPhase] = useState<'loading' | 'ready' | 'error'>('loading');
   const [submitting, setSubmitting] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -146,7 +69,7 @@ export const GoogleAuthButton: React.FC<GoogleAuthButtonProps> = ({
       return;
     }
 
-    const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+    const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim();
     if (!clientId) {
       setPhase('error');
       onErrorRef.current?.(
@@ -156,75 +79,17 @@ export const GoogleAuthButton: React.FC<GoogleAuthButtonProps> = ({
     }
 
     setPhase('loading');
+    setNonce(null);
     try {
       const response = await apiClient.get<{ data?: { nonce?: unknown } }>('/auth/google/nonce');
       if (run !== prepareRunRef.current) return;
-      const nonce = response.data?.data?.nonce;
-      if (typeof nonce !== 'string' || nonce.length < 16) {
+      const nextNonce = response.data?.data?.nonce;
+      if (typeof nextNonce !== 'string' || nextNonce.length < 16) {
         throw new Error(
           'The server did not return a valid Google sign-in nonce. Check VITE_API_BASE_URL and redeploy.',
         );
       }
-      await loadGoogleScript();
-      if (run !== prepareRunRef.current) return;
-
-      const id = getGoogleId();
-      const parent = containerRef.current;
-      if (!id || !parent) {
-        throw new Error('Google Identity Services failed to load. Please refresh and try again.');
-      }
-
-      id.initialize({
-        client_id: clientId,
-        nonce,
-        ux_mode: 'popup',
-        use_fedcm_for_prompt: true,
-        callback: (result) => {
-          // Ignore a token issued for a nonce that has since been replaced.
-          if (run !== prepareRunRef.current) return;
-          const activeNonce = nonce;
-          if (!result.credential) {
-            onErrorRef.current?.(
-              result.error_description
-                ? `Google sign-in failed: ${result.error_description}`
-                : 'Google sign-in was cancelled or failed.',
-            );
-            return;
-          }
-          if (!activeNonce) {
-            onErrorRef.current?.('Your Google sign-in session expired. Please try again.');
-            return;
-          }
-
-          const requestId = ++requestRef.current;
-          setSubmitting(true);
-          onTokenRef.current(result.credential, activeNonce)
-            .catch((err: unknown) => {
-              if (requestRef.current !== requestId) return;
-              onErrorRef.current?.(
-                err instanceof Error ? err.message : 'Google sign-in failed.',
-              );
-            })
-            .finally(() => {
-              if (requestRef.current !== requestId) return;
-              setSubmitting(false);
-              // Nonces are single-use; prepare a fresh one for a possible retry.
-              setAttempt((value) => value + 1);
-            });
-        },
-      });
-
-      parent.replaceChildren();
-      id.renderButton(parent, {
-        theme: 'outline',
-        size: 'large',
-        shape: 'rectangular',
-        text: 'continue_with',
-        width: 400,
-      });
-      // The transparent overlay must not steal keyboard focus from the visible button.
-      parent.querySelector<HTMLElement>('[role="button"]')?.setAttribute('tabindex', '-1');
-      if (run !== prepareRunRef.current) return;
+      setNonce(nextNonce);
       setPhase('ready');
     } catch (err) {
       if (run !== prepareRunRef.current) return;
@@ -235,8 +100,6 @@ export const GoogleAuthButton: React.FC<GoogleAuthButtonProps> = ({
     }
   }, []);
 
-  // Coalesce overlapping calls so StrictMode's double effect invocation cannot
-  // issue two nonce requests (which would overwrite each other's cookie).
   const prepare = useCallback(() => {
     if (preparingRef.current) return preparingRef.current;
     const task = runPrepare().finally(() => {
@@ -252,8 +115,6 @@ export const GoogleAuthButton: React.FC<GoogleAuthButtonProps> = ({
     return () => window.clearInterval(refresh);
   }, [prepare, attempt]);
 
-  // Never leave the blocking loader up forever. If verification does not
-  // finish in time, close it, show an error and rotate the nonce for a retry.
   useEffect(() => {
     if (!submitting) return;
     const timeout = window.setTimeout(() => {
@@ -265,24 +126,48 @@ export const GoogleAuthButton: React.FC<GoogleAuthButtonProps> = ({
     return () => window.clearTimeout(timeout);
   }, [submitting]);
 
-  const busy = phase === 'loading' || submitting;
-  const disabled = busy || phase !== 'ready';
+  const handleSuccess = useCallback(
+    (result: CredentialResponse) => {
+      const activeNonce = nonce;
+      if (!result.credential) {
+        onErrorRef.current?.('Google sign-in was cancelled or failed.');
+        return;
+      }
+      if (!activeNonce) {
+        onErrorRef.current?.('Your Google sign-in session expired. Please try again.');
+        return;
+      }
 
-  const handleFallbackClick = () => {
-    if (disabled) return;
-    const googleButton = containerRef.current?.querySelector<HTMLElement>(
-      '[id$="-overlay"], [role="button"]',
-    );
-    if (googleButton) googleButton.click();
-    else getGoogleId()?.prompt?.();
-  };
+      const requestId = ++requestRef.current;
+      setSubmitting(true);
+      onTokenRef
+        .current(result.credential, activeNonce)
+        .catch((err: unknown) => {
+          if (requestRef.current !== requestId) return;
+          onErrorRef.current?.(err instanceof Error ? err.message : 'Google sign-in failed.');
+        })
+        .finally(() => {
+          if (requestRef.current !== requestId) return;
+          setSubmitting(false);
+          // Nonces are single-use; prepare a fresh one for a possible retry.
+          setAttempt((value) => value + 1);
+        });
+    },
+    [nonce],
+  );
+
+  const handleGoogleError = useCallback(() => {
+    onErrorRef.current?.('Google sign-in failed. Please try again.');
+  }, []);
+
+  const busy = phase === 'loading' || submitting;
+  const disabled = busy || phase !== 'ready' || !nonce;
 
   return (
     <>
       <div className={`relative min-h-11 w-full ${className}`}>
         <button
           type="button"
-          onClick={handleFallbackClick}
           disabled={disabled}
           className="inline-flex h-11 w-full items-center justify-center gap-3 rounded-xl border border-[#E2E8F0] bg-white px-4 text-sm font-semibold text-[#334155] shadow-sm transition-all hover:-translate-y-0.5 hover:border-[#CBD5E1] hover:bg-[#F8FAFC] hover:shadow-[0_12px_24px_-20px_rgba(15,23,42,0.35)] active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0"
         >
@@ -290,14 +175,25 @@ export const GoogleAuthButton: React.FC<GoogleAuthButtonProps> = ({
           <span>{label}</span>
         </button>
 
-        {/* Real Google button, invisible and stretched over the custom button. */}
-        <div
-          ref={containerRef}
-          aria-hidden="true"
-          className={`absolute inset-0 cursor-pointer overflow-hidden opacity-0 [&_div]:!h-full [&_div]:!w-full ${
-            disabled ? 'pointer-events-none' : ''
-          }`}
-        />
+        {/* Official Google button rendered transparently over the custom button. */}
+        {!disabled && nonce && (
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 cursor-pointer overflow-hidden opacity-0 [&>div]:!w-full [&_iframe]:!w-full"
+          >
+            <GoogleLogin
+              nonce={nonce}
+              onSuccess={handleSuccess}
+              onError={handleGoogleError}
+              theme="outline"
+              size="large"
+              shape="rectangular"
+              text="continue_with"
+              width="400"
+              use_fedcm_for_prompt
+            />
+          </div>
+        )}
       </div>
 
       <FullPageLoader
