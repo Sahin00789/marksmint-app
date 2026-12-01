@@ -48,7 +48,7 @@ Vite replaces `import.meta.env.VITE_*` at build time. Changing a variable in Ver
 Two settings matter after the client moves:
 
 1. Set the server's `APP_ORIGIN` to the Vercel production URL (or your custom domain).
-2. Prefer domains under the same registrable domain, e.g. `app.example.com` (Vercel) and `api.example.com` (server). The server's auth cookies use `SameSite=Strict`; cookies will not be sent between unrelated domains like `marksmint.vercel.app` and `api.railway.app`.
+2. Prefer domains under the same registrable domain, e.g. `app.example.com` (Vercel) and `api.example.com` (server). The server's auth cookies default to `SameSite=Strict`. If the client and API are on unrelated sites, set the server's `COOKIE_SAME_SITE=none`; browsers require HTTPS for that mode.
 
 Also add the Vercel domain to the Google OAuth client's **Authorized JavaScript origins**.
 
