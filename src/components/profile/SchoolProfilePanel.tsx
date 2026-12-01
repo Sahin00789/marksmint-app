@@ -12,6 +12,11 @@ import { Button } from '../ui/Button.js';
 import { Modal } from '../ui/Modal.js';
 import { ErrorBanner, LoadingState } from '../ui/Feedback.js';
 import { timezoneOptions } from '../../utils/timezones.js';
+import {
+  ALLOWED_IMAGE_TYPES,
+  PROFILE_IMAGE_LIMIT,
+  processImageForUpload,
+} from '../../utils/image-upload.js';
 
 interface FormState {
   name: string;
@@ -35,9 +40,6 @@ interface FormState {
   website: string;
   timezone: string;
 }
-
-const ALLOWED_LOGO_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
-const MAX_LOGO_BYTES = 512 * 1024;
 
 const EMPTY_FORM: FormState = {
   name: '',
@@ -63,19 +65,7 @@ const EMPTY_FORM: FormState = {
 };
 
 function readLogo(file: File): Promise<string> {
-  if (!ALLOWED_LOGO_TYPES.includes(file.type)) {
-    return Promise.reject(new Error('Choose a PNG, JPEG or WebP image.'));
-  }
-  if (file.size > MAX_LOGO_BYTES) {
-    return Promise.reject(new Error('Choose a logo smaller than 512 KB.'));
-  }
-
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result as string);
-    reader.onerror = () => reject(new Error('Could not read that image. Try another file.'));
-    reader.readAsDataURL(file);
-  });
+  return processImageForUpload(file, PROFILE_IMAGE_LIMIT);
 }
 
 function toForm(profile: SchoolProfile): FormState {
@@ -112,7 +102,6 @@ function toPayload(form: FormState): SchoolProfilePatch {
     name: form.name.trim(),
     motto: emptyToNull(form.motto),
     branchName: emptyToNull(form.branchName),
-    logoDataUrl: emptyToNull(form.logoDataUrl),
     trustName: emptyToNull(form.trustName),
     affiliatedBoard: emptyToNull(form.affiliatedBoard),
     registrationNumber: emptyToNull(form.registrationNumber),
@@ -272,7 +261,6 @@ export function SchoolProfilePanel() {
 
   const saveDetails = () => {
     const payload = toPayload(form);
-    payload.logoDataUrl = emptyToNull(saved.logoDataUrl);
     if (payload.name.length < 2) {
       setLocalError('Enter an institute name of at least 2 characters.');
       return;
@@ -392,7 +380,10 @@ export function SchoolProfilePanel() {
           </span>
           <div>
             <h2 className="text-sm font-bold text-[#0F172A]">School logo</h2>
-            <p className="text-[11px] text-[#64748B]">Used on marksheets and ID cards. PNG, JPEG or WebP up to 512 KB.</p>
+            <p className="text-[11px] text-[#64748B]">
+              Used on marksheets and ID cards. PNG, JPEG or WebP; large logos are compressed
+              automatically and stored on Cloudinary.
+            </p>
           </div>
         </div>
 
@@ -410,7 +401,7 @@ export function SchoolProfilePanel() {
               <input
                 ref={logoInputRef}
                 type="file"
-                accept="image/png,image/jpeg,image/webp"
+                accept={ALLOWED_IMAGE_TYPES.join(',')}
                 className="hidden"
                 onChange={(event) => void onLogoPick(event)}
               />

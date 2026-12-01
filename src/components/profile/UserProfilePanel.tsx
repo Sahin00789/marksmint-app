@@ -21,6 +21,11 @@ import { Modal } from '../ui/Modal.js';
 import { ErrorBanner } from '../ui/Feedback.js';
 import { Spinner } from '../motion/Spinner.js';
 import { lookupPostalCode, type PostOffice } from '../../utils/postalApi.js';
+import {
+  ALLOWED_IMAGE_TYPES,
+  PROFILE_IMAGE_LIMIT,
+  processImageForUpload,
+} from '../../utils/image-upload.js';
 
 interface FormState {
   fullName: string;
@@ -41,9 +46,6 @@ interface PostalLookupState {
   offices: PostOffice[];
   message?: string;
 }
-
-const MAX_IMAGE_BYTES = 1024 * 1024;
-const ALLOWED_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
 
 function roleLabel(role?: string) {
   return role === 'SCHOOL_ADMIN' ? 'School administrator' : 'Teacher';
@@ -66,19 +68,7 @@ function composeAddress(form: FormState): string | null {
 }
 
 function readImage(file: File): Promise<string> {
-  if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
-    return Promise.reject(new Error('Choose a PNG, JPEG or WebP image.'));
-  }
-  if (file.size > MAX_IMAGE_BYTES) {
-    return Promise.reject(new Error('Choose an image smaller than 1 MB.'));
-  }
-
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result as string);
-    reader.onerror = () => reject(new Error('Could not read that image. Try another file.'));
-    reader.readAsDataURL(file);
-  });
+  return processImageForUpload(file, PROFILE_IMAGE_LIMIT);
 }
 
 function unique(values: Array<string | null>): string[] {
@@ -237,9 +227,15 @@ export function UserProfilePanel() {
       designation: form.designation.trim() === '' ? null : form.designation.trim(),
       qualification: form.qualification.trim() === '' ? null : form.qualification.trim(),
       address: composeAddress(form),
-      photoDataUrl: form.photoDataUrl,
-      signatureDataUrl: form.signatureDataUrl,
     };
+    // Only send an image when it changed; saved Cloudinary URLs should not be
+    // uploaded again or sent back to the server as a data URL.
+    if (form.photoDataUrl !== saved.photoDataUrl) {
+      payload.photoDataUrl = form.photoDataUrl;
+    }
+    if (form.signatureDataUrl !== saved.signatureDataUrl) {
+      payload.signatureDataUrl = form.signatureDataUrl;
+    }
     if (payload.fullName.length < 2) {
       setLocalError('Enter a name of at least 2 characters.');
       return;
@@ -451,7 +447,8 @@ export function UserProfilePanel() {
           <div>
             <h2 className="text-sm font-bold text-[#0F172A]">Photo & signature</h2>
             <p className="text-[11px] text-[#64748B]">
-              Used on admit cards, marksheets and ID cards. PNG, JPEG or WebP up to 1 MB.
+              Used on admit cards, marksheets and ID cards. PNG, JPEG or WebP; large images are
+              compressed automatically and stored on Cloudinary.
             </p>
           </div>
         </div>
@@ -547,7 +544,8 @@ export function UserProfilePanel() {
             )}
           </div>
           <p className="text-[11px] text-[#64748B]">
-            PNG, JPEG or WebP up to 1 MB. Save changes in the Photo &amp; signature section to keep your updates.
+            PNG, JPEG or WebP. Large images are compressed automatically. Save changes in the
+            Photo &amp; signature section to keep your updates.
           </p>
         </div>
       </Modal>

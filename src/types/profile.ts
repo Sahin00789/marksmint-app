@@ -28,7 +28,6 @@ export interface SchoolProfilePatch {
   name: string;
   motto: string | null;
   branchName: string | null;
-  logoDataUrl: string | null;
   trustName: string | null;
   affiliatedBoard: string | null;
   registrationNumber: string | null;
@@ -53,6 +52,6 @@ export interface UserProfilePatch {
   designation: string | null;
   qualification: string | null;
   address: string | null;
-  photoDataUrl: string | null;
-  signatureDataUrl: string | null;
+  photoDataUrl?: string | null;
+  signatureDataUrl?: string | null;
 }

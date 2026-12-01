@@ -18,6 +18,12 @@ export const STANDARD_IMAGE_LIMIT: ImageUploadLimit = {
   maxDataUrlChars: MAX_DATA_URL_CHARS,
 };
 
+/** Profile photos, signatures and school logos are compressed to keep uploads small. */
+export const PROFILE_IMAGE_LIMIT: ImageUploadLimit = {
+  maxBytes: 512 * 1024,
+  maxDataUrlChars: Math.ceil(((512 * 1024) / 3) * 4) + 128,
+};
+
 export const STUDENT_PHOTO_LIMIT: ImageUploadLimit = {
   maxBytes: MAX_STUDENT_PHOTO_BYTES,
   maxDataUrlChars: MAX_STUDENT_PHOTO_DATA_URL_CHARS,
