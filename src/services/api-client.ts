@@ -2,7 +2,7 @@ import axios, { type InternalAxiosRequestConfig } from 'axios';
 import { isDefinitiveSessionFailure } from './auth-errors.js';
 import { useAuthStore } from '../stores/auth.store.js';
 import { getOrCreateDeviceId } from '../utils/device.js';
-import { API_BASE_URL, apiUrl } from '../config/api.js';
+import { API_BASE_URL, API_CONFIG_ERROR, apiUrl } from '../config/api.js';
 
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
@@ -13,6 +13,8 @@ export const apiClient = axios.create({
 });
 
 apiClient.interceptors.request.use((config: InternalAxiosRequestConfig) => {
+  if (API_CONFIG_ERROR) throw new Error(API_CONFIG_ERROR);
+
   const { accessToken, csrfToken } = useAuthStore.getState();
   if (accessToken && !config.headers.Authorization) {
     config.headers.Authorization = `Bearer ${accessToken}`;

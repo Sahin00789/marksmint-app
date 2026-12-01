@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { apiClient } from '../../../services/api-client.js';
+import { API_CONFIG_ERROR } from '../../../config/api.js';
 import { FullPageLoader } from '../../../components/ui/FullPageLoader.js';
 
 interface GsiCredentialResponse {
@@ -139,6 +140,12 @@ export const GoogleAuthButton: React.FC<GoogleAuthButtonProps> = ({
 
   const runPrepare = useCallback(async () => {
     const run = ++prepareRunRef.current;
+    if (API_CONFIG_ERROR) {
+      setPhase('error');
+      onErrorRef.current?.(API_CONFIG_ERROR);
+      return;
+    }
+
     const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
     if (!clientId) {
       setPhase('error');
@@ -150,9 +157,14 @@ export const GoogleAuthButton: React.FC<GoogleAuthButtonProps> = ({
 
     setPhase('loading');
     try {
-      const response = await apiClient.get<{ data: { nonce: string } }>('/auth/google/nonce');
+      const response = await apiClient.get<{ data?: { nonce?: unknown } }>('/auth/google/nonce');
       if (run !== prepareRunRef.current) return;
-      const nonce = response.data.data.nonce;
+      const nonce = response.data?.data?.nonce;
+      if (typeof nonce !== 'string' || nonce.length < 16) {
+        throw new Error(
+          'The server did not return a valid Google sign-in nonce. Check VITE_API_BASE_URL and redeploy.',
+        );
+      }
       await loadGoogleScript();
       if (run !== prepareRunRef.current) return;
 

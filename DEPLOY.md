@@ -18,6 +18,8 @@ The client is a static Vite build. Vercel builds it from GitHub on every push â€
 
 4. Click **Deploy**.
 
+The production build refuses API calls when `VITE_API_BASE_URL` is missing or not an absolute `http(s)` URL, so a misconfiguration produces a clear message instead of a `nonce` TypeError. Requests to `/api/*` on the Vercel host return `404` rather than the single-page-app fallback, which also prevents false-green health checks.
+
 ## Everyday deploys
 
 ```powershell
@@ -31,7 +33,7 @@ git push origin main
 - Any other branch â†’ preview deployment.
 - Pull requests get their own preview URL.
 
-Check progress under **Deployments**. No Cloudflare step remains.
+Check progress under **Deployments**.
 
 ## Why `VITE_*` variables need a redeploy
 
