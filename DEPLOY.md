@@ -41,7 +41,7 @@ Vite replaces `import.meta.env.VITE_*` at build time. Changing a variable in Ver
 
 ## Server hosting
 
-Vercel is used for the static client only. The Fastify server uses long-lived WebSocket connections and PostgreSQL, so keep it on a Node host such as Railway, Render, Fly.io, or a VPS.
+**Client-only on Vercel.** The Fastify server stays on a separate Node host such as Railway, Render, Fly.io, or a VPS. It expects a long-running process for WebSockets and PostgreSQL pooling. (Vercel Functions can serve WebSockets, but connections are capped by function duration, so a dedicated host is simpler and cheaper for this server.)
 
 Two settings matter after the client moves:
 
