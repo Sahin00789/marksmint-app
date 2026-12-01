@@ -40,11 +40,14 @@ export const WorkspaceLayout: React.FC = () => {
   const closeAcademicYearModal = useUiStore((state) => state.closeAcademicYearModal);
   const yearsQuery = useAcademicYears(Boolean(user));
   const activeYear = (yearsQuery.data ?? []).find((year) => year.status === 'ACTIVE') ?? null;
-  const selectedYear = yearsQuery.isLoading
+  const yearLabel = yearsQuery.isLoading
     ? 'Loading year…'
     : activeYear
-      ? `${activeYear.name} (Active)`
+      ? activeYear.name
       : 'No active year';
+  // Only the desktop pill has room for the state hint. The mobile chip stays
+  // compact so the school name keeps its space.
+  const selectedYear = activeYear ? `${yearLabel} (Active)` : yearLabel;
 
   const isAdmin = user?.role === 'SCHOOL_ADMIN';
   const workspaceKey = isAdmin ? 'schooladmin' : 'teacher';
@@ -152,7 +155,7 @@ export const WorkspaceLayout: React.FC = () => {
             schoolLogoUrl={school?.logoUrl ?? null}
             drawerOpen={drawerOpen}
             onToggleDrawer={() => setDrawerOpen((prev) => !prev)}
-            selectedYear={selectedYear}
+            selectedYear={yearLabel}
             onYearClick={isAdmin ? openAcademicYearModal : undefined}
           />
         )}
