@@ -277,9 +277,12 @@ export const PublicSchoolPage: React.FC = () => {
               </span>
             )}
             <div className="min-w-0 flex-1">
-              <h1 className="text-lg font-semibold leading-tight tracking-tight text-[#0F172A] sm:text-xl">
-                {school.name}
-              </h1>
+              <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                <h1 className="min-w-0 break-words text-lg font-semibold leading-tight tracking-tight text-[#0F172A] sm:text-xl">
+                  {school.name}
+                </h1>
+                <SchoolBranchChip branchName={info?.branchName} className="max-w-full" />
+              </div>
               <p
                 className={`mt-0.5 text-[11px] italic sm:text-xs ${
                   info?.motto ? 'text-[#64748B]' : 'text-[#94A3B8]'
@@ -288,7 +291,6 @@ export const PublicSchoolPage: React.FC = () => {
                 {info?.motto ? `"${info.motto}"` : 'Motto not shared'}
               </p>
               <div className="mt-1.5 flex flex-wrap items-center gap-1 sm:gap-1.5">
-                <SchoolBranchChip branchName={info?.branchName} />
                 {registeredLabel && (
                   <span className="inline-flex items-center gap-1 rounded-full border border-white/80 bg-white/70 px-2 py-0.5 text-[10px] font-semibold text-[#475569] sm:px-2.5 sm:py-1 sm:text-[11px]">
                     <CalendarDays className="h-3 w-3 text-[#0F766E] sm:h-3.5 sm:w-3.5" />
