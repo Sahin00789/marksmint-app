@@ -12,20 +12,12 @@ export interface GuideSection {
   note?: string;
 }
 
+/**
+ * Ordered by the academic year lifecycle so the guide reads like a workflow:
+ * set up the structure, prepare students and exams, enter marks, publish,
+ * then produce the printed records.
+ */
 export const USER_GUIDES: GuideSection[] = [
-  {
-    id: 'students',
-    title: 'Students',
-    description: 'Register students, manage placements, and keep records ready for exams and ID cards.',
-    roles: ['SCHOOL_ADMIN'],
-    steps: [
-      { label: 'Register or import', detail: 'Add a student one at a time or upload a prepared Excel sheet.' },
-      { label: 'Place in class', detail: 'Set the academic year, class and roll number for the current placement.' },
-      { label: 'Complete identity', detail: 'Add a photo, guardian details and optional subject choices.' },
-      { label: 'Use the record', detail: 'Export the roster or print ID cards from the same student record.' },
-    ],
-    note: 'Roll numbers must be unique within a class. Changing a placement asks for a reason so the record stays traceable.',
-  },
   {
     id: 'classes-subjects',
     title: 'Classes & Subjects',
@@ -40,6 +32,19 @@ export const USER_GUIDES: GuideSection[] = [
     note: 'Subject assignments to teachers are managed from the Subjects tab; co-scholastic activities never enter academic marks.',
   },
   {
+    id: 'students',
+    title: 'Students',
+    description: 'Register students, manage placements, and keep records ready for exams and ID cards.',
+    roles: ['SCHOOL_ADMIN'],
+    steps: [
+      { label: 'Register or import', detail: 'Add a student one at a time or upload a prepared Excel sheet.' },
+      { label: 'Place in class', detail: 'Set the academic year, class and roll number for the current placement.' },
+      { label: 'Complete identity', detail: 'Add a photo, guardian details and optional subject choices.' },
+      { label: 'Use the record', detail: 'Export the roster or print ID cards from the same student record.' },
+    ],
+    note: 'Roll numbers must be unique within a class. Changing a placement asks for a reason so the record stays traceable.',
+  },
+  {
     id: 'examinations',
     title: 'Examinations',
     description: 'Configure exams, class participation, subjects, and teacher assignments.',
@@ -50,7 +55,7 @@ export const USER_GUIDES: GuideSection[] = [
       { label: 'Assign teachers', detail: 'Authorise teachers for the subjects they will mark and set entry windows.' },
       { label: 'Lock before release', detail: 'Locking closes configuration changes; publication still needs a readiness pass.' },
     ],
-    note: 'Subject full marks are the sum of the component maxima you configure - there is no separate full-marks field.',
+    note: 'Subject full marks are the sum of the component maxima you configure. Once an exam is configured, you can also prepare admit cards and hall plans from the sidebar.',
   },
   {
     id: 'marks-admin',
@@ -66,32 +71,6 @@ export const USER_GUIDES: GuideSection[] = [
     note: 'A submitted evaluation is read-only. Other evaluations on the same marksheet stay editable with their own drafts.',
   },
   {
-    id: 'marks-teacher',
-    title: 'Marks (Teacher)',
-    description: 'Enter marks for assigned subjects and submit them for review.',
-    roles: ['TEACHER'],
-    steps: [
-      { label: 'Pick your scope', detail: 'Select a class and examination to see the marksheets assigned to you.' },
-      { label: 'Enter marks', detail: 'Use the grid or Rapid Entry; values land in your own private draft.' },
-      { label: 'Submit for review', detail: "Submit each evaluation so it enters the administrator's verification queue." },
-      { label: 'Check the result', detail: 'After publication, view the class result sheet under Results.' },
-    ],
-    note: 'A submitted evaluation is read-only. Other evaluations on the same marksheet stay editable with their own drafts.',
-  },
-  {
-    id: 'marksheets',
-    title: 'Marksheets',
-    description: 'Preview, print, and export student marksheets and class summaries.',
-    roles: ['SCHOOL_ADMIN'],
-    steps: [
-      { label: 'Choose a scope', detail: 'Select an examination or annual overall view, then a class.' },
-      { label: 'Review a sheet', detail: "Open a student's marksheet to see finalised marks without browser recalculation." },
-      { label: 'Check the class', detail: 'Search the roster for incomplete sheets before release or printing.' },
-      { label: 'Print or export', detail: 'Preview the marksheet, print it, or share a notice-board summary.' },
-    ],
-    note: 'Co-scholastic grades appear on annual sheets and stay outside academic marks and results.',
-  },
-  {
     id: 'results-publish',
     title: 'Results & Publish',
     description: 'Run readiness checks and publish verified results as the public record.',
@@ -105,6 +84,19 @@ export const USER_GUIDES: GuideSection[] = [
     note: 'Unpublishing stops public access and download links immediately. The original marks remain in the record.',
   },
   {
+    id: 'marksheets',
+    title: 'Marksheets',
+    description: 'Preview, print, and export student marksheets and class summaries.',
+    roles: ['SCHOOL_ADMIN'],
+    steps: [
+      { label: 'Choose a scope', detail: 'Select an examination or annual overall view, then a class.' },
+      { label: 'Review a sheet', detail: "Open a student's marksheet to see finalised marks without browser recalculation." },
+      { label: 'Check the class', detail: 'Search the roster for incomplete sheets before release or printing.' },
+      { label: 'Print or export', detail: 'Preview a single sheet or all sheets, then print or download the combined PDF.' },
+    ],
+    note: 'Co-scholastic grades appear on annual sheets and stay outside academic marks and results.',
+  },
+  {
     id: 'teacher-exams',
     title: 'Exams (Teacher)',
     description: 'Review exam setup and move to mark entry for assigned subjects.',
@@ -115,5 +107,30 @@ export const USER_GUIDES: GuideSection[] = [
       { label: 'Move to marking', detail: 'Open My Marks to enter marks for the subjects assigned to you.' },
     ],
     note: 'Configuration is owned by your school administrator. This page is read-only by design.',
+  },
+  {
+    id: 'marks-teacher',
+    title: 'Marks (Teacher)',
+    description: 'Enter marks for assigned subjects and submit them for review.',
+    roles: ['TEACHER'],
+    steps: [
+      { label: 'Pick your scope', detail: 'Select a class and examination to see the marksheets assigned to you.' },
+      { label: 'Enter marks', detail: 'Use the grid or Rapid Entry; values land in your own private draft.' },
+      { label: 'Submit for review', detail: "Submit each evaluation so it enters the administrator's verification queue." },
+      { label: 'Check the result', detail: 'After publication, view the class result sheet under Results.' },
+    ],
+    note: 'A submitted evaluation is read-only. Other evaluations on the same marksheet stay editable with their own drafts.',
+  },
+  {
+    id: 'teacher-results',
+    title: 'Results (Teacher)',
+    description: 'Review published class results and compare totals, percentages and ranks.',
+    roles: ['TEACHER'],
+    steps: [
+      { label: 'Choose a scope', detail: 'Select the examination and class you are allowed to view.' },
+      { label: 'Read the class sheet', detail: 'Compare every student across subjects, totals, percentages and ranks.' },
+      { label: 'Use the published record', detail: 'The sheet reflects the published snapshot; drafts and unpublished changes are not shown.' },
+    ],
+    note: 'A class appears here after your school administrator publishes the examination. Ask them to check readiness if a result is missing.',
   },
 ];
