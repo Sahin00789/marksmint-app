@@ -224,7 +224,13 @@ export const RapidMarksEntryPage: React.FC = () => {
 
   const [setupOpen, setSetupOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
-  const [listOpen, setListOpen] = useState(false);
+  // Keep the student list visible on phones by default; it is the primary way to
+  // jump between students when the hardware keyboard is not available.
+  const [listOpen, setListOpen] = useState(
+    () =>
+      typeof window !== 'undefined' &&
+      Boolean(window.matchMedia?.('(max-width: 639px)').matches),
+  );
   const [draftReviewOpen, setDraftReviewOpen] = useState(false);
   const [draftClassId, setDraftClassId] = useState<string | undefined>(classId);
   const [draftExamId, setDraftExamId] = useState<string | undefined>(examId);
@@ -425,11 +431,6 @@ export const RapidMarksEntryPage: React.FC = () => {
   const currentRow = currentItem?.kind === 'mark' ? draftRows[currentItem.rowIndex] : null;
   exemptedRef.current =
     currentRow?.status === 'EXEMPTED' || currentItem?.kind === 'optedOut';
-  const previousItems = items
-    .map((item, index) => ({ item, index }))
-    .filter(({ index }) => index < currentIndex && index >= currentIndex - 10)
-    .reverse();
-
   /** The overview shows one evaluation at a time, so use that component's status,
    *  not the row status (which stays NOT_ENTERED until every evaluation is done). */
   const itemStatus = (item: RapidItem): MarkStatus => {
@@ -556,26 +557,6 @@ export const RapidMarksEntryPage: React.FC = () => {
       case 'clear':
         nextBuffer = '';
         break;
-      case 'full':
-        nextBuffer = String(component.maxMarks);
-        break;
-      case 'copy': {
-        const previous = previousItems[0]?.item;
-        if (!previous || previous.kind !== 'mark') {
-          setNotice('No previous entry with marks to copy.');
-          return;
-        }
-        const previousRow = draftRows[previous.rowIndex];
-        const value =
-          previousRow.components.find((entry) => entry.componentId === component.id)?.obtainedMarks ??
-          null;
-        if (value === null) {
-          setNotice('The previous student has no mark for this evaluation.');
-          return;
-        }
-        nextBuffer = String(value);
-        break;
-      }
       case '.':
         if (currentBuffer.includes('.')) return;
         nextBuffer = currentBuffer === '' ? '0.' : `${currentBuffer}.`;
@@ -749,12 +730,6 @@ export const RapidMarksEntryPage: React.FC = () => {
       } else if (event.key === 'Delete') {
         event.preventDefault();
         handleKeypadKey('clear');
-      } else if (event.key.toLowerCase() === 'f') {
-        event.preventDefault();
-        handleKeypadKey('full');
-      } else if (event.key.toLowerCase() === 'c') {
-        event.preventDefault();
-        handleKeypadKey('copy');
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -1411,8 +1386,6 @@ export const RapidMarksEntryPage: React.FC = () => {
               <ShortcutRow keys={['0–9', '.']} label="Type a mark / decimal" />
               <ShortcutRow keys={['Backspace']} label="Remove last digit" />
               <ShortcutRow keys={['Delete']} label="Clear the value" />
-              <ShortcutRow keys={['F']} label="Fill full marks" />
-              <ShortcutRow keys={['C']} label="Copy previous student's mark" />
               <ShortcutRow keys={['Ctrl / ⌘', 'S']} label="Save without moving" />
             </section>
           </div>
@@ -1437,7 +1410,6 @@ export const RapidMarksEntryPage: React.FC = () => {
         }
         keypad={
           <NumericKeypad
-            canCopy={previousItems.length > 0 && previousItems[0]!.item.kind === 'mark'}
             disabled={
               !canEdit ||
               busy ||

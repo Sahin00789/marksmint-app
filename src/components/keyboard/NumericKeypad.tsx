@@ -11,14 +11,11 @@ export type NumericKeypadKey =
   | '9'
   | '.'
   | 'backspace'
-  | 'clear'
-  | 'full'
-  | 'copy';
+  | 'clear';
 
 export interface NumericKeypadProps {
   onKey: (key: NumericKeypadKey) => void;
   disabled?: boolean;
-  canCopy?: boolean;
 }
 
 const ROWS: NumericKeypadKey[][] = [
@@ -30,10 +27,8 @@ const ROWS: NumericKeypadKey[][] = [
 /**
  * Large on-screen keypad for rapid marks entry.
  * No "Present" key — entering a mark already marks the student present.
- * `FULL` fills the component maximum, `COPY` reuses the previous student's
- * mark for the same evaluation.
  */
-export function NumericKeypad({ onKey, disabled = false, canCopy = false }: NumericKeypadProps) {
+export function NumericKeypad({ onKey, disabled = false }: NumericKeypadProps) {
   const keyClass =
     'flex h-10 items-center justify-center rounded-lg border text-base font-extrabold transition-colors active:scale-[0.97] disabled:opacity-40 touch-manipulation select-none sm:text-lg';
 
@@ -58,11 +53,7 @@ export function NumericKeypad({ onKey, disabled = false, canCopy = false }: Nume
                     ? 'Clear field'
                     : key === '.'
                       ? 'Decimal point'
-                      : key === 'full'
-                        ? 'Fill full marks'
-                        : key === 'copy'
-                          ? 'Copy previous mark'
-                          : `Digit ${key}`
+                      : `Digit ${key}`
               }
               className={`${keyClass} ${
                 key === 'backspace' || key === 'clear'
@@ -75,34 +66,14 @@ export function NumericKeypad({ onKey, disabled = false, canCopy = false }: Nume
           ))}
         </div>
       ))}
-      <div className="grid grid-cols-4 gap-1">
+      <div className="grid grid-cols-4 gap-1.5">
         <button
           type="button"
           disabled={disabled}
           onClick={() => onKey('0')}
-          className={`${keyClass} col-span-2 border-[#CBD5E1] bg-white text-[#0F172A] hover:bg-slate-50`}
+          className={`${keyClass} col-span-4 border-[#CBD5E1] bg-white text-[#0F172A] hover:bg-slate-50`}
         >
           0
-        </button>
-        <button
-          type="button"
-          disabled={disabled}
-          onClick={() => onKey('full')}
-          aria-label="Fill full marks for this evaluation"
-          title="Fill full marks for this evaluation"
-          className={`${keyClass} border-teal-200 bg-teal-50 !text-[10px] font-extrabold tracking-wide text-[#0F766E] hover:bg-teal-100 sm:!text-[11px]`}
-        >
-          FULL
-        </button>
-        <button
-          type="button"
-          disabled={disabled || !canCopy}
-          onClick={() => onKey('copy')}
-          aria-label="Copy previous student's mark for this evaluation"
-          title="Copy previous student's mark for this evaluation"
-          className={`${keyClass} border-indigo-200 bg-indigo-50 !text-[10px] font-extrabold tracking-wide text-[#4338CA] hover:bg-indigo-100 sm:!text-[11px]`}
-        >
-          COPY
         </button>
       </div>
     </div>
