@@ -247,7 +247,7 @@ export const PublicLayout: React.FC = () => {
         />
         <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#2DD4BF]/70 to-transparent" />
 
-        <div className="relative mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="relative w-full px-4 sm:px-6 lg:px-8">
           <div className="grid gap-x-8 gap-y-7 py-8 md:grid-cols-2 lg:grid-cols-12 lg:py-9">
             <div className="lg:col-span-4">
               <Link to="/publishedresults" className="group inline-flex items-center gap-2.5">
@@ -348,7 +348,7 @@ export const PublicLayout: React.FC = () => {
         </div>
 
         <div className="relative border-t border-white/10 bg-[#07171C]">
-          <div className="mx-auto flex w-full max-w-7xl flex-col items-center justify-between gap-2 px-4 py-3.5 text-[11px] text-slate-400 sm:flex-row sm:px-6 lg:px-8">
+          <div className="flex w-full flex-col items-center justify-between gap-2 px-4 py-3.5 text-[11px] text-slate-400 sm:flex-row sm:px-6 lg:px-8">
             <p>
               {SITE.name} {SITE.descriptor} &copy; {new Date().getFullYear()} · Built for records a
               school can stand behind.
