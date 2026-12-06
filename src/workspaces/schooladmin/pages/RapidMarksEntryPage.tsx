@@ -177,10 +177,19 @@ type RapidRowProps = {
   isActive: boolean;
   status: MarkStatus;
   label: string;
+  actualLabel: string;
   onGoTo: (index: number) => void;
 };
 
-const RapidRow = memo(function RapidRow({ item, index, isActive, status, label, onGoTo }: RapidRowProps) {
+const RapidRow = memo(function RapidRow({
+  item,
+  index,
+  isActive,
+  status,
+  label,
+  actualLabel,
+  onGoTo,
+}: RapidRowProps) {
   const toneClass =
     status === 'ABSENT'
       ? 'text-rose-600'
@@ -199,6 +208,13 @@ const RapidRow = memo(function RapidRow({ item, index, isActive, status, label, 
     >
       <td className="px-3 py-1.5 font-mono font-bold text-[#475569]">{item.rollNumber ?? '—'}</td>
       <td className="truncate px-3 py-1.5 font-bold text-[#0F172A]">{item.studentName}</td>
+      <td
+        className={`px-3 py-1.5 text-right text-[11px] font-bold text-[#94A3B8] ${
+          /^\d/.test(actualLabel) ? 'font-mono' : ''
+        }`}
+      >
+        {actualLabel}
+      </td>
       <td className={`px-3 py-1.5 text-right font-extrabold ${/^\d/.test(label) ? 'font-mono' : ''} ${toneClass}`}>
         {label}
       </td>
@@ -334,6 +350,10 @@ export const RapidMarksEntryPage: React.FC = () => {
     staleTime: 10_000,
   });
   const detail = detailQuery.data;
+  const acceptedByStudent = useMemo(
+    () => new Map((detail?.acceptedRows ?? []).map((row) => [row.studentId, row])),
+    [detail?.acceptedRows],
+  );
 
   const selectedMarksheet = (marksheetsQuery.data?.data ?? []).find(
     (marksheet) => marksheet.subjectId === pickerSubjectId,
@@ -475,6 +495,26 @@ export const RapidMarksEntryPage: React.FC = () => {
     return value == null ? '—' : `${value}/${component?.maxMarks ?? ''}`;
   };
 
+  /** Accepted values already on record. This column is view-only. */
+  const actualMarksLabel = (item: RapidItem) => {
+    if (!detail) return '—';
+    if (item.kind === 'optedOut') return 'Exempted';
+    const row = draftRows[item.rowIndex];
+    if (!row) return '—';
+    const accepted = acceptedByStudent.get(row.studentId);
+    const component = detail.components[activeEvaluationIndex];
+    if (!component) {
+      return accepted?.totalObtained == null ? '—' : String(accepted.totalObtained);
+    }
+    const entry = accepted?.components.find((value) => value.componentId === component.id);
+    if (!entry) return '—';
+    const status = entry.status ?? 'NOT_ENTERED';
+    if (status === 'ABSENT') return 'Absent';
+    if (status === 'EXEMPTED') return 'Exempted';
+    const value = entry.obtainedMarks;
+    return value == null ? '—' : `${value}/${component.maxMarks}`;
+  };
+
   const goTo = useCallback(
     (index: number, options?: { preserveNotice?: boolean }) => {
       if (items.length === 0) return;
@@ -492,6 +532,49 @@ export const RapidMarksEntryPage: React.FC = () => {
       setCurrentIndex(index);
     },
     [items.length],
+  );
+
+  /** Navigation never commits marks. Drop the active student's unsaved edits so a
+   *  later Save & Next cannot accidentally persist a previous student's value. */
+  const discardCurrentEdits = useCallback(() => {
+    if (!detail || !currentRow || !dirty[currentRow.studentMarkId]) return;
+    const studentMarkId = currentRow.studentMarkId;
+    const savedRow = detail.rows.find((row) => row.studentMarkId === studentMarkId);
+    if (!savedRow) return;
+    setDraftRows((current) =>
+      current.map((row) =>
+        row.studentMarkId === studentMarkId
+          ? { ...savedRow, components: savedRow.components.map((component) => ({ ...component })) }
+          : row,
+      ),
+    );
+    setDirty((current) => {
+      const next = { ...current };
+      delete next[studentMarkId];
+      return next;
+    });
+    setKeypadBuffers((current) => {
+      const prefix = `${studentMarkId}:`;
+      const next = { ...current };
+      let changed = false;
+      for (const key of Object.keys(next)) {
+        if (key.startsWith(prefix)) {
+          delete next[key];
+          changed = true;
+        }
+      }
+      return changed ? next : current;
+    });
+  }, [currentRow, detail, dirty]);
+
+  const navigateWithoutSaving = useCallback(
+    (index: number, options?: { preserveNotice?: boolean }) => {
+      if (busy || items.length === 0) return;
+      const target = index < 0 ? 0 : index >= items.length ? 0 : index;
+      if (target !== currentIndex) discardCurrentEdits();
+      goTo(index, options);
+    },
+    [busy, currentIndex, discardCurrentEdits, goTo, items.length],
   );
 
   useEffect(() => {
@@ -704,23 +787,23 @@ export const RapidMarksEntryPage: React.FC = () => {
       switch (event.key) {
         case 'ArrowDown':
           event.preventDefault();
-          goTo(currentIndex + 1);
+          navigateWithoutSaving(currentIndex + 1);
           return;
         case 'ArrowUp':
           event.preventDefault();
-          if (!exempted) goTo(currentIndex - 1);
+          if (!exempted) navigateWithoutSaving(currentIndex - 1);
           return;
         case 'ArrowRight':
           event.preventDefault();
-          goTo(currentIndex + 1);
+          navigateWithoutSaving(currentIndex + 1);
           return;
         case 'ArrowLeft':
           event.preventDefault();
-          if (!exempted) goTo(currentIndex - 1);
+          if (!exempted) navigateWithoutSaving(currentIndex - 1);
           return;
         case 'Enter':
           event.preventDefault();
-          if (exempted) goTo(currentIndex + 1);
+          if (exempted) navigateWithoutSaving(currentIndex + 1);
           else saveAndNextRef.current();
           return;
         default:
@@ -752,7 +835,7 @@ export const RapidMarksEntryPage: React.FC = () => {
     activeEvaluationIndex,
     currentIndex,
     handleKeypadKey,
-    goTo,
+    navigateWithoutSaving,
   ]);
 
   const statusOptions: StatusChange[] = ['PRESENT', 'ABSENT', 'EXEMPTED'];
@@ -848,6 +931,19 @@ export const RapidMarksEntryPage: React.FC = () => {
                 );
                 const obtained = componentState?.obtainedMarks ?? null;
                 const componentStatus = componentState?.status ?? 'NOT_ENTERED';
+                const acceptedComponent = acceptedByStudent
+                  .get(currentRow.studentId)
+                  ?.components.find((item) => item.componentId === component.id);
+                const acceptedStatus = acceptedComponent?.status ?? 'NOT_ENTERED';
+                const actualDisplay =
+                  acceptedStatus === 'ABSENT'
+                    ? 'Absent'
+                    : acceptedStatus === 'EXEMPTED'
+                      ? 'Exempted'
+                      : acceptedComponent?.obtainedMarks == null
+                        ? '—'
+                        : String(acceptedComponent.obtainedMarks);
+                const actualIsNumeric = /^\d/.test(actualDisplay);
                 const bufferKey = componentBufferKey(currentRow.studentMarkId, component.id);
                 const displayValue =
                   keypadBuffers[bufferKey] ?? (obtained === null ? '' : String(obtained));
@@ -866,6 +962,21 @@ export const RapidMarksEntryPage: React.FC = () => {
                         out of {component.maxMarks}
                       </span>
                     </span>
+                    <div
+                      className="flex w-12 shrink-0 flex-col items-end justify-center sm:w-14"
+                      title={`Actual ${component.name}: ${actualDisplay} (read-only)`}
+                    >
+                      <span className="text-[9px] font-bold uppercase tracking-wide text-[#94A3B8]">
+                        Actual
+                      </span>
+                      <span
+                        className={`w-full truncate text-right font-extrabold leading-tight text-[#64748B] ${
+                          actualIsNumeric ? 'font-mono text-sm' : 'text-[10px]'
+                        }`}
+                      >
+                        {actualDisplay}
+                      </span>
+                    </div>
                     <input
                       ref={(element) => {
                         inputRefs.current[componentIndex] = element;
@@ -1133,10 +1244,6 @@ export const RapidMarksEntryPage: React.FC = () => {
                   <div className="flex items-center justify-between gap-3 border-b border-[#F1F5F9] px-4 py-3">
                     <div className="min-w-0">
                       <h2 className="text-xs font-extrabold text-[#0F172A]">Marks overview</h2>
-                      <p className="mt-0.5 truncate text-[10px] text-[#94A3B8]">
-                        All students · {activeYear?.name ?? '—'} · {detail.exam.name} ·{' '}
-                        {detail.class.name} · {detail.subject.name} · {evaluationLabel}
-                      </p>
                       <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                         <Badge status={detail.status} size="sm" />
                         <span title={`${canSubmitDraft ? 'Draft' : 'Marksheet'} ID: ${detail.id}`}>
@@ -1177,8 +1284,17 @@ export const RapidMarksEntryPage: React.FC = () => {
                         <tr>
                           <th className="w-16 px-3 py-1.5">Roll</th>
                           <th className="px-3 py-1.5">Student</th>
-                          <th className="px-3 py-1.5 text-right">
-                            {detail.subject.name} · {evaluationLabel}
+                          <th
+                            className="px-3 py-1.5 text-right"
+                            title={`Accepted ${evaluationLabel} marks on record (read-only)`}
+                          >
+                            Actual
+                          </th>
+                          <th
+                            className="px-3 py-1.5 text-right"
+                            title={`Editable ${evaluationLabel} draft`}
+                          >
+                            Draft
                           </th>
                         </tr>
                       </thead>
@@ -1190,8 +1306,9 @@ export const RapidMarksEntryPage: React.FC = () => {
                             index={index}
                             isActive={index === Math.min(currentIndex, items.length - 1)}
                             status={itemStatus(item)}
+                            actualLabel={actualMarksLabel(item)}
                             label={itemMarksLabel(item)}
-                            onGoTo={goTo}
+                            onGoTo={navigateWithoutSaving}
                           />
                         ))}
                       </tbody>
@@ -1384,8 +1501,8 @@ export const RapidMarksEntryPage: React.FC = () => {
               <h3 className="mb-1 text-[11px] font-bold uppercase tracking-wide text-[#94A3B8]">
                 Navigation
               </h3>
-              <ShortcutRow keys={['↑']} label="Previous student" />
-              <ShortcutRow keys={['↓']} label="Next student (without saving)" />
+              <ShortcutRow keys={['↑']} label="Previous student (discards unsaved edits)" />
+              <ShortcutRow keys={['↓']} label="Next student (discards unsaved edits)" />
               <ShortcutRow keys={['Enter']} label="Save & next" />
               <ShortcutRow keys={['Alt', '← / →']} label="Switch evaluation (when multiple)" />
             </section>
@@ -1431,7 +1548,8 @@ export const RapidMarksEntryPage: React.FC = () => {
             onKey={handleKeypadKey}
           />
         }
-        onPrevious={() => goTo(currentIndex - 1)}
+        onPrevious={() => navigateWithoutSaving(currentIndex - 1)}
+        onNext={() => navigateWithoutSaving(currentIndex + 1)}
         onSaveAndNext={handleSaveAndNext}
       />
 

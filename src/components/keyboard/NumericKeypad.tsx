@@ -59,24 +59,23 @@ export function NumericKeypad({ onKey, disabled = false }: NumericKeypadProps) {
     <div
       role="group"
       aria-label="Numeric marks keypad"
-      className="grid w-full max-w-full grid-cols-4 gap-1.5 sm:w-[280px]"
+      className="grid w-full max-w-full grid-cols-3 gap-1.5 sm:w-[280px]"
     >
       {renderKey('7')}
       {renderKey('8')}
       {renderKey('9')}
-      {renderKey('backspace')}
 
       {renderKey('4')}
       {renderKey('5')}
       {renderKey('6')}
-      {renderKey('clear')}
 
       {renderKey('1')}
       {renderKey('2')}
       {renderKey('3')}
-      {renderKey('.')}
 
-      {renderKey('0', 'col-span-4')}
+      {renderKey('0')}
+      {renderKey('backspace')}
+      {renderKey('.')}
     </div>
   );
 }
