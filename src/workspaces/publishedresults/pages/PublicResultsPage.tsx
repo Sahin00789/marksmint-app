@@ -8,6 +8,7 @@ import {
   Search,
 } from 'lucide-react';
 import { Spinner } from '../../../components/motion/Spinner.js';
+import { SchoolBranchChip } from '../../../components/profile/SchoolBranchChip.js';
 import { apiErrorMessage } from '../../../utils/api-error.js';
 import { PublishedGroupSection } from '../components/PublishedResultGroups.js';
 import { usePublicDirectory } from '../hooks/usePublicResults.js';
@@ -154,15 +155,15 @@ export const PublicResultsPage: React.FC = () => {
                       <Building2 className="h-5 w-5" />
                     </span>
                     <div className="min-w-0 flex-1">
-                      <div className="min-w-0 sm:flex sm:items-baseline sm:gap-2">
-                        <h2 className="truncate text-base font-semibold text-[#0F172A]">
+                      <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:flex-nowrap sm:gap-2">
+                        <h2 className="min-w-0 truncate text-base font-semibold text-[#0F172A]">
                           {school.name}
                         </h2>
-                        {school.info?.branchName && (
-                          <p className="mt-0.5 truncate text-xs text-[#64748B] sm:mt-0 sm:text-sm">
-                            {school.info.branchName}
-                          </p>
-                        )}
+                        <SchoolBranchChip
+                          branchName={school.info?.branchName}
+                          truncate
+                          className="max-w-[55%]"
+                        />
                       </div>
                       <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-[#64748B]">
                         {school.city && (

@@ -12,6 +12,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { Spinner } from '../../../components/motion/Spinner.js';
+import { SchoolBranchChip } from '../../../components/profile/SchoolBranchChip.js';
 import { apiErrorMessage } from '../../../utils/api-error.js';
 import { PublishedGroupSection } from '../components/PublishedResultGroups.js';
 import {
@@ -287,6 +288,7 @@ export const PublicSchoolPage: React.FC = () => {
                 {info?.motto ? `"${info.motto}"` : 'Motto not shared'}
               </p>
               <div className="mt-1.5 flex flex-wrap items-center gap-1 sm:gap-1.5">
+                <SchoolBranchChip branchName={info?.branchName} />
                 {registeredLabel && (
                   <span className="inline-flex items-center gap-1 rounded-full border border-white/80 bg-white/70 px-2 py-0.5 text-[10px] font-semibold text-[#475569] sm:px-2.5 sm:py-1 sm:text-[11px]">
                     <CalendarDays className="h-3 w-3 text-[#0F766E] sm:h-3.5 sm:w-3.5" />

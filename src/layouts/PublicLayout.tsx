@@ -24,10 +24,10 @@ const linkClass = ({ isActive }: { isActive: boolean }) =>
   }`;
 
 const mobileLinkClass = ({ isActive }: { isActive: boolean }) =>
-  `group flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-all ${
+  `group flex items-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-semibold transition-all ${
     isActive
-      ? 'bg-teal-400/15 text-teal-100 ring-1 ring-teal-300/25'
-      : 'text-slate-300 hover:bg-white/5 hover:text-white'
+      ? 'border-transparent bg-gradient-to-r from-[#0F766E] to-[#0D9488] text-white shadow-[0_10px_20px_-14px_rgba(15,118,110,0.9)]'
+      : 'border-[#E2E8F0] bg-white text-[#334155] hover:border-teal-200 hover:bg-teal-50/60 hover:text-[#0F766E]'
   }`;
 
 export const PublicLayout: React.FC = () => {
@@ -89,10 +89,10 @@ export const PublicLayout: React.FC = () => {
               aria-expanded={menuOpen}
               aria-controls="public-mobile-nav"
               onClick={() => setMenuOpen((open) => !open)}
-              className={`relative inline-flex h-9 w-9 items-center justify-center overflow-hidden rounded-lg border transition-all md:hidden ${
+              className={`relative inline-flex h-9 w-9 items-center justify-center overflow-hidden rounded-xl border transition-all md:hidden ${
                 menuOpen
-                  ? 'border-[#0F766E] bg-[#0F766E] text-white shadow-[0_6px_16px_-8px_rgba(15,118,110,0.9)]'
-                  : 'border-[#E2E8F0] bg-white text-[#0F172A] hover:bg-[#F8FAFC]'
+                  ? 'border-transparent bg-gradient-to-br from-[#0F766E] to-[#0D9488] text-white shadow-[0_8px_18px_-10px_rgba(15,118,110,0.9)]'
+                  : 'border-[#E2E8F0] bg-white text-[#0F766E] hover:border-teal-200 hover:bg-teal-50'
               }`}
             >
               <AnimatePresence mode="wait" initial={false}>
@@ -135,59 +135,85 @@ export const PublicLayout: React.FC = () => {
               transition={{ duration: 0.26, ease: EASE_OUT }}
               className="overflow-hidden md:hidden"
             >
-              <div className="relative overflow-hidden border-t border-white/10 bg-[#0B1F26] px-4 py-4 shadow-lg shadow-slate-900/20">
-                <div
-                  aria-hidden
-                  className="pointer-events-none absolute inset-0"
-                  style={{
-                    backgroundImage:
-                      'radial-gradient(ellipse at 12% 0%, rgba(20,184,166,0.18), transparent 60%)',
-                  }}
-                />
+              <div className="px-3 pb-3 pt-2 sm:px-4">
+                <div className="relative overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white p-2.5 shadow-[0_24px_50px_-30px_rgba(15,23,42,0.45)]">
+                  <div
+                    aria-hidden
+                    className="pointer-events-none absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-teal-50/90 via-teal-50/30 to-transparent"
+                  />
 
-                <motion.div
-                  variants={stagger(0.04)}
-                  initial="initial"
-                  animate="animate"
-                  className="relative"
-                >
-                  <p className="mb-2 px-3 text-[9px] font-bold uppercase tracking-[0.18em] text-teal-300/80">
-                    Explore
-                  </p>
-                  <div className="grid gap-1">
-                    {PRIMARY_PUBLIC_LINKS.map((link) => (
-                      <motion.div key={link.to} variants={listItem}>
-                        <NavLink to={link.to} className={mobileLinkClass} onClick={() => setMenuOpen(false)}>
-                          <ChevronRight className="h-4 w-4 flex-none text-teal-300/70 transition-transform group-hover:translate-x-0.5" />
-                          <span className="min-w-0 flex-1 truncate">{link.label}</span>
-                        </NavLink>
-                      </motion.div>
-                    ))}
-                  </div>
-
-                  <div className="my-3 border-t border-white/10" />
-                  <p className="mb-2 px-3 text-[9px] font-bold uppercase tracking-[0.18em] text-teal-300/80">
-                    Legal &amp; policies
-                  </p>
-                  <div className="grid gap-1">
-                    {LEGAL_PUBLIC_LINKS.map((link) => (
-                      <motion.div key={link.to} variants={listItem}>
-                        <NavLink to={link.to} className={mobileLinkClass} onClick={() => setMenuOpen(false)}>
-                          <ChevronRight className="h-4 w-4 flex-none text-teal-300/70 transition-transform group-hover:translate-x-0.5" />
-                          <span className="min-w-0 flex-1 truncate">{link.label}</span>
-                        </NavLink>
-                      </motion.div>
-                    ))}
-                  </div>
-
-                  <motion.p
-                    variants={listItem}
-                    className="mt-3 flex items-center gap-1.5 px-3 text-[10px] text-slate-500"
+                  <motion.div
+                    variants={stagger(0.04)}
+                    initial="initial"
+                    animate="animate"
+                    className="relative"
                   >
-                    <ShieldCheck className="h-3.5 w-3.5 text-teal-300/70" />
-                    Find a published result, then verify it with your roll number and date of birth.
-                  </motion.p>
-                </motion.div>
+                    <div className="mb-2 flex items-center justify-between gap-2 px-1">
+                      <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-[#94A3B8]">
+                        Explore
+                      </p>
+                      <span className="inline-flex items-center gap-1 rounded-full border border-teal-100 bg-teal-50 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-[#0F766E]">
+                        <ShieldCheck className="h-3 w-3" />
+                        Public portal
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {PRIMARY_PUBLIC_LINKS.map((link, index) => (
+                        <motion.div
+                          key={link.to}
+                          variants={listItem}
+                          className={
+                            index === PRIMARY_PUBLIC_LINKS.length - 1 ? 'col-span-2' : ''
+                          }
+                        >
+                          <NavLink
+                            to={link.to}
+                            className={mobileLinkClass}
+                            onClick={() => setMenuOpen(false)}
+                          >
+                            <span className="min-w-0 flex-1 truncate">{link.label}</span>
+                            <ChevronRight className="h-4 w-4 flex-none opacity-50 transition-transform group-hover:translate-x-0.5" />
+                          </NavLink>
+                        </motion.div>
+                      ))}
+                    </div>
+
+                    <div className="mt-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-2">
+                      <p className="px-1 text-[9px] font-bold uppercase tracking-[0.16em] text-[#94A3B8]">
+                        Legal &amp; policies
+                      </p>
+                      <div className="mt-1.5 flex flex-wrap gap-1">
+                        {LEGAL_PUBLIC_LINKS.map((link) => (
+                          <NavLink
+                            key={link.to}
+                            to={link.to}
+                            onClick={() => setMenuOpen(false)}
+                            className={({ isActive }) =>
+                              `rounded-full border px-2.5 py-1 text-[10px] font-semibold transition-colors ${
+                                isActive
+                                  ? 'border-teal-200 bg-teal-50 text-[#0F766E]'
+                                  : 'border-[#E2E8F0] bg-white text-[#64748B] hover:border-teal-200 hover:bg-teal-50/60 hover:text-[#0F766E]'
+                              }`
+                            }
+                          >
+                            {link.label}
+                          </NavLink>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="mt-2 flex items-center gap-2 rounded-xl border border-[#E2E8F0] bg-white px-2.5 py-2">
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[#0F766E] to-[#0D9488] text-white shadow-sm">
+                        <ShieldCheck className="h-3.5 w-3.5" />
+                      </span>
+                      <p className="min-w-0 text-[10px] leading-4 text-[#64748B]">
+                        Find a published result, then verify it with your roll number and date of
+                        birth.
+                      </p>
+                    </div>
+                  </motion.div>
+                </div>
               </div>
             </motion.nav>
           )}
