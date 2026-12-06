@@ -1,6 +1,6 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import axios from 'axios';
-import { Spinner } from '../components/motion/Spinner.js';
+import { AppLoader } from '../components/ui/AppLoader.js';
 import { apiClient } from '../services/api-client.js';
 import { isDefinitiveSessionFailure } from '../services/auth-errors.js';
 import { useAuthStore } from '../stores/auth.store.js';
@@ -23,6 +23,7 @@ function runBootstrap(): Promise<void> {
         {},
         {
           withCredentials: true,
+          timeout: 15_000,
           headers: { 'X-Device-Id': getOrCreateDeviceId() },
         },
       );
@@ -30,7 +31,7 @@ function runBootstrap(): Promise<void> {
       const { accessToken, csrfToken } = response.data.data;
       useAuthStore.getState().setTokens(accessToken, csrfToken);
 
-      const me = await apiClient.get('/auth/me');
+      const me = await apiClient.get('/auth/me', { timeout: 15_000 });
       useAuthStore.getState().setAuth({
         accessToken,
         csrfToken,
@@ -62,6 +63,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const isInitialized = useAuthStore((state) => state.isInitialized);
   const server = useConnectionStore((state) => state.server);
   const previousServer = useRef(server);
+  const [isSlow, setIsSlow] = useState(false);
+
+  useEffect(() => {
+    if (isInitialized) return;
+    const timer = window.setTimeout(() => setIsSlow(true), 5_000);
+    return () => window.clearTimeout(timer);
+  }, [isInitialized]);
 
   useEffect(() => {
     const state = useAuthStore.getState();
@@ -83,10 +91,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   if (!isInitialized) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center text-sm text-[#64748B]">
-        <Spinner className="h-5 w-5" />
-        <span className="ml-2">Restoring your session…</span>
-      </div>
+      <AppLoader
+        title="Restoring your session"
+        message={
+          server === 'offline'
+            ? 'You appear to be offline. We will retry as soon as the connection returns.'
+            : 'Reconnecting you to your workspace securely.'
+        }
+        detail={
+          server === 'offline'
+            ? 'The server is unreachable right now.'
+            : isSlow
+              ? 'This is taking longer than usual. Please keep this tab open.'
+              : 'Checking your secure session and device.'
+        }
+      />
     );
   }
 

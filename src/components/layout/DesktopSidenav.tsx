@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { BookOpen, LogOut } from 'lucide-react';
+import { BookOpen, Home, LogOut } from 'lucide-react';
 import type { NavItemConfig } from '../../constants/nav.js';
 import { SchoolProfileCard, UserProfileCard } from '../profile/ProfileCards.js';
 import { BrandLogo } from '../brand/BrandLogo.js';
@@ -183,24 +183,35 @@ export const DesktopSidenav: React.FC<DesktopSidenavProps> = ({
         />
 
         <Link
-          to={isAdmin ? '/schooladmin/guide' : '/teacher/guide'}
-          className={`flex w-full items-center gap-2.5 rounded-[10px] px-3 py-2 text-[12px] font-semibold transition ${
-            location.pathname === (isAdmin ? '/schooladmin/guide' : '/teacher/guide')
-              ? 'bg-[#13365e] text-white'
-              : 'text-[#8ba0c2] hover:bg-[rgba(255,255,255,.06)] hover:text-[#d5e2f5]'
-          }`}
+          to="/publishedresults"
+          className="flex items-center justify-center gap-1.5 rounded-[10px] px-2 py-2 text-[12px] font-semibold text-[#8ba0c2] transition hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/50"
         >
-          <BookOpen size={15} />
-          <span>User guide</span>
+          <Home size={15} className="flex-none" />
+          <span className="truncate">Public results home</span>
         </Link>
 
-        <button
-          onClick={onLogout}
-          className="flex w-full items-center gap-2.5 rounded-[10px] px-3 py-2 text-[12px] font-semibold text-[#8ba0c2] transition hover:bg-[rgba(255,120,135,.12)] hover:text-[#ffd7dc]"
-        >
-          <LogOut size={15} />
-          <span>Sign out</span>
-        </button>
+        <div className="grid grid-cols-2 gap-1.5">
+          <Link
+            to={isAdmin ? '/schooladmin/guide' : '/teacher/guide'}
+            className={`flex min-w-0 items-center justify-center gap-1.5 rounded-[10px] px-2 py-2 text-[12px] font-semibold transition ${
+              location.pathname === (isAdmin ? '/schooladmin/guide' : '/teacher/guide')
+                ? 'bg-[#13365e] text-white'
+                : 'text-[#8ba0c2] hover:bg-[rgba(255,255,255,.06)] hover:text-[#d5e2f5]'
+            }`}
+          >
+            <BookOpen size={15} className="flex-none" />
+            <span className="truncate">User guide</span>
+          </Link>
+
+          <button
+            type="button"
+            onClick={onLogout}
+            className="flex min-w-0 items-center justify-center gap-1.5 rounded-[10px] px-2 py-2 text-[12px] font-semibold text-[#8ba0c2] transition hover:bg-[rgba(255,120,135,.12)] hover:text-[#ffd7dc]"
+          >
+            <LogOut size={15} className="flex-none" />
+            <span className="truncate">Sign out</span>
+          </button>
+        </div>
 
         <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 pt-1 text-[9.5px] font-medium text-[#6b7f9e]">
           {LEGAL_PUBLIC_LINKS.map((link) => (

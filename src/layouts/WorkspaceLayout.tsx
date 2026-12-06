@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate, useLocation, useOutlet } from 'react-router-dom';
 import { AnimatePresence } from 'framer-motion';
+import { LogOut } from 'lucide-react';
 import { useAuthStore } from '../stores/auth.store.js';
 import { useUiStore } from '../stores/ui.store.js';
 import { useAcademicYears } from '../hooks/useAcademicYears.js';
@@ -19,21 +20,23 @@ import { MobileBottomNav } from '../components/layout/MobileBottomNav.js';
 import { HamburgerMenu } from '../components/layout/HamburgerMenu.js';
 import { SecondaryScreenAdapter } from '../components/layout/SecondaryScreenAdapter.js';
 import { AcademicYearSwitcherModal } from '../components/academic/AcademicYearSwitcherModal.js';
+import { ConfirmDialog } from '../components/ui/ConfirmDialog.js';
 import { PageTransition } from '../components/motion/PageTransition.js';
 import { notifySuccess } from '../utils/toast.js';
 import { useNotificationStore } from '../stores/notification.store.js';
-import { apiUrl } from '../config/api.js';
+import { authApi } from '../services/endpoints/auth.api.js';
 
 export const WorkspaceLayout: React.FC = () => {
   const user = useAuthStore((state) => state.user);
   const school = useAuthStore((state) => state.school);
-  const csrfToken = useAuthStore((state) => state.csrfToken);
   const clearAuth = useAuthStore((state) => state.clearAuth);
   const navigate = useNavigate();
   const location = useLocation();
   const outlet = useOutlet();
 
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
   const academicYearModalOpen = useUiStore((state) => state.academicYearModalOpen);
   const openAcademicYearModal = useUiStore((state) => state.openAcademicYearModal);
   const closeAcademicYearModal = useUiStore((state) => state.closeAcademicYearModal);
@@ -101,18 +104,24 @@ export const WorkspaceLayout: React.FC = () => {
     : lastPrimaryPathRef.current || defaultSecondaryFallback;
 
   const handleLogout = async () => {
+    if (isLoggingOut) return;
+    setIsLoggingOut(true);
+
     try {
-      await fetch(apiUrl('/auth/logout'), {
-        method: 'POST',
-        headers: csrfToken ? { 'x-csrf-token': csrfToken } : undefined,
-      });
+      // Revokes this device's refresh-token family and clears the session
+      // cookies. Going through the API client is required: the logout route is
+      // authenticated and CSRF-protected.
+      await authApi.logout();
     } catch {
-      // ignore
+      // Local sign-out must still complete if the server is unreachable.
+    } finally {
+      clearAuth();
+      useNotificationStore.getState().clear();
+      setLogoutConfirmOpen(false);
+      setIsLoggingOut(false);
+      notifySuccess('Signed out successfully.');
+      navigate('/auth/login', { replace: true });
     }
-    clearAuth();
-    notifySuccess('Signed out successfully.');
-    useNotificationStore.getState().clear();
-    navigate('/auth/login');
   };
 
   return (
@@ -129,7 +138,7 @@ export const WorkspaceLayout: React.FC = () => {
         userProfilePath={userProfilePath}
         highFreqItems={highFreqItems}
         lowFreqItems={lowFreqItems}
-        onLogout={handleLogout}
+        onLogout={() => setLogoutConfirmOpen(true)}
       />
 
       {/* 2. Main Viewport Container */}
@@ -160,7 +169,7 @@ export const WorkspaceLayout: React.FC = () => {
         {/* Scrollable Page Canvas (only this element scrolls) */}
         <main
           className={`scrollbar-hidden flex-1 overflow-y-auto w-full p-2 sm:p-4 md:p-5 ${
-            isSecondaryRoute ? 'pb-8' : 'pb-24'
+            isSecondaryRoute ? 'pb-8' : 'pb-[calc(7rem+env(safe-area-inset-bottom))]'
           } lg:pb-8`}
         >
           <AnimatePresence mode="wait" initial={false}>
@@ -190,7 +199,6 @@ export const WorkspaceLayout: React.FC = () => {
         userFullName={user?.fullName || 'User'}
         userEmail={user?.email || ''}
         schoolName={school?.name || 'Academic Institution'}
-        schoolLogoUrl={school?.logoUrl ?? null}
         schoolDetail={school?.motto || school?.slug || 'Institution'}
         userDetail={isAdmin ? 'School administrator' : 'Teacher'}
         schoolProfilePath={schoolProfilePath}
@@ -199,7 +207,7 @@ export const WorkspaceLayout: React.FC = () => {
         lowFreqItems={hamburgerLowFreqItems}
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
-        onLogout={handleLogout}
+        onLogout={() => setLogoutConfirmOpen(true)}
       />
 
       {isAdmin && (
@@ -208,6 +216,20 @@ export const WorkspaceLayout: React.FC = () => {
           onClose={closeAcademicYearModal}
         />
       )}
+
+      <ConfirmDialog
+        open={logoutConfirmOpen}
+        title="Sign out of this device?"
+        message="Your current session will be revoked and the saved sign-in on this device will be cleared."
+        note="Sign in again with Google or an email code. Other devices stay signed in."
+        confirmLabel="Sign out"
+        cancelLabel="Stay signed in"
+        tone="primary"
+        icon={LogOut}
+        busy={isLoggingOut}
+        onConfirm={handleLogout}
+        onCancel={() => setLogoutConfirmOpen(false)}
+      />
 
     </div>
   );

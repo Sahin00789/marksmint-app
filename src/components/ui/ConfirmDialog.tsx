@@ -1,4 +1,4 @@
-import { AlertTriangle, Trash2 } from 'lucide-react';
+import { AlertTriangle, Trash2, type LucideIcon } from 'lucide-react';
 import { Button } from './Button.js';
 import { Modal } from './Modal.js';
 
@@ -11,6 +11,8 @@ export interface ConfirmDialogProps {
   confirmLabel?: string;
   cancelLabel?: string;
   tone?: 'danger' | 'primary';
+  /** Override the default warning/trash icon for non-destructive confirmations. */
+  icon?: LucideIcon;
   busy?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
@@ -26,11 +28,13 @@ export function ConfirmDialog({
   confirmLabel = 'Confirm',
   cancelLabel = 'Cancel',
   tone = 'danger',
+  icon,
   busy = false,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
   const danger = tone === 'danger';
+  const Icon = icon ?? (danger ? Trash2 : AlertTriangle);
 
   return (
     <Modal
@@ -39,9 +43,7 @@ export function ConfirmDialog({
         if (!busy) onCancel();
       }}
       title={title}
-      icon={
-        danger ? <Trash2 className="h-5 w-5" /> : <AlertTriangle className="h-5 w-5" />
-      }
+      icon={<Icon className="h-5 w-5" />}
       size="sm"
       footer={
         <>

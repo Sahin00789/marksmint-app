@@ -81,14 +81,14 @@ function InfoGroup({
   children: React.ReactNode;
 }) {
   return (
-    <div className="rounded-xl border border-[#E2E8F0] bg-white/80 p-3 shadow-[0_8px_20px_-18px_rgba(15,23,42,0.5)]">
-      <div className="mb-2.5 flex items-center gap-1.5 border-b border-[#F1F5F9] pb-2">
+    <div className="rounded-xl border border-[#E2E8F0] bg-white/80 p-2.5 shadow-[0_8px_20px_-18px_rgba(15,23,42,0.5)] sm:p-3">
+      <div className="mb-2 flex items-center gap-1.5 border-b border-[#F1F5F9] pb-1.5 sm:mb-2.5 sm:pb-2">
         <Icon className="h-3.5 w-3.5 text-[#0F766E]" />
         <h2 className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#0F766E]">
           {title}
         </h2>
       </div>
-      <div className="space-y-2">{children}</div>
+      <div className="space-y-1.5 sm:space-y-2">{children}</div>
     </div>
   );
 }
@@ -103,8 +103,8 @@ function CountChip({
   value: string | number;
 }) {
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1 text-[11px] font-semibold text-[#475569]">
-      <Icon className="h-3.5 w-3.5 text-[#0F766E]" />
+    <span className="inline-flex items-center gap-1 rounded-full border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-1 text-[10px] font-semibold text-[#475569] sm:gap-1.5 sm:px-2.5 sm:text-[11px]">
+      <Icon className="h-3 w-3 text-[#0F766E] sm:h-3.5 sm:w-3.5" />
       <span className="text-[#0F172A]">{value}</span>
       {label}
     </span>
@@ -235,7 +235,7 @@ export const PublicSchoolPage: React.FC = () => {
     : undefined;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3 sm:space-y-5">
       <Link
         to="/publishedresults"
         className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#64748B] transition-colors hover:text-[#0F766E]"
@@ -245,14 +245,14 @@ export const PublicSchoolPage: React.FC = () => {
       </Link>
 
       <section className="overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-sm">
-        <div className="relative overflow-hidden bg-gradient-to-br from-white via-teal-50/60 to-emerald-50/50 px-4 pb-4 pt-4 sm:px-5">
+        <div className="relative overflow-hidden bg-gradient-to-br from-white via-teal-50/60 to-emerald-50/50 px-3 pb-3 pt-3 sm:px-5 sm:pb-4 sm:pt-4">
           <div
             aria-hidden
             className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full bg-teal-200/25 blur-3xl"
           />
-          <div className="absolute right-4 top-4 z-10 sm:right-5 sm:top-4">
+          <div className="relative mb-2.5 flex items-start justify-between gap-2 sm:absolute sm:right-5 sm:top-4 sm:mb-0 sm:block">
             <span
-              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold shadow-sm ${
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold shadow-sm sm:px-3 sm:py-1.5 sm:text-xs ${
                 school.entries.length > 0
                   ? 'bg-[#0F766E] text-white'
                   : 'border border-[#E2E8F0] bg-white/90 text-[#475569]'
@@ -263,39 +263,39 @@ export const PublicSchoolPage: React.FC = () => {
             </span>
           </div>
 
-          <div className="relative flex flex-wrap items-start gap-3 pr-36 sm:pr-44">
+          <div className="relative flex items-start gap-2.5 sm:gap-3 sm:pr-44">
             {info?.logoUrl ? (
               <img
                 src={info.logoUrl}
                 alt={`${school.name} logo`}
-                className="h-14 w-14 shrink-0 rounded-xl border border-white bg-white object-contain p-1 shadow-md"
+                className="h-11 w-11 shrink-0 rounded-xl border border-white bg-white object-contain p-1 shadow-md sm:h-14 sm:w-14"
               />
             ) : (
-              <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-[#0F766E] text-white shadow-[0_14px_28px_-14px_rgba(15,118,110,0.9)]">
-                <Building2 className="h-6 w-6" />
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#0F766E] text-white shadow-[0_14px_28px_-14px_rgba(15,118,110,0.9)] sm:h-14 sm:w-14">
+                <Building2 className="h-5 w-5 sm:h-6 sm:w-6" />
               </span>
             )}
             <div className="min-w-0 flex-1">
-              <h1 className="text-xl font-semibold tracking-tight text-[#0F172A]">
+              <h1 className="text-lg font-semibold leading-tight tracking-tight text-[#0F172A] sm:text-xl">
                 {school.name}
               </h1>
               <p
-                className={`mt-0.5 text-xs italic ${
+                className={`mt-0.5 text-[11px] italic sm:text-xs ${
                   info?.motto ? 'text-[#64748B]' : 'text-[#94A3B8]'
                 }`}
               >
-                {info?.motto ? `“${info.motto}”` : 'Motto not shared'}
+                {info?.motto ? `"${info.motto}"` : 'Motto not shared'}
               </p>
-              <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+              <div className="mt-1.5 flex flex-wrap items-center gap-1 sm:gap-1.5">
                 {registeredLabel && (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-white/80 bg-white/70 px-2.5 py-1 text-[11px] font-semibold text-[#475569]">
-                    <CalendarDays className="h-3.5 w-3.5 text-[#0F766E]" />
+                  <span className="inline-flex items-center gap-1 rounded-full border border-white/80 bg-white/70 px-2 py-0.5 text-[10px] font-semibold text-[#475569] sm:px-2.5 sm:py-1 sm:text-[11px]">
+                    <CalendarDays className="h-3 w-3 text-[#0F766E] sm:h-3.5 sm:w-3.5" />
                     Registered {registeredLabel}
                   </span>
                 )}
                 {info?.affiliatedBoard && (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-white/80 bg-white/70 px-2.5 py-1 text-[11px] font-semibold text-[#475569]">
-                    <Landmark className="h-3.5 w-3.5 text-[#0F766E]" />
+                  <span className="inline-flex items-center gap-1 rounded-full border border-white/80 bg-white/70 px-2 py-0.5 text-[10px] font-semibold text-[#475569] sm:px-2.5 sm:py-1 sm:text-[11px]">
+                    <Landmark className="h-3 w-3 text-[#0F766E] sm:h-3.5 sm:w-3.5" />
                     {info.affiliatedBoard}
                   </span>
                 )}
@@ -303,7 +303,7 @@ export const PublicSchoolPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="relative mt-4 grid gap-2 sm:grid-cols-2">
+          <div className="relative mt-3 grid gap-2 sm:mt-4 sm:grid-cols-2">
             <InfoGroup icon={Landmark} title="Affiliation & identity">
               <InfoRow label="Affiliated board" value={info?.affiliatedBoard} />
               <InfoRow label="Registration number" value={info?.registrationNumber} />
@@ -327,15 +327,15 @@ export const PublicSchoolPage: React.FC = () => {
           </div>
         </div>
 
-        <div className="border-t border-[#E2E8F0] bg-white px-4 py-5 sm:px-5">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <div>
+        <div className="border-t border-[#E2E8F0] bg-white px-3 py-3.5 sm:px-5 sm:py-5">
+          <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+            <div className="min-w-0">
               <h2 className="text-sm font-bold text-[#0F172A]">Published results</h2>
               <p className="text-[11px] text-[#64748B]">
                 Select an examination or consolidated result to look up.
               </p>
             </div>
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap sm:items-center">
               <CountChip icon={FileCheck2} label="results" value={scopedEntries.length} />
               <CountChip icon={GraduationCap} label="classes" value={classCount} />
               <CountChip icon={CalendarDays} label="years" value={yearCount} />
@@ -344,19 +344,19 @@ export const PublicSchoolPage: React.FC = () => {
           </div>
 
           {selectedYear && (
-            <div className="mb-4 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC]/70 px-3 py-2.5">
-              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+            <div className="mb-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC]/70 px-2.5 py-2.5 sm:mb-4 sm:px-3">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-[#64748B] sm:text-[11px]">
                   Academic year
                 </span>
-                <span className="text-[11px] text-[#64748B]">
+                <span className="text-[10px] text-[#64748B] sm:text-[11px]">
                   Showing {scopedEntries.length} {scopedEntries.length === 1 ? 'result' : 'results'}
                 </span>
               </div>
               <div
                 role="group"
                 aria-label="Academic year"
-                className="flex flex-wrap items-center gap-2"
+                className="flex flex-wrap items-center gap-1.5 sm:gap-2"
               >
                 {academicYears.map((year) => {
                   const active = year.id === selectedYear.id;
@@ -370,20 +370,20 @@ export const PublicSchoolPage: React.FC = () => {
                         next.set('year', year.id);
                         setSearchParams(next, { replace: true });
                       }}
-                      className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-[#0F766E] focus:ring-offset-1 ${
+                      className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-[#0F766E] focus:ring-offset-1 sm:rounded-xl sm:px-3 sm:text-xs ${
                         active
                           ? 'border-[#0F766E] bg-[#0F766E] text-white shadow-xs'
                           : 'border-[#CBD5E1] bg-white text-[#334155] hover:bg-[#F8FAFC]'
                       }`}
                     >
-                      {year.name}
+                      <span className="truncate">{year.name}</span>
                       {year.isActive && (
                         <span
-                          className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide ${
+                          className={`shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide ${
                             active ? 'bg-white/20 text-white' : 'bg-teal-50 text-[#0F766E]'
                           }`}
                         >
-                          Current active year
+                          Active
                         </span>
                       )}
                     </button>
@@ -394,14 +394,14 @@ export const PublicSchoolPage: React.FC = () => {
           )}
 
           {scopedEntries.length === 0 ? (
-            <div className="flex items-center gap-2 rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC]/60 px-3.5 py-3">
-              <FileCheck2 className="h-4 w-4 shrink-0 text-[#94A3B8]" />
-              <p className="text-sm text-[#64748B]">
+            <div className="flex items-start gap-2 rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC]/60 px-3 py-2.5 sm:items-center sm:px-3.5 sm:py-3">
+              <FileCheck2 className="mt-0.5 h-4 w-4 shrink-0 text-[#94A3B8] sm:mt-0" />
+              <p className="text-[12px] leading-snug text-[#64748B] sm:text-sm">
                 No published results yet — check back after this school publishes a result.
               </p>
             </div>
           ) : (
-            <div className="space-y-5">
+            <div className="space-y-3 sm:space-y-5">
               <PublishedGroupSection school={school} title="Examination results" groups={examGroups} />
               <PublishedGroupSection school={school} title="Overall results" groups={overallGroups} />
             </div>

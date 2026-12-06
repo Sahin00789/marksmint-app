@@ -9,7 +9,7 @@ import { AuthProvider } from './AuthProvider.js';
 import { ConnectionStatusProvider } from './ConnectionStatusProvider.js';
 import { PublicLayout } from '../layouts/PublicLayout.js';
 import { WorkspaceLayout } from '../layouts/WorkspaceLayout.js';
-import { Spinner } from '../components/motion/Spinner.js';
+import { RouteLoader } from '../components/ui/AppLoader.js';
 import { useAuthStore } from '../stores/auth.store.js';
 import { createQueryClient } from '../services/cache/cache-policy.js';
 import {
@@ -119,14 +119,7 @@ export const App: React.FC = () => {
           <ConnectionStatusProvider>
             <BrowserRouter>
               <AuthProvider>
-              <React.Suspense
-                fallback={
-                  <div className="flex min-h-[60vh] items-center justify-center gap-2 text-sm text-[#64748B]">
-                    <Spinner className="h-5 w-5" />
-                    <span>Loading…</span>
-                  </div>
-                }
-              >
+              <React.Suspense fallback={<RouteLoader label="Loading your workspace…" />}>
               <Routes>
           {/* Public & Auth Doors */}
           <Route

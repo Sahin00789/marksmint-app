@@ -21,11 +21,11 @@ export function PublishedGroupCard({
     <Link
       to={publishedGroupPath(school, group)}
       aria-label={`Open lookup for ${group.title}, ${group.academicYearName}`}
-      className="group flex h-full flex-col rounded-xl border border-[#E2E8F0] bg-[#F8FAFC]/70 p-3.5 transition-all hover:-translate-y-0.5 hover:border-[#0F766E]/50 hover:bg-white hover:shadow-[0_16px_30px_-24px_rgba(15,118,110,0.6)]"
+      className="group flex h-full flex-col rounded-xl border border-[#E2E8F0] bg-[#F8FAFC]/70 p-3 transition-all hover:-translate-y-0.5 hover:border-[#0F766E]/50 hover:bg-white hover:shadow-[0_16px_30px_-24px_rgba(15,118,110,0.6)] sm:p-3.5"
     >
       <div className="flex items-start gap-2.5">
         <span
-          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
+          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg sm:h-9 sm:w-9 ${
             group.type === 'EXAM' ? 'bg-teal-100 text-[#0F766E]' : 'bg-indigo-100 text-indigo-600'
           }`}
         >
@@ -41,17 +41,17 @@ export function PublishedGroupCard({
         <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-[#94A3B8] transition-all group-hover:translate-x-0.5 group-hover:text-[#0F766E]" />
       </div>
 
-      <div className="mt-3 flex flex-wrap gap-1.5">
+      <div className="mt-2.5 flex flex-wrap gap-1 sm:mt-3 sm:gap-1.5">
         {group.entries.map((entry) => (
           <span
             key={entry.id}
-            className="rounded-md border border-[#E2E8F0] bg-white px-2 py-0.5 text-[11px] font-medium text-[#475569]"
+            className="rounded-md border border-[#E2E8F0] bg-white px-1.5 py-0.5 text-[10px] font-medium text-[#475569] sm:px-2 sm:text-[11px]"
           >
             {entry.className}
           </span>
         ))}
       </div>
-      <p className="mt-auto pt-3 text-[11px] font-semibold text-[#0F766E]">
+      <p className="mt-auto pt-2.5 text-[11px] font-semibold text-[#0F766E] sm:pt-3">
         {group.entries.length} {group.entries.length === 1 ? 'class' : 'classes'} available
       </p>
     </Link>
@@ -68,12 +68,15 @@ export const PublishedGroupSection: React.FC<{
 
   return (
     <div>
-      <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#64748B]">
+      <h3 className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#64748B] sm:mb-2 sm:text-[11px]">
         {title}
       </h3>
-      <div className="flex flex-wrap gap-3">
+      <div className="flex flex-wrap gap-2 sm:gap-3">
         {groups.map((group) => (
-          <div key={group.key} className="min-w-[260px] flex-1 basis-[260px]">
+          <div
+            key={group.key}
+            className="min-w-[220px] flex-1 basis-[220px] sm:min-w-[260px] sm:basis-[260px]"
+          >
             <PublishedGroupCard school={school} group={group} />
           </div>
         ))}

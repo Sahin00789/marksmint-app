@@ -1,11 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { BookOpen, ChevronRight, LogOut, X } from 'lucide-react';
+import { BookOpen, ChevronRight, Home, LogOut, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { EASE_OUT } from '../motion/animations.js';
 import type { NavItemConfig } from '../../constants/nav.js';
 import { SchoolProfileCard, UserProfileCard } from '../profile/ProfileCards.js';
-import { BrandMark } from '../brand/BrandLogo.js';
+import { BrandLogo } from '../brand/BrandLogo.js';
 import { ConnectionStatusStrip } from '../status/ConnectionStatus.js';
 
 export interface HamburgerMenuProps {
@@ -13,7 +13,6 @@ export interface HamburgerMenuProps {
   userFullName: string;
   userEmail: string;
   schoolName: string;
-  schoolLogoUrl?: string | null;
   schoolDetail?: string;
   userDetail?: string;
   schoolProfilePath: string;
@@ -30,7 +29,6 @@ export const HamburgerMenu: React.FC<HamburgerMenuProps> = ({
   userFullName,
   userEmail,
   schoolName,
-  schoolLogoUrl,
   schoolDetail,
   userDetail,
   schoolProfilePath,
@@ -42,12 +40,6 @@ export const HamburgerMenu: React.FC<HamburgerMenuProps> = ({
   onLogout,
 }) => {
   const location = useLocation();
-  const [logoFailed, setLogoFailed] = useState(false);
-
-  const roleAccent = isAdmin ? '#2563eb' : '#7c3aed';
-  const roleLabel = isAdmin ? 'School Administrator' : 'Teacher Portal';
-
-  useEffect(() => setLogoFailed(false), [schoolLogoUrl]);
 
   useEffect(() => {
     if (!open) return;
@@ -154,50 +146,21 @@ export const HamburgerMenu: React.FC<HamburgerMenuProps> = ({
             exit={{ x: '-100%' }}
             transition={{ duration: 0.24, ease: EASE_OUT }}
           >
-            {/* Brand */}
-            <div className="flex items-center justify-between gap-2 border-b border-white/8 px-3 py-3">
-              <div className="flex min-w-0 items-center gap-2.5">
-                <div className="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-white shadow-sm">
-                  {schoolLogoUrl && !logoFailed ? (
-                    <img
-                      src={schoolLogoUrl}
-                      alt={`${schoolName} logo`}
-                      draggable={false}
-                      onError={() => setLogoFailed(true)}
-                      className="h-7 w-7 rounded-lg object-contain"
-                    />
-                  ) : (
-                    <BrandMark className="h-7 w-7" />
-                  )}
+            {/* App brand */}
+            <div className="border-b border-white/8 px-3 py-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center rounded-xl bg-white px-3 py-2 shadow-xs">
+                  <BrandLogo size="nav" className="min-w-0" />
                 </div>
-                <div className="min-w-0">
-                  <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-[#7f96b8]">
-                    MarksMint workspace
-                  </p>
-                  <p className="truncate text-sm font-extrabold leading-tight text-white">
-                    {schoolName}
-                  </p>
-                  <div className="mt-1 flex items-center gap-1.5">
-                    <span
-                      aria-hidden
-                      className="h-[6px] w-[6px] flex-none rounded-full"
-                      style={{ backgroundColor: roleAccent }}
-                    />
-                    <span className="truncate text-[9px] font-bold uppercase tracking-wide text-[#8ba0c2]">
-                      {roleLabel}
-                    </span>
-                  </div>
-                </div>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  aria-label="Close menu"
+                  className="inline-flex h-9 w-9 flex-none items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-300 transition hover:bg-white/12 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/50"
+                >
+                  <X size={18} />
+                </button>
               </div>
-
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="Close menu"
-                className="inline-flex h-9 w-9 flex-none items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-300 transition hover:bg-white/12 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/50"
-              >
-                <X size={18} />
-              </button>
             </div>
 
             {/* School and user cards — open full profile screens */}
@@ -234,6 +197,15 @@ export const HamburgerMenu: React.FC<HamburgerMenuProps> = ({
 
             {/* Account */}
             <div className="border-t border-white/8 bg-[#0c182b] p-3">
+              <Link
+                to="/publishedresults"
+                onClick={onClose}
+                className="mb-2 flex w-full items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 text-[12px] font-semibold text-[#b9c7de] transition-all hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/50"
+              >
+                <Home size={15} className="flex-none" />
+                <span className="truncate">Public results home</span>
+              </Link>
+
               <div className="grid grid-cols-2 gap-2">
                 <Link
                   to={isAdmin ? '/schooladmin/guide' : '/teacher/guide'}

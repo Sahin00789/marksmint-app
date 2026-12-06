@@ -176,7 +176,7 @@ export function LoggedDevicesModal({ open, onClose }: LoggedDevicesModalProps) {
       return {
         title: confirm.session.current ? 'Sign out this sign-in?' : 'Sign out the selected sign-in?',
         description: confirm.session.current
-          ? 'You will be signed out of MarksMint on this device immediately. You can sign in again with your email and verification code.'
+          ? 'You will be signed out of MarksMint on this device immediately. You can sign in again with Google or an email verification code.'
           : `This sign-in on ${describeDevice(confirm.session.userAgent).name} (signed in ${formatDateTime(confirm.session.createdAt)}) will end the next time it contacts MarksMint.`,
       };
     }
@@ -398,8 +398,8 @@ export function LoggedDevicesModal({ open, onClose }: LoggedDevicesModalProps) {
           </div>
         )}
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900">
-          This cannot be undone. The affected sign-in will need to sign in again with your school
-          email.
+          This cannot be undone. The affected sign-in will need to sign in again with their school
+          account.
         </div>
       </Modal>
     </>
