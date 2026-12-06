@@ -19,9 +19,10 @@ export interface KeyboardActionBarProps {
 }
 
 /**
- * Bottom console for marks entry. Actions sit beside the number keys, and the
- * active student card is physically attached to the keyboard. `visualViewport`
- * keeps the console above the soft keyboard on Android.
+ * Bottom console for marks entry. Actions sit beside the number keys on larger
+ * screens and in a full-width row under the keypad on phones. The active student
+ * card stays attached to the console. `visualViewport` keeps the console above
+ * the soft keyboard on Android.
  */
 export function KeyboardActionBar({
   visible,
@@ -81,7 +82,7 @@ export function KeyboardActionBar({
   const rowClass =
     'flex h-10 items-center justify-center gap-1 rounded-lg border px-1 text-[11px] font-extrabold transition-colors active:scale-[0.97] disabled:opacity-40 touch-manipulation select-none';
   const sideClass =
-    'flex h-10 min-h-0 flex-1 items-center justify-center gap-1 rounded-lg border px-1 text-center text-[10px] font-extrabold leading-none transition-colors active:scale-[0.97] disabled:opacity-40 touch-manipulation select-none';
+    'flex min-h-10 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-lg border px-1 text-center text-[10px] font-extrabold leading-none transition-colors active:scale-[0.97] disabled:opacity-40 touch-manipulation select-none';
 
   const actions = (side: boolean) => {
     const base = side ? sideClass : rowClass;
@@ -119,8 +120,7 @@ export function KeyboardActionBar({
           <Save className={side ? 'h-4 w-4 shrink-0' : 'h-5 w-5 shrink-0'} />
           {side ? (
             <>
-              <span className="sm:hidden">Save</span>
-              <span className="hidden sm:inline">Save &amp; Next</span>
+              Save &amp; Next
               <ChevronRight className="h-3 w-3 shrink-0 sm:hidden" />
             </>
           ) : (
@@ -161,9 +161,9 @@ export function KeyboardActionBar({
             </p>
           )}
           {keypad ? (
-            <div className="flex w-full items-stretch gap-1.5">
-              <div className="min-w-0 flex-1 sm:flex-none">{keypad}</div>
-              <div className="flex w-[80px] shrink-0 flex-col gap-1.5 sm:w-[104px]">
+            <div className="flex w-full flex-col gap-1.5 sm:flex-row sm:items-stretch">
+              <div className="min-w-0 w-full sm:flex-none">{keypad}</div>
+              <div className="grid w-full grid-cols-[1fr_1fr_1.5fr] gap-1.5 border-t border-[#F1F5F9] pt-1.5 sm:flex sm:w-[104px] sm:shrink-0 sm:flex-col sm:border-0 sm:pt-0">
                 {actions(true)}
               </div>
             </div>
