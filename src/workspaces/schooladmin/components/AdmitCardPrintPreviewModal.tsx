@@ -33,12 +33,10 @@ export function AdmitCardPrintPreviewModal({
     setError(null);
     setBusy(true);
     setProgress(0);
-    const target = window.open('', '_blank');
     try {
       const service = await import('../../../services/pdf/admit-card-pdf.service.js');
-      await service.openAdmitCardPdf(data, target, setProgress);
+      await service.printAdmitCardPdf(data, setProgress);
     } catch (cause) {
-      target?.close();
       setError(cause);
     } finally {
       setBusy(false);

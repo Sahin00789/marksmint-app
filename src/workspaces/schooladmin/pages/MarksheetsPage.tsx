@@ -338,15 +338,15 @@ export function MarksheetsPage() {
     setPdfBusy(true);
     setPdfTask('marksheet');
     setPdfProgress(0);
-    const target = action === 'print' ? window.open('', '_blank') : null;
     const data = buildPdfData(sheet);
     try {
       const service = await import('../../../services/pdf/marksheet-pdf.service.js');
       if (action === 'download') await service.downloadMarksheetPdf(data, reportPdfProgress);
-      else await service.openMarksheetPdf(data, target, reportPdfProgress);
-      notifySuccess(action === 'download' ? 'Marksheet downloaded.' : 'Marksheet opened for printing.');
+      else await service.printMarksheetPdf(data, reportPdfProgress);
+      notifySuccess(
+        action === 'download' ? 'Marksheet downloaded.' : 'Print dialog opened for the marksheet.',
+      );
     } catch (error) {
-      target?.close();
       setPdfError(error);
       notifyError(error, 'Could not generate marksheet PDF.');
     } finally {
@@ -360,14 +360,12 @@ export function MarksheetsPage() {
     setPdfBusy(true);
     setPdfTask('all');
     setPdfProgress(0);
-    const target = window.open('', '_blank');
     try {
       const service = await import('../../../services/pdf/marksheet-pdf.service.js');
-      await service.openAllMarksheetsPdf(sheets.map(buildPdfData), target, reportPdfProgress);
+      await service.printAllMarksheetsPdf(sheets.map(buildPdfData), reportPdfProgress);
       setPrintAllOpen(false);
-      notifySuccess('Marksheets opened for printing.');
+      notifySuccess('Print dialog opened for all marksheets.');
     } catch (error) {
-      target?.close();
       setPdfError(error);
       notifyError(error, 'Could not generate marksheets.');
     } finally {

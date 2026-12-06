@@ -42,7 +42,7 @@ import {
   pdfScale,
   presentBadges,
   scalePdfStyle,
-  showPdfInWindow,
+  printPdfBlob,
   useDocumentAssets,
   type DocumentAssets,
 } from './pdf-shared.js';
@@ -239,7 +239,6 @@ function AdmitCardPage({ data, assets }: { data: AdmitCardPdfData; assets: Docum
         accent={ACCENT}
         soft={SOFT}
         qrDataUrl={assets.qrDataUrl}
-        qrSeed={admitCardQrPayload(data)}
         scale={scale}
         badges={presentBadges([
           { label: 'Reg. no.', value: dash(bundle.school.registrationNumber, '—') },
@@ -461,10 +460,28 @@ export function AdmitCardPdfPreview({ data }: { data: AdmitCardPdfData }) {
     qrColor: ACCENT,
     qrCornerColor: CORNER,
   });
+  // Mount the viewer only after the real QR is ready so the preview never
+  // flashes a placeholder that looks like a broken code.
+  const assetsReady = Object.keys(assets).length > 0;
+
+  if (!assetsReady) {
+    return (
+      <div className="pdf-canvas">
+        <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
+          <span className="h-9 w-9 animate-spin rounded-full border-2 border-[#CBD5E1] border-t-[#0F766E]" />
+          <p className="text-sm font-semibold text-[#0F766E]">Preparing A4 preview…</p>
+          <p className="max-w-xs text-xs leading-relaxed text-[#64748B]">
+            Generating the candidate verification QR.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="pdf-canvas">
       <PDFViewer
-        key={`${data.student.id}-${data.bundle.examination.id}-${Boolean(assets.qrDataUrl)}`}
+        key={`${data.student.id}-${data.bundle.examination.id}-${assets.qrDataUrl ? 'qr' : 'no-qr'}`}
         style={{ width: '100%', height: '100%' }}
       >
         <AdmitCardDocument data={data} assets={assets} />
@@ -503,16 +520,11 @@ export async function downloadAdmitCardPdf(
   );
 }
 
-export async function openAdmitCardPdf(
+export async function printAdmitCardPdf(
   data: AdmitCardPdfData,
-  target: Window | null,
   onProgress?: PdfProgressCallback,
 ): Promise<void> {
-  showPdfInWindow(
-    target,
-    await generateAdmitCardPdfBlob(data, onProgress),
-    admitCardFilename(data),
-  );
+  printPdfBlob(await generateAdmitCardPdfBlob(data, onProgress), admitCardFilename(data));
 }
 
 /* ------------------------------------------------------------------ */
@@ -581,13 +593,11 @@ export async function downloadAllAdmitCardsPdf(
   );
 }
 
-export async function openAllAdmitCardsPdf(
+export async function printAllAdmitCardsPdf(
   items: AdmitCardPdfData[],
-  target: Window | null,
   onProgress?: AdmitCardProgressCallback,
 ): Promise<void> {
-  showPdfInWindow(
-    target,
+  printPdfBlob(
     await generateAllAdmitCardsPdfBlob(items, onProgress),
     'marksmint-admit-cards.pdf',
   );

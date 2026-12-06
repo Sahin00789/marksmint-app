@@ -82,7 +82,6 @@ export function AdmitPrintAllPreviewModal({
   };
 
   const handlePrint = async () => {
-    const target = window.open('', '_blank');
     startAction('print');
     try {
       const service = await import('../../../services/pdf/admit-card-pdf.service.js');
@@ -90,10 +89,9 @@ export function AdmitPrintAllPreviewModal({
         setActionProgress(
           Math.round((percent / service.ALL_ADMIT_CARDS_PDF_PROGRESS_TOTAL) * 100),
         );
-      await service.openAllAdmitCardsPdf(items, target, report);
+      await service.printAllAdmitCardsPdf(items, report);
       setActionProgress(100);
     } catch (cause) {
-      target?.close();
       setError(cause);
     } finally {
       setAction(null);

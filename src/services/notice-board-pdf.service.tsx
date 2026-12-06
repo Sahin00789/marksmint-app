@@ -423,7 +423,6 @@ function NoticeBoardPage({
         soft={SOFT}
         logoDataUrl={logoDataUrl}
         qrDataUrl={qrDataUrl}
-        qrSeed={qrPayload(data)}
         badges={presentBadges([
           { label: 'Run by', value: dash(data.school.trustName, '—') },
           { label: 'Board', value: dash(data.school.affiliatedBoard, '—') },

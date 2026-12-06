@@ -332,18 +332,74 @@ export function downloadPdfBlob(blob: Blob, filename: string): void {
 }
 
 /**
- * Open a generated PDF in a new tab so the browser's own print dialog can be
- * used. The window is opened synchronously by the caller to avoid pop-up
- * blockers; if it is blocked we fall back to a download.
+ * Send a generated PDF straight to the browser's print dialog.
+ *
+ * The PDF is loaded into a hidden same-origin iframe and printed there, so the
+ * user never leaves the page or gets an extra tab. Keeping the iframe mounted
+ * until the dialog closes gives the browser time to finish the print job. If a
+ * browser refuses scripted printing, fall back to opening the PDF in a tab
+ * (and to a download when that is blocked too).
  */
-export function showPdfInWindow(target: Window | null, blob: Blob, filename: string): void {
-  if (!target) {
-    downloadPdfBlob(blob, filename);
-    return;
-  }
+export function printPdfBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
-  target.location.href = url;
-  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  const iframe = document.createElement('iframe');
+  iframe.setAttribute('aria-hidden', 'true');
+  iframe.setAttribute('tabindex', '-1');
+  iframe.style.position = 'fixed';
+  iframe.style.left = '0';
+  iframe.style.top = '0';
+  iframe.style.width = '1px';
+  // Firefox/Safari need a visible (but transparent) frame to initialise the
+  // PDF viewer; Chrome is happy with the same off-screen box.
+  iframe.style.height = '100px';
+  iframe.style.opacity = '0';
+  iframe.style.pointerEvents = 'none';
+  iframe.style.border = '0';
+
+  let settled = false;
+  let safetyTimer = 0;
+  const revokeLater = () =>
+    window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+
+  const fallback = () => {
+    if (settled) return;
+    settled = true;
+    window.clearTimeout(safetyTimer);
+    iframe.remove();
+    const target = window.open(url, '_blank');
+    if (!target) downloadPdfBlob(blob, filename);
+    revokeLater();
+  };
+
+  iframe.onload = () => {
+    // Chrome fires load when the PDF viewer attaches, not when the page has
+    // painted; wait long enough or the first sheet can be blank.
+    window.setTimeout(() => {
+      if (settled) return;
+      try {
+        const frameWindow = iframe.contentWindow;
+        if (!frameWindow) throw new Error('PDF frame is unavailable');
+        frameWindow.focus();
+        frameWindow.print();
+        settled = true;
+        window.clearTimeout(safetyTimer);
+        // Leave the frame mounted while the print dialog is open, then clean up.
+        window.setTimeout(() => {
+          iframe.remove();
+          URL.revokeObjectURL(url);
+        }, 60_000);
+      } catch {
+        fallback();
+      }
+    }, 700);
+  };
+
+  iframe.onerror = fallback;
+  // Some browsers never fire load for an embedded PDF; never leave the user
+  // with a silent click.
+  safetyTimer = window.setTimeout(fallback, 8_000);
+  iframe.src = url;
+  document.body.appendChild(iframe);
 }
 
 export function pdfSafeName(value: string): string {
@@ -354,38 +410,6 @@ export function pdfSafeName(value: string): string {
       .replace(/^-|-$/g, '')
       .slice(0, 60) || 'document'
   );
-}
-
-/** Deterministic visual QR fallback for when canvas export is unavailable. */
-export function qrFallbackMatrix(seed: string, size = 21): boolean[][] {
-  let hash = 2166136261;
-  for (let index = 0; index < seed.length; index += 1) {
-    hash = Math.imul(hash ^ seed.charCodeAt(index), 16777619);
-  }
-  const cells = Array.from({ length: size }, () => Array<boolean>(size).fill(false));
-  for (let y = 0; y < size; y += 1) {
-    for (let x = 0; x < size; x += 1) {
-      hash = (Math.imul(hash, 1664525) + 1013904223) >>> 0;
-      cells[y]![x] = (hash & 7) < 3;
-    }
-  }
-  const finder = (originX: number, originY: number) => {
-    for (let y = -1; y <= 7; y += 1) {
-      for (let x = -1; x <= 7; x += 1) {
-        const row = originY + y;
-        const column = originX + x;
-        if (row < 0 || row >= size || column < 0 || column >= size) continue;
-        const inside = x >= 0 && x <= 6 && y >= 0 && y <= 6;
-        cells[row]![column] =
-          inside &&
-          (x === 0 || x === 6 || y === 0 || y === 6 || (x >= 2 && x <= 4 && y >= 2 && y <= 4));
-      }
-    }
-  };
-  finder(0, 0);
-  finder(size - 7, 0);
-  finder(0, size - 7);
-  return cells;
 }
 
 /* ------------------------------------------------------------------ */
@@ -441,7 +465,6 @@ export function BrandHeader({
   badges = [],
   logoDataUrl,
   qrDataUrl,
-  qrSeed,
   scale = 1,
 }: {
   school: DocumentSchool;
@@ -450,7 +473,6 @@ export function BrandHeader({
   badges?: BadgeItem[];
   logoDataUrl?: string;
   qrDataUrl?: string;
-  qrSeed?: string;
   scale?: number;
 }) {
   const mark = schoolInitials(school.name);
@@ -529,30 +551,10 @@ export function BrandHeader({
         ) : null}
       </View>
 
-      {qrDataUrl || qrSeed ? (
+      {qrDataUrl ? (
         <View style={[s.qrBox, { width: qrSize + 10, marginLeft: scaled(8) }]}>
           <View style={[s.qrFrame, { borderColor: soft, padding: scaled(3) }]}>
-            {qrDataUrl ? (
-              <Image src={qrDataUrl} style={[s.qr, { width: qrSize, height: qrSize }]} />
-            ) : qrSeed ? (
-              <View style={[s.qrMatrix, { width: qrSize, height: qrSize }]}>
-                {qrFallbackMatrix(qrSeed).flatMap((row, rowIndex) =>
-                  row.map((filled, columnIndex) => (
-                    <View
-                      key={`${rowIndex}-${columnIndex}`}
-                      style={[
-                        s.qrCell,
-                        {
-                          width: qrSize / 21,
-                          height: qrSize / 21,
-                          backgroundColor: filled ? accent : '#FFFFFF',
-                        },
-                      ]}
-                    />
-                  )),
-                )}
-              </View>
-            ) : null}
+            <Image src={qrDataUrl} style={[s.qr, { width: qrSize, height: qrSize }]} />
           </View>
         </View>
       ) : null}
@@ -1176,16 +1178,6 @@ const s = StyleSheet.create({
   qr: {
     width: 52,
     height: 52,
-  },
-  qrMatrix: {
-    width: 52,
-    height: 52,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-  },
-  qrCell: {
-    width: 52 / 21,
-    height: 52 / 21,
   },
   titleBand: {
     borderWidth: 0.8,

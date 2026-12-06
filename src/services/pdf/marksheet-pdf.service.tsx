@@ -44,7 +44,7 @@ import {
   pdfScale,
   presentBadges,
   scalePdfStyle,
-  showPdfInWindow,
+  printPdfBlob,
   useDocumentAssets,
   type DocumentAssets,
   type DocumentSchool,
@@ -400,7 +400,6 @@ function MarksheetPage({ data, assets }: { data: MarksheetPdfData; assets: Docum
         soft={SOFT}
         logoDataUrl={assets.logoDataUrl}
         qrDataUrl={assets.qrDataUrl}
-        qrSeed={qrPayload(data)}
         scale={scale}
         badges={presentBadges([
           { label: 'Run by', value: dash(data.school.trustName, '—') },
@@ -852,9 +851,30 @@ export function MarksheetPdfPreview({ data }: { data: MarksheetPdfData }) {
     qrColor: ACCENT,
     qrCornerColor: THEME.qrCorner,
   });
+  // Wait for the real assets before mounting the viewer so the preview never
+  // flashes the decorative placeholder that used to look like a broken QR.
+  const assetsReady = Object.keys(assets).length > 0;
+
+  if (!assetsReady) {
+    return (
+      <div className="pdf-canvas">
+        <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
+          <span className="h-9 w-9 animate-spin rounded-full border-2 border-[#CBD5E1] border-t-[#0F766E]" />
+          <p className="text-sm font-semibold text-[#0F766E]">Preparing A4 preview…</p>
+          <p className="max-w-xs text-xs leading-relaxed text-[#64748B]">
+            Generating the school logo, student photo and verification QR.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="pdf-canvas">
-      <PDFViewer key={`${data.sheet.studentId}-${data.scope}-${Boolean(assets.qrDataUrl)}`} style={{ width: '100%', height: '100%' }}>
+      <PDFViewer
+        key={`${data.sheet.studentId}-${data.scope}-${assets.qrDataUrl ? 'qr' : 'no-qr'}`}
+        style={{ width: '100%', height: '100%' }}
+      >
         <MarksheetDocument data={data} assets={assets} />
       </PDFViewer>
     </div>
@@ -888,12 +908,11 @@ export async function downloadMarksheetPdf(
   downloadPdfBlob(await generateMarksheetPdfBlob(data, onProgress), marksheetFilename(data));
 }
 
-export async function openMarksheetPdf(
+export async function printMarksheetPdf(
   data: MarksheetPdfData,
-  target: Window | null,
   onProgress?: PdfProgressCallback,
 ): Promise<void> {
-  showPdfInWindow(target, await generateMarksheetPdfBlob(data, onProgress), marksheetFilename(data));
+  printPdfBlob(await generateMarksheetPdfBlob(data, onProgress), marksheetFilename(data));
 }
 
 /* ------------------------------------------------------------------ */
@@ -947,13 +966,11 @@ export async function downloadAllMarksheetsPdf(
   );
 }
 
-export async function openAllMarksheetsPdf(
+export async function printAllMarksheetsPdf(
   items: MarksheetPdfData[],
-  target: Window | null,
   onProgress?: PdfProgressCallback,
 ): Promise<void> {
-  showPdfInWindow(
-    target,
+  printPdfBlob(
     await generateAllMarksheetsPdfBlob(items, onProgress),
     'marksmint-marksheets.pdf',
   );
