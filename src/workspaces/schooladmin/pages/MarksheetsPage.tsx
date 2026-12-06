@@ -39,6 +39,11 @@ const MarksheetPdfPreview = lazy(async () => {
   return { default: module.MarksheetPdfPreview };
 });
 
+const AllMarksheetsPdfPreview = lazy(async () => {
+  const module = await import('../../../services/pdf/marksheet-pdf.service.js');
+  return { default: module.AllMarksheetsPdfPreview };
+});
+
 async function fetchAllPages<T>(
   fetchPage: (page: number) => Promise<PageEnvelope<T>>,
 ): Promise<T[]> {
@@ -74,6 +79,7 @@ export function MarksheetsPage() {
   const [examId, setExamId] = useState(rememberedExamId ?? OVERALL_SELECTION_ID);
   const [previewStudentId, setPreviewStudentId] = useState<string | null>(null);
   const [printAllOpen, setPrintAllOpen] = useState(false);
+  const [allMarksheetsBlob, setAllMarksheetsBlob] = useState<Blob | null>(null);
   const [noticeOpen, setNoticeOpen] = useState(false);
   const [noticeLoading, setNoticeLoading] = useState(false);
   const [noticePdfBusy, setNoticePdfBusy] = useState(false);
@@ -153,6 +159,7 @@ export function MarksheetsPage() {
   useEffect(() => {
     setPreviewStudentId(null);
     setPrintAllOpen(false);
+    setAllMarksheetsBlob(null);
     setNoticeOpen(false);
     setNoticeLoading(false);
     setNoticePdfBusy(false);
@@ -358,13 +365,38 @@ export function MarksheetsPage() {
   const handlePrintAll = async () => {
     setPdfError(null);
     setPdfBusy(true);
-    setPdfTask('all');
-    setPdfProgress(0);
     try {
       const service = await import('../../../services/pdf/marksheet-pdf.service.js');
-      await service.printAllMarksheetsPdf(sheets.map(buildPdfData), reportPdfProgress);
-      setPrintAllOpen(false);
+      if (allMarksheetsBlob) {
+        service.printAllMarksheetsBlob(allMarksheetsBlob);
+      } else {
+        setPdfTask('all');
+        setPdfProgress(0);
+        await service.printAllMarksheetsPdf(sheets.map(buildPdfData), reportPdfProgress);
+      }
       notifySuccess('Print dialog opened for all marksheets.');
+    } catch (error) {
+      setPdfError(error);
+      notifyError(error, 'Could not generate marksheets.');
+    } finally {
+      setPdfBusy(false);
+      setPdfTask(null);
+    }
+  };
+
+  const handleDownloadAll = async () => {
+    setPdfError(null);
+    setPdfBusy(true);
+    try {
+      const service = await import('../../../services/pdf/marksheet-pdf.service.js');
+      if (allMarksheetsBlob) {
+        service.downloadAllMarksheetsBlob(allMarksheetsBlob);
+      } else {
+        setPdfTask('all');
+        setPdfProgress(0);
+        await service.downloadAllMarksheetsPdf(sheets.map(buildPdfData), reportPdfProgress);
+      }
+      notifySuccess('All marksheets downloaded.');
     } catch (error) {
       setPdfError(error);
       notifyError(error, 'Could not generate marksheets.');
@@ -573,7 +605,10 @@ export function MarksheetsPage() {
                 scope={scope}
                 coScholasticRecords={scope === 'OVERALL' ? (coScholasticQuery.data ?? []) : []}
                 onOpenStudent={(sheet) => setPreviewStudentId(sheet.studentId)}
-                onPrintAll={() => setPrintAllOpen(true)}
+                onPrintAll={() => {
+                  setAllMarksheetsBlob(null);
+                  setPrintAllOpen(true);
+                }}
               />
             )}
         </>
@@ -626,23 +661,35 @@ export function MarksheetsPage() {
 
       <Modal
         open={printAllOpen}
-        onClose={() => setPrintAllOpen(false)}
-        icon={<Printer className="h-5 w-5" />}
-        title="Print all marksheets"
-        description="Confirm the current selection before printing every student as a separate A4 sheet."
-        size="lg"
+        onClose={() => {
+          setPrintAllOpen(false);
+          setAllMarksheetsBlob(null);
+        }}
+        icon={<FileText className="h-5 w-5" />}
+        title="All marksheets"
+        description="Preview every student's A4 page, then print the combined document or download it."
+        size="xl"
         footer={
           <>
-            <Button variant="outline" onClick={() => setPrintAllOpen(false)}>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setPrintAllOpen(false);
+                setAllMarksheetsBlob(null);
+              }}
+            >
               Back
             </Button>
+            <Button variant="secondary" loading={pdfBusy} onClick={() => void handleDownloadAll()}>
+              <Download className="h-3.5 w-3.5" /> Download PDF
+            </Button>
             <Button loading={pdfBusy} onClick={() => void handlePrintAll()}>
-              <Printer className="h-3.5 w-3.5" /> Open print dialog ({sheets.length})
+              <Printer className="h-3.5 w-3.5" /> Print all ({sheets.length})
             </Button>
           </>
         }
       >
-        <div className="space-y-4">
+        <div className="space-y-3">
           {pdfError ? <ErrorBanner error={pdfError} title="Could not prepare the PDF" /> : null}
           <div className="grid gap-3 sm:grid-cols-3">
             <PrintContextTile label="Selected class" value={selectedClass?.name ?? '—'} />
@@ -653,29 +700,23 @@ export function MarksheetsPage() {
             <PrintContextTile label="Academic year" value={activeYear?.name ?? '—'} />
           </div>
 
-          <div className="overflow-hidden rounded-xl border border-[#E2E8F0] bg-white">
-            <div className="flex items-center justify-between border-b border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3">
-              <p className="text-xs font-bold text-[#0F172A]">Students to print</p>
-              <Pill tone="info">{sheets.length}</Pill>
-            </div>
-            <div className="max-h-64 divide-y divide-[#EEF2F6] overflow-y-auto">
-              {sheets.map((sheet) => (
-                <div key={sheet.studentId} className="flex items-center justify-between px-4 py-2.5">
-                  <div className="min-w-0">
-                    <p className="truncate text-xs font-bold text-[#0F172A]">{sheet.studentName}</p>
-                    <p className="text-[11px] text-[#64748B]">Roll {sheet.rollNumber}</p>
-                  </div>
-                  <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wider text-[#94A3B8]">
-                    {sheet.className}
-                  </span>
-                </div>
-              ))}
-            </div>
+          <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5">
+            <Pill tone="info">{sheets.length} students</Pill>
+            <span className="text-[11px] font-medium text-[#64748B]">
+              A4 portrait · one page per student
+            </span>
           </div>
 
+          <Suspense fallback={<LoadingState label="Preparing A4 preview…" />}>
+            <AllMarksheetsPdfPreview
+              items={sheets.map((sheet) => buildPdfData(sheet))}
+              onReady={setAllMarksheetsBlob}
+            />
+          </Suspense>
+
           <p className="text-[11px] leading-relaxed text-[#64748B]">
-            The combined A4 PDF opens in the browser print dialog without leaving this page. Each
-            student gets a separate A4 page for the selected class and{' '}
+            The preview, print dialog and download all use this combined document. Each student gets
+            a separate A4 page for the selected class and{' '}
             {scope === 'EXAM' ? 'examination.' : 'annual academic report.'}
           </p>
         </div>

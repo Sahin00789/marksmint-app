@@ -8,7 +8,7 @@
  */
 
 import { Document, Image, Page, PDFViewer, StyleSheet, Text, View, pdf } from '@react-pdf/renderer';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ResultPreviewRow } from '../../types/domain.js';
 import type { MarksheetScope, StudentMarksheet } from '../../types/marksheets.js';
 import { PRINT_THEMES } from '../../constants/print-themes.js';
@@ -935,6 +935,107 @@ export function AllMarksheetsDocument({
   );
 }
 
+/**
+ * In-modal preview of the combined document. The combined PDF is generated
+ * once for the current student set and shown in a scrollable PDF frame. The
+ * generated blob is handed back to the page so print / download reuse the
+ * exact document the user is looking at.
+ */
+export function AllMarksheetsPdfPreview({
+  items,
+  onReady,
+}: {
+  items: MarksheetPdfData[];
+  onReady?: (blob: Blob) => void;
+}) {
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
+  const onReadyRef = useRef(onReady);
+  onReadyRef.current = onReady;
+  const assetKey = useMemo(
+    () =>
+      JSON.stringify(
+        items.map((item) => [
+          item.sheet.studentId,
+          item.school.logoUrl ?? '',
+          item.sheet.photoUrl ?? '',
+          qrPayload(item),
+          item.scope,
+        ]),
+      ),
+    [items],
+  );
+  const previewItems = useMemo(() => itemsRef.current, [assetKey]);
+  const [url, setUrl] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [progress, setProgress] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    let objectUrl: string | null = null;
+    setUrl(null);
+    setError(null);
+    setProgress(0);
+
+    void generateAllMarksheetsPdfBlob(previewItems, (percent) => {
+      if (active) setProgress(percent);
+    })
+      .then((blob) => {
+        if (!active) return;
+        objectUrl = URL.createObjectURL(blob);
+        setUrl(`${objectUrl}#toolbar=1`);
+        onReadyRef.current?.(blob);
+      })
+      .catch((cause) => {
+        if (active) setError(cause);
+      });
+
+    return () => {
+      active = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [previewItems]);
+
+  if (error) {
+    return (
+      <div className="pdf-canvas">
+        <div className="flex h-full flex-col items-center justify-center gap-2 px-6 text-center">
+          <p className="text-sm font-semibold text-[#B91C1C]">Could not prepare the preview</p>
+          <p className="max-w-sm text-xs leading-relaxed text-[#64748B]">
+            {error instanceof Error ? error.message : 'Close the dialog and try again.'}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!url) {
+    return (
+      <div className="pdf-canvas">
+        <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
+          <span className="h-9 w-9 animate-spin rounded-full border-2 border-[#CBD5E1] border-t-[#0F766E]" />
+          <p className="text-sm font-semibold text-[#0F766E]">
+            Preparing {previewItems.length} marksheets…
+          </p>
+          <div className="h-1.5 w-48 overflow-hidden rounded-full bg-[#E2E8F0]">
+            <div
+              className="h-full rounded-full bg-[#0F766E] transition-all"
+              style={{ width: `${progress}%` }}
+            />
+          </div>
+          <p className="text-[11px] text-[#64748B]">{progress}% complete</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="pdf-canvas">
+      <iframe src={url} title="Marksheets preview" className="h-full w-full" style={{ border: 0 }} />
+    </div>
+  );
+}
+
 /** Progress split: 0–65% per-student assets, 65–100% combined PDF layout. */
 export async function generateAllMarksheetsPdfBlob(
   items: MarksheetPdfData[],
@@ -974,6 +1075,16 @@ export async function printAllMarksheetsPdf(
     await generateAllMarksheetsPdfBlob(items, onProgress),
     'marksmint-marksheets.pdf',
   );
+}
+
+/** Reuse the blob already shown in the bulk preview. */
+export function downloadAllMarksheetsBlob(blob: Blob): void {
+  downloadPdfBlob(blob, 'marksmint-marksheets.pdf');
+}
+
+/** Reuse the blob already shown in the bulk preview. */
+export function printAllMarksheetsBlob(blob: Blob): void {
+  printPdfBlob(blob, 'marksmint-marksheets.pdf');
 }
 
 const styles = StyleSheet.create({
