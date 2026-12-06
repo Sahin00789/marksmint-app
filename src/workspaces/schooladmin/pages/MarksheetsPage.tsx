@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ClipboardList, Download, FileText, Printer } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ArrowRight, ClipboardList, Download, FileText, Printer } from 'lucide-react';
 import { ClassSelectorCard } from '../../../components/academic/ClassSelectorCard.js';
 import { ExamSelectorCard } from '../../../components/academic/ExamSelectorCard.js';
 import { Button } from '../../../components/ui/Button.js';
@@ -575,8 +576,21 @@ export function MarksheetsPage() {
             scope === 'OVERALL' &&
             previewsQuery.data?.[0]?.rows.length === 0 && (
               <EmptyState
+                compact
                 title="No published overall result"
-                description="Publish the overall class result first; printable marksheets are prepared from the published snapshot."
+                description={
+                  <>
+                    Publish the overall class result first; printable marksheets are prepared from the
+                    published snapshot.{' '}
+                    <Link
+                      to="/schooladmin/results"
+                      className="inline-flex items-center gap-0.5 font-semibold text-[#0F766E] underline-offset-2 hover:underline"
+                    >
+                      Open Results &amp; Publish
+                      <ArrowRight className="h-3 w-3" />
+                    </Link>
+                  </>
+                }
                 icon={ClipboardList}
               />
             )}
@@ -588,6 +602,7 @@ export function MarksheetsPage() {
             previewsQuery.data !== undefined &&
             sheets.length === 0 && (
               <EmptyState
+                compact
                 title="No students found"
                 description="No active students are placed in this class for the selected academic year."
                 icon={ClipboardList}

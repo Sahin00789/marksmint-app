@@ -72,12 +72,34 @@ export function EmptyState({
   description,
   icon: Icon = Inbox,
   action,
+  compact = false,
 }: {
   title: string;
   description?: ReactNode;
   icon?: LucideIcon;
   action?: ReactNode;
+  compact?: boolean;
 }) {
+  if (compact) {
+    return (
+      <motion.div
+        variants={fadeUp}
+        initial="initial"
+        animate="animate"
+        className="flex items-start gap-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3.5 text-left"
+      >
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white text-[#64748B] ring-1 ring-[#E2E8F0]">
+          <Icon className="h-4 w-4" />
+        </div>
+        <div className="min-w-0">
+          <h3 className="text-xs font-bold text-[#0F172A]">{title}</h3>
+          {description && <p className="mt-0.5 text-[11px] leading-5 text-[#64748B]">{description}</p>}
+          {action && <div className="mt-2">{action}</div>}
+        </div>
+      </motion.div>
+    );
+  }
+
   return (
     <motion.div
       variants={fadeUp}
