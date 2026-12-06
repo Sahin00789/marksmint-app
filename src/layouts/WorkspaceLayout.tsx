@@ -169,7 +169,7 @@ export const WorkspaceLayout: React.FC = () => {
         {/* Scrollable Page Canvas (only this element scrolls) */}
         <main
           className={`scrollbar-hidden flex-1 overflow-y-auto w-full p-2 sm:p-4 md:p-5 ${
-            isSecondaryRoute ? 'pb-8' : 'pb-[calc(7rem+env(safe-area-inset-bottom))]'
+            isSecondaryRoute ? 'pb-8' : 'pb-[calc(5.5rem+env(safe-area-inset-bottom))]'
           } lg:pb-8`}
         >
           <AnimatePresence mode="wait" initial={false}>
