@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Calendar, Menu, X } from 'lucide-react';
-import { BrandMark } from '../brand/BrandLogo.js';
+import { schoolInitials } from '../../utils/school-initials.js';
 import { NotificationBell } from '../notifications/NotificationBell.js';
 import { SchoolBranchChip } from '../profile/SchoolBranchChip.js';
 
@@ -51,7 +51,12 @@ export const MobileTopbar: React.FC<MobileTopbarProps> = ({
               className="h-6 w-6 shrink-0 rounded object-contain"
             />
           ) : (
-            <BrandMark className="h-6 w-6 shrink-0" />
+            <span
+              aria-hidden
+              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#0F766E] text-[8px] font-extrabold tracking-tight text-white"
+            >
+              {schoolInitials(schoolName, 'S').slice(0, 2)}
+            </span>
           )}
           <div className="flex min-w-0 flex-col items-start gap-0.5">
             <span className="max-w-full truncate text-xs font-bold text-[#0F172A]">
