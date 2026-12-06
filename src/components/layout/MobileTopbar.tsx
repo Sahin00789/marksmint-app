@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import { Calendar, Menu, X } from 'lucide-react';
-import { ConnectionStatusBadge } from '../status/ConnectionStatus.js';
 import { BrandMark } from '../brand/BrandLogo.js';
 import { NotificationBell } from '../notifications/NotificationBell.js';
 import { SchoolBranchChip } from '../profile/SchoolBranchChip.js';
@@ -84,8 +83,6 @@ export const MobileTopbar: React.FC<MobileTopbarProps> = ({
             <span className="truncate">{selectedYear}</span>
           </div>
         )}
-
-        <ConnectionStatusBadge compact />
 
         <NotificationBell />
       </div>

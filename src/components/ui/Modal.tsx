@@ -9,6 +9,7 @@ export type ModalSize = 'sm' | 'md' | 'lg' | 'wide' | 'xl' | 'full';
 export interface ModalProps {
   open: boolean;
   title: string;
+  /** @deprecated Modal titles no longer show supporting text. */
   description?: ReactNode;
   icon?: ReactNode;
   onClose: () => void;
@@ -33,7 +34,6 @@ const modalStack: Array<() => void> = [];
 export function Modal({
   open,
   title,
-  description,
   icon,
   onClose,
   children,
@@ -111,17 +111,6 @@ export function Modal({
                   >
                     {title}
                   </h2>
-                  {description && (
-                    <div
-                      className={`leading-relaxed text-[#64748B] ${
-                        compact ? 'mt-0.5 text-[10px] sm:text-xs' : 'mt-1 text-[11px] sm:mt-1.5 sm:text-sm'
-                      } ${
-                        typeof description === 'string' ? 'line-clamp-2 sm:line-clamp-none' : ''
-                      }`}
-                    >
-                      {description}
-                    </div>
-                  )}
                 </div>
               </div>
               <button

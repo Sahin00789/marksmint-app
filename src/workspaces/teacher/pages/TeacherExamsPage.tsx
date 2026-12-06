@@ -4,7 +4,7 @@ import { ClipboardList, LockKeyhole } from 'lucide-react';
 import { ExamCard } from '../../../components/academic/ExamCard.js';
 import { EmptyState, ErrorBanner, LoadingState } from '../../../components/ui/Feedback.js';
 import { PageHeader } from '../../../components/ui/PageHeader.js';
-import { FlowGuide } from '../../../components/ui/FlowGuide.js';
+
 import { SCREEN_ACCENTS } from '../../../constants/nav.js';
 import { useActiveAcademicYear } from '../../../hooks/useAcademicYears.js';
 import { examApi } from '../../../services/endpoints/exams.api.js';
@@ -40,15 +40,6 @@ export const TeacherExamsPage: React.FC = () => {
         description="Examination setup shared by your school administrator. Read-only."
         breadcrumbs={[{ label: 'Teaching Duty' }, { label: 'Exams' }]}
         iconAccent={SCREEN_ACCENTS.examinations}
-      />
-
-      <FlowGuide
-        steps={[
-          { label: 'Read the setup', detail: 'Open a card to see classes, subjects, evaluation types and schedules.' },
-          { label: 'Check status', detail: 'Use the filters to find unlocked or locked examinations.' },
-          { label: 'Move to marking', detail: 'Open My Marks to enter marks for the subjects assigned to you.' },
-        ]}
-        note="Configuration is owned by your school administrator. This page is read-only by design."
       />
 
       <div className="flex items-start gap-2.5 rounded-xl border border-violet-200 bg-violet-50 px-4 py-3 text-violet-900">

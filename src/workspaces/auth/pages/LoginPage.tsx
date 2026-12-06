@@ -30,6 +30,7 @@ import { notifyError, notifySuccess } from '../../../utils/toast.js';
 import { Spinner } from '../../../components/motion/Spinner.js';
 import { ConnectionStatusPanel } from '../../../components/status/ConnectionStatus.js';
 import { BrandLogo } from '../../../components/brand/BrandLogo.js';
+import { LEGAL_PUBLIC_LINKS } from '../../../constants/site.js';
 
 type StaffRole = 'SCHOOL_ADMIN' | 'TEACHER';
 
@@ -414,15 +415,9 @@ export const LoginPage: React.FC = () => {
 
                 <div className="mb-6 flex items-start justify-between gap-4 lg:mb-7">
                   <div>
-                    <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-[#0F766E] lg:text-[10px]">
-                      Staff portal
-                    </p>
-                    <h2 className="mt-1.5 text-[1.55rem] font-semibold tracking-[-0.02em] text-[#0F172A] lg:text-[1.8rem]">
+                    <h2 className="text-[1.55rem] font-semibold tracking-[-0.02em] text-[#0F172A] lg:text-[1.8rem]">
                       Welcome back
                     </h2>
-                    <p className="mt-1 text-[12px] leading-relaxed text-[#64748B] lg:text-[13px]">
-                      Choose your workspace and sign in.
-                    </p>
                   </div>
                   <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-teal-50 text-[#0F766E] ring-1 ring-teal-100 sm:flex">
                     <ShieldCheck className="h-5 w-5" />
@@ -510,6 +505,7 @@ export const LoginPage: React.FC = () => {
                     onToken={googleLogin.submit}
                     onError={googleLogin.reportError}
                     label={`Continue with Google as ${selectedRole.label}`}
+                    compactLabel="Continue with Google"
                     loadingLabel="Signing in with Google..."
                     className="w-full"
                   />
@@ -729,6 +725,17 @@ export const LoginPage: React.FC = () => {
                     Browse public results
                   </Link>
                 </p>
+                <div className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-[11px] text-[#94A3B8]">
+                  {LEGAL_PUBLIC_LINKS.map((link) => (
+                    <Link
+                      key={link.to}
+                      to={link.to}
+                      className="transition-colors hover:text-[#0F766E] hover:underline"
+                    >
+                      {link.label}
+                    </Link>
+                  ))}
+                </div>
               </div>
             </div>
           </main>

@@ -110,9 +110,7 @@ function IconInput({
 }
 
 function StepHeading({
-  eyebrow,
   title,
-  description,
 }: {
   eyebrow: string;
   title: string;
@@ -120,13 +118,9 @@ function StepHeading({
 }) {
   return (
     <div className="mb-5">
-      <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#0F766E]">
-        {eyebrow}
-      </p>
-      <h3 className="mt-1.5 text-lg font-semibold tracking-[-0.01em] text-[#0F172A]">
+      <h3 className="text-lg font-semibold tracking-[-0.01em] text-[#0F172A]">
         {title}
       </h3>
-      <p className="mt-1 text-xs leading-relaxed text-[#64748B]">{description}</p>
     </div>
   );
 }

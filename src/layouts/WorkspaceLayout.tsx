@@ -10,7 +10,6 @@ import {
   MOBILE_BOTTOM_NAV_IDS,
   ADMIN_PROFILE_SCREEN_ITEMS,
   TEACHER_PROFILE_SCREEN_ITEMS,
-  getSessionsNavItem,
   type NavItemConfig,
 } from '../constants/nav.js';
 import { DesktopSidenav } from '../components/layout/DesktopSidenav.js';
@@ -50,9 +49,7 @@ export const WorkspaceLayout: React.FC = () => {
   const selectedYear = activeYear ? `${yearLabel} (Active)` : yearLabel;
 
   const isAdmin = user?.role === 'SCHOOL_ADMIN';
-  const workspaceKey = isAdmin ? 'schooladmin' : 'teacher';
   const navItems: NavItemConfig[] = isAdmin ? ADMIN_NAV_ITEMS : TEACHER_NAV_ITEMS;
-  const sessionsItem = getSessionsNavItem(workspaceKey);
   const profileScreenItems = isAdmin ? ADMIN_PROFILE_SCREEN_ITEMS : TEACHER_PROFILE_SCREEN_ITEMS;
   const schoolProfilePath = isAdmin ? '/schooladmin/school' : '/teacher/school';
   const userProfilePath = isAdmin ? '/schooladmin/profile' : '/teacher/profile';
@@ -69,7 +66,6 @@ export const WorkspaceLayout: React.FC = () => {
   const hamburgerLowFreqItems = lowFreqItems.filter((item) => !bottomTabIdSet.has(item.id));
   const secondaryItems = [
     ...hamburgerLowFreqItems,
-    sessionsItem,
     ...profileScreenItems,
   ];
   const isSecondaryRoute = secondaryItems.some(
@@ -78,7 +74,7 @@ export const WorkspaceLayout: React.FC = () => {
   );
 
   const activeItem =
-    [...navItems, sessionsItem, ...profileScreenItems].find(
+    [...navItems, ...profileScreenItems].find(
       (item) =>
         location.pathname === item.path || location.pathname.startsWith(`${item.path}/`),
     ) || highFreqItems[0];
@@ -133,7 +129,6 @@ export const WorkspaceLayout: React.FC = () => {
         userProfilePath={userProfilePath}
         highFreqItems={highFreqItems}
         lowFreqItems={lowFreqItems}
-        sessionsItem={sessionsItem}
         onLogout={handleLogout}
       />
 
@@ -164,7 +159,7 @@ export const WorkspaceLayout: React.FC = () => {
 
         {/* Scrollable Page Canvas (only this element scrolls) */}
         <main
-          className={`flex-1 overflow-y-auto w-full p-4 sm:p-6 md:p-8 ${
+          className={`scrollbar-hidden flex-1 overflow-y-auto w-full p-2 sm:p-4 md:p-5 ${
             isSecondaryRoute ? 'pb-8' : 'pb-24'
           } lg:pb-8`}
         >
@@ -202,7 +197,6 @@ export const WorkspaceLayout: React.FC = () => {
         userProfilePath={userProfilePath}
         highFreqItems={hamburgerHighFreqItems}
         lowFreqItems={hamburgerLowFreqItems}
-        sessionsItem={sessionsItem}
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
         onLogout={handleLogout}

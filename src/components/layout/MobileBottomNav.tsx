@@ -13,7 +13,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ primaryItems }
     <nav
       aria-label="Mobile Bottom Navigation"
       style={{ gridTemplateColumns: `repeat(${primaryItems.length}, minmax(0, 1fr))` }}
-      className="fixed inset-x-0 bottom-0 z-30 grid border-t border-[#E2E8F0] bg-white/97 backdrop-blur-md px-1 pt-1 pb-[calc(6px+env(safe-area-inset-bottom))] lg:hidden shadow-lg select-none"
+      className="fixed inset-x-0 bottom-0 z-30 grid border-t border-[#E2E8F0] bg-white/97 backdrop-blur-md px-1 pt-0.5 pb-[calc(4px+env(safe-area-inset-bottom))] lg:hidden shadow-lg select-none"
     >
       {primaryItems.map((item) => {
         const Icon = item.icon;
@@ -34,11 +34,11 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ primaryItems }
                   }
                 : undefined
             }
-            className={`flex flex-col items-center justify-center gap-1 rounded-[10px] px-1 py-1.5 transition-all ${
+            className={`flex flex-col items-center justify-center gap-0.5 rounded-[10px] px-1 py-1 transition-all ${
               isActive ? 'font-bold' : 'text-[#64748B] hover:text-[#0F172A]'
             }`}
           >
-            <Icon size={18} strokeWidth={isActive ? 2.5 : 2} />
+            <Icon size={16} strokeWidth={isActive ? 2.5 : 2} />
             <span className="text-[9px] font-semibold tracking-tight">{item.short}</span>
           </Link>
         );

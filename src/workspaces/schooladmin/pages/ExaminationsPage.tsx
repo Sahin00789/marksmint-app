@@ -22,7 +22,7 @@ import {
   type SchedulePrintClass} from '../components/EvaluationSchedulePrintModal.js';
 import { GradeBandsModal } from '../../../components/profile/GradeBandsModal.js';
 import { PageHeader } from '../../../components/ui/PageHeader.js';
-import { FlowGuide } from '../../../components/ui/FlowGuide.js';
+
 
 import { Button } from '../../../components/ui/Button.js';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog.js';
@@ -229,16 +229,6 @@ export const ExaminationsPage: React.FC = () => {
             <Plus className="h-4 w-4" /> Create Examination
           </Button>
         }
-      />
-
-      <FlowGuide
-        steps={[
-          { label: 'Create the exam', detail: 'Set the name, academic year and schedule. New examinations start unlocked.' },
-          { label: 'Enable classes and subjects', detail: 'Choose participating classes, then configure components and grading for each subject.' },
-          { label: 'Assign teachers', detail: 'Authorise teachers for the subjects they will mark and set entry windows.' },
-          { label: 'Lock before release', detail: 'Locking closes configuration changes; publication still needs a readiness pass.' },
-        ]}
-        note="Subject full marks are the sum of the component maxima you configure — there is no separate full-marks field."
       />
 
       <div className="rounded-2xl border border-[#E2E8F0] bg-white p-3.5 shadow-xs">

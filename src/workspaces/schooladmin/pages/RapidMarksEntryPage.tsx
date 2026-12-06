@@ -959,9 +959,6 @@ export const RapidMarksEntryPage: React.FC = () => {
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-sm font-extrabold text-[#0F172A] sm:text-base">Rapid marks entry</h1>
-              <p className="hidden text-[10px] leading-4 text-[#64748B] sm:block">
-                One student at a time · Enter saves and moves on · ⌘/Ctrl+S saves in place
-              </p>
               <Pill tone="info">
                 {Math.min(currentIndex + 1, Math.max(1, items.length))} / {items.length}
               </Pill>

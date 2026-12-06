@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import type { NavItemConfig } from '../../constants/nav.js';
+import { SuppressPageHeadingContext } from '../ui/PageHeader.js';
 
 export function SecondaryScreenAdapter({
   item,
@@ -33,34 +34,30 @@ export function SecondaryScreenAdapter({
 
   return (
     <div>
-      <header className="mb-4 flex items-center gap-3 rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 shadow-xs lg:hidden">
+      <header className="mb-3 flex items-center gap-2 rounded-lg border border-[#E2E8F0] bg-white px-2 py-1.5 shadow-xs lg:hidden">
         <button
           type="button"
           onClick={goBack}
           aria-label={`Back from ${item.label}`}
-          className="inline-flex h-9 w-9 flex-none items-center justify-center rounded-[10px] border border-[#CBD5E1] bg-[#F8FAFC] text-[#536177] transition-colors hover:bg-[#F1F5F9]"
+          className="inline-flex h-8 w-8 flex-none items-center justify-center rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] text-[#536177] transition-colors hover:bg-[#F1F5F9] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F766E]"
         >
-          <ArrowLeft size={17} />
+          <ArrowLeft size={16} />
         </button>
-
         <span
-          className="flex h-9 w-9 flex-none items-center justify-center rounded-[10px]"
+          aria-hidden="true"
+          className="flex h-8 w-8 flex-none items-center justify-center rounded-lg"
           style={{ backgroundColor: item.accent.soft, color: item.accent.solid }}
         >
-          <Icon size={16} strokeWidth={2.4} />
+          <Icon size={15} strokeWidth={2.4} />
         </span>
-
-        <span className="min-w-0">
-          <span className="block text-[9px] font-bold uppercase tracking-[0.14em] text-[#8b97aa]">
-            {item.crumb}
-          </span>
-          <strong className="block truncate text-sm font-bold tracking-tight text-[#0F172A]">
-            {item.label}
-          </strong>
-        </span>
+        <strong className="min-w-0 truncate text-[13px] font-bold tracking-tight text-[#0F172A]">
+          {item.label}
+        </strong>
       </header>
 
-      {children}
+      <SuppressPageHeadingContext.Provider value>
+        {children}
+      </SuppressPageHeadingContext.Provider>
     </div>
   );
 }

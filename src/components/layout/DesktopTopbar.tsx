@@ -44,7 +44,7 @@ export const DesktopTopbar: React.FC<DesktopTopbarProps> = ({
 
         <span className="h-6 w-px bg-[#E2E8F0]" />
 
-        {/* Screen Title & Crumb */}
+        {/* Screen title */}
         {activeItem && (
           <div className="flex min-w-0 items-center gap-2.5">
             {Icon && (
@@ -59,9 +59,6 @@ export const DesktopTopbar: React.FC<DesktopTopbarProps> = ({
               </span>
             )}
             <div className="min-w-0">
-              <span className="block truncate text-[10px] font-bold tracking-[0.14em] text-[#8b97aa] uppercase">
-                {activeItem.crumb}
-              </span>
               <strong className="block truncate text-[14px] font-bold text-[#0F172A] tracking-tight">
                 {activeItem.label}
               </strong>

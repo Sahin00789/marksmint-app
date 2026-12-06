@@ -8,7 +8,7 @@ import { EmptyState, ErrorBanner, LoadingState, Pill } from '../../../components
 import { Modal } from '../../../components/ui/Modal.js';
 import { PageHeader } from '../../../components/ui/PageHeader.js';
 import { TaskProgressLoader } from '../../../components/ui/TaskProgressLoader.js';
-import { FlowGuide } from '../../../components/ui/FlowGuide.js';
+
 import { SCREEN_ACCENTS } from '../../../constants/nav.js';
 import { useActiveAcademicYear } from '../../../hooks/useAcademicYears.js';
 import type { NoticeBoardPdfData } from '../../../services/notice-board-pdf.service.js';
@@ -451,18 +451,6 @@ export function MarksheetsPage() {
           breadcrumbs={[{ label: 'Academic Records' }, { label: 'Marksheets' }]}
           icon={FileText}
           iconAccent={SCREEN_ACCENTS.marksheets}
-        />
-      </div>
-
-      <div className="no-print">
-        <FlowGuide
-          steps={[
-            { label: 'Choose a scope', detail: 'Select an examination or annual overall view, then a class.' },
-            { label: 'Review a sheet', detail: 'Open a student’s marksheet to see finalised marks without browser recalculation.' },
-            { label: 'Check the class', detail: 'Search the roster for incomplete sheets before release or printing.' },
-            { label: 'Print or export', detail: 'Preview the marksheet, print it, or share a notice-board summary.' },
-          ]}
-          note="Co-scholastic grades appear on annual sheets and stay outside academic marks and results."
         />
       </div>
 

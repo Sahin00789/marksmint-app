@@ -5,7 +5,6 @@ import {
   BookOpen,
   GraduationCap,
   FileSpreadsheet,
-  ShieldCheck,
   Building2,
   UserRound,
   FileText,
@@ -231,16 +230,3 @@ export const TEACHER_NAV_ITEMS: NavItemConfig[] = [
     isHighFrequency: true,
   },
 ];
-
-export function getSessionsNavItem(workspace: 'schooladmin' | 'teacher'): NavItemConfig {
-  return {
-    id: 'sessions',
-    label: 'Logged-in devices',
-    short: 'Devices',
-    crumb: 'Account',
-    path: `/${workspace}/sessions`,
-    icon: ShieldCheck,
-    accent: SCREEN_ACCENTS.security!,
-    isHighFrequency: false,
-  };
-}

@@ -98,15 +98,9 @@ export const InfoPage: React.FC<{ page: InfoPageData }> = ({ page }) => {
             <Icon className="h-6 w-6" />
           </span>
           <div className="min-w-0">
-            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-teal-200">
-              {page.eyebrow}
-            </p>
-            <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-[28px]">
+            <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px]">
               {page.title}
             </h1>
-            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-teal-50/90">
-              {page.summary}
-            </p>
             <p className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[11px] font-medium text-teal-50">
               <ShieldCheck className="h-3.5 w-3.5" />
               Last updated {page.updated}

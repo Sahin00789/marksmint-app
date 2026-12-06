@@ -168,7 +168,6 @@ function MarkBar({
 function SubjectPerformance({
   subjects,
   evaluationTypes,
-  version,
 }: {
   subjects: PublicResultSubject[];
   evaluationTypes: string[];
@@ -178,15 +177,9 @@ function SubjectPerformance({
     <div className="border-t border-[#E2E8F0] bg-[#FBFCFD] px-4 py-5 sm:px-7 sm:py-6">
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#0F766E]">
-            Official snapshot{version !== undefined ? ` · v${version}` : ''}
-          </p>
-          <h2 className="mt-1 text-base font-bold tracking-tight text-[#0F172A] sm:text-lg">
+          <h2 className="text-base font-bold tracking-tight text-[#0F172A] sm:text-lg">
             Subject-wise performance
           </h2>
-          <p className="mt-0.5 text-[11px] text-[#64748B]">
-            Marks come from the active published snapshot; evaluation breakdowns sit inside each subject total
-          </p>
         </div>
         <span className="shrink-0 rounded-full border border-[#E2E8F0] bg-white px-3 py-1.5 text-[10px] font-bold uppercase tracking-wide text-[#475569]">
           {subjects.length} {subjects.length === 1 ? 'subject' : 'subjects'}
@@ -428,11 +421,7 @@ export const PublicResultViewPage: React.FC = () => {
               </span>
             )}
             <div className="min-w-0 flex-1">
-              <p className="flex items-center gap-2 text-[9px] font-bold uppercase tracking-[0.24em] text-teal-100/80 sm:text-[10px]">
-                <span className="h-px w-5 bg-teal-300/70" />
-                Published result
-              </p>
-              <h1 className="mt-1.5 text-xl font-semibold tracking-tight sm:text-3xl">
+              <h1 className="text-xl font-semibold tracking-tight sm:text-3xl">
                 {session.school.name}
               </h1>
               <p className="mt-1 text-xs font-medium text-white/75 sm:text-sm">{examinationName}</p>
@@ -456,10 +445,7 @@ export const PublicResultViewPage: React.FC = () => {
 
         <div className="grid gap-4 border-b border-[#E2E8F0] px-5 py-5 sm:px-7 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
           <div className="min-w-0">
-            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#0F766E]">
-              Student record
-            </p>
-            <h2 className="mt-1 truncate text-xl font-semibold tracking-tight text-[#0F172A] sm:text-2xl">
+            <h2 className="truncate text-xl font-semibold tracking-tight text-[#0F172A] sm:text-2xl">
               {studentName || '—'}
             </h2>
             <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[11px] text-[#64748B]">

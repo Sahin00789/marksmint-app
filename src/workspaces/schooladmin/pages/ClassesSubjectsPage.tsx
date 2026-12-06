@@ -15,7 +15,7 @@ import { motion } from 'framer-motion';
 import { scaleIn, stagger } from '../../../components/motion/animations.js';
 import { AssignClassSubjectsModal } from '../../../components/academic/AssignClassSubjectsModal.js';
 import { PageHeader } from '../../../components/ui/PageHeader.js';
-import { FlowGuide } from '../../../components/ui/FlowGuide.js';
+
 
 import { Button } from '../../../components/ui/Button.js';
 import { Field, inputClass, TextInput } from '../../../components/ui/Form.js';
@@ -164,17 +164,7 @@ export function ClassesSubjectsPage() {
         iconAccent={SCREEN_ACCENTS.classes}
       />
 
-      <FlowGuide
-        steps={[
-          { label: 'Confirm the year', detail: 'The active academic year comes from the top bar and applies to new classes.' },
-          { label: 'Create classes', detail: 'Add each class with its level, then review its assigned codes.' },
-          { label: 'Add subjects', detail: 'Create academic subjects with normalised codes for use in examinations.' },
-          { label: 'Keep activities separate', detail: 'Use the Co-curricular tab for activities outside marks and results.' },
-        ]}
-        note="Subject assignments to teachers are managed from the Subjects tab; co-scholastic activities never enter academic marks."
-      />
-
-      <div className="mb-5 flex flex-wrap gap-1 rounded-xl border border-[#E2E8F0] bg-white p-1">
+      <div className="mb-4 grid grid-cols-3 gap-1 rounded-xl border border-[#E2E8F0] bg-white p-1">
         {(
           [
             ['classes', 'Classes', Layers],
@@ -189,14 +179,14 @@ export function ClassesSubjectsPage() {
               setTab(id);
               void navigate(tabPath(id));
             }}
-            className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${
+            className={`flex min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 text-center text-[10px] font-semibold leading-tight transition-colors sm:flex-row sm:gap-1.5 sm:px-3 sm:text-xs ${
               tab === id
                 ? 'bg-[#0F766E] text-white shadow-xs'
                 : 'text-[#475569] hover:bg-[#F8FAFC]'
             }`}
           >
-            <Icon className="h-3.5 w-3.5" />
-            {label}
+            <Icon className="h-3.5 w-3.5 shrink-0" />
+            <span className="min-w-0">{label}</span>
           </button>
         ))}
       </div>
@@ -909,7 +899,7 @@ function AssignCoScholasticModal({
           />
         </div>
 
-        <div className="max-h-80 space-y-1.5 overflow-y-auto pr-1">
+        <div className="scrollbar-hidden max-h-80 space-y-1.5 overflow-y-auto pr-1">
           {visibleActivities.length === 0 ? (
             <div className="rounded-xl border border-dashed border-[#CBD5E1] px-4 py-8 text-center text-xs text-[#64748B]">
               No activities match this search. Create them in the Co-curricular tab first.

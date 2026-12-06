@@ -276,10 +276,7 @@ export const PublicSchoolPage: React.FC = () => {
               </span>
             )}
             <div className="min-w-0 flex-1">
-              <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#0F766E]">
-                School results
-              </p>
-              <h1 className="mt-0.5 text-xl font-semibold tracking-tight text-[#0F172A]">
+              <h1 className="text-xl font-semibold tracking-tight text-[#0F172A]">
                 {school.name}
               </h1>
               <p

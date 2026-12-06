@@ -1,9 +1,13 @@
+import { useState } from 'react';
 import { UserRound } from 'lucide-react';
 import { PageHeader } from '../../../components/ui/PageHeader.js';
 import { SCREEN_ACCENTS } from '../../../constants/nav.js';
 import { UserProfilePanel } from '../../../components/profile/UserProfilePanel.js';
+import { LoggedDevicesModal } from '../../../components/profile/LoggedDevicesModal.js';
 
 export function UserProfilePage() {
+  const [devicesOpen, setDevicesOpen] = useState(false);
+
   return (
     <div>
       <PageHeader
@@ -14,7 +18,8 @@ export function UserProfilePage() {
         icon={UserRound}
         iconAccent={{ solid: '#64748B', soft: SCREEN_ACCENTS.security!.soft }}
       />
-      <UserProfilePanel />
+      <UserProfilePanel onManageDevices={() => setDevicesOpen(true)} />
+      <LoggedDevicesModal open={devicesOpen} onClose={() => setDevicesOpen(false)} />
     </div>
   );
 }

@@ -415,6 +415,15 @@ export const privacyPage: InfoPageData = {
       ],
     },
     {
+      id: 'contact',
+      title: '12. Contact and data controller',
+      paragraphs: [
+        `MarksMint is responsible for the personal data it collects directly through the Service. For student records entered by a school, the school decides what is recorded and how it is used, and MarksMint processes that data on the school's behalf.`,
+        `For privacy questions, access or deletion requests, or concerns about how data is handled, email ${SITE.privacyEmail}. We may ask for information needed to verify your identity before acting on a request. If your request concerns a student record, please contact the school as well — the school can usually act fastest.`,
+      ],
+      links: [{ label: 'Contact us', to: '/contact' }],
+    },
+    {
       id: 'future-products',
       title: '13. Pro products and advertising',
       paragraphs: [

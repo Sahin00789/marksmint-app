@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { ChevronRight, LogOut, X } from 'lucide-react';
+import { BookOpen, ChevronRight, LogOut, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { EASE_OUT } from '../motion/animations.js';
 import type { NavItemConfig } from '../../constants/nav.js';
 import { SchoolProfileCard, UserProfileCard } from '../profile/ProfileCards.js';
 import { BrandMark } from '../brand/BrandLogo.js';
+import { ConnectionStatusStrip } from '../status/ConnectionStatus.js';
 
 export interface HamburgerMenuProps {
   isAdmin: boolean;
@@ -19,7 +20,6 @@ export interface HamburgerMenuProps {
   userProfilePath: string;
   highFreqItems: NavItemConfig[];
   lowFreqItems: NavItemConfig[];
-  sessionsItem?: NavItemConfig;
   open: boolean;
   onClose: () => void;
   onLogout: () => void;
@@ -37,7 +37,6 @@ export const HamburgerMenu: React.FC<HamburgerMenuProps> = ({
   userProfilePath,
   highFreqItems,
   lowFreqItems,
-  sessionsItem,
   open,
   onClose,
   onLogout,
@@ -210,39 +209,6 @@ export const HamburgerMenu: React.FC<HamburgerMenuProps> = ({
                 isActive={isActivePath(schoolProfilePath)}
                 onClick={onClose}
               />
-              {sessionsItem && (() => {
-                const SessionsIcon = sessionsItem.icon;
-                const isSessionsActive = isActivePath(sessionsItem.path);
-                return (
-                  <Link
-                    to={sessionsItem.path}
-                    onClick={onClose}
-                    className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-[12px] font-semibold transition-all ${
-                      isSessionsActive
-                        ? 'border-teal-400/40 bg-teal-400/10 text-teal-100'
-                        : 'border-white/10 bg-white/5 text-[#b9c7de] hover:bg-white/10 hover:text-white'
-                    }`}
-                  >
-                    <span className="flex min-w-0 items-center gap-2.5">
-                      <span
-                        className={`flex h-7 w-7 flex-none items-center justify-center rounded-lg ${
-                          isSessionsActive ? 'bg-teal-400/20 text-teal-100' : 'bg-white/10 text-[#dce5f4]'
-                        }`}
-                      >
-                        <SessionsIcon size={14} />
-                      </span>
-                      <span className="truncate">{sessionsItem.label}</span>
-                    </span>
-                    <span
-                      className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide ${
-                        isSessionsActive ? 'bg-teal-400/20 text-teal-100' : 'bg-white/10 text-[#9fb3cf]'
-                      }`}
-                    >
-                      Device
-                    </span>
-                  </Link>
-                );
-              })()}
               <UserProfileCard
                 fullName={userFullName}
                 email={userEmail}
@@ -268,20 +234,33 @@ export const HamburgerMenu: React.FC<HamburgerMenuProps> = ({
 
             {/* Account */}
             <div className="border-t border-white/8 bg-[#0c182b] p-3">
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onLogout();
-                }}
-                className="flex w-full items-center justify-between gap-2 rounded-xl border border-[#ff8a98]/18 bg-[#ff8a98]/8 px-3 py-2.5 text-[12px] font-semibold text-[#ffc4cc] transition hover:border-[#ff8a98]/35 hover:bg-[#ff8a98]/14 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff8a98]/50"
-              >
-                <span className="flex items-center gap-2.5">
-                  <LogOut size={15} />
-                  <span>Sign out</span>
-                </span>
-                <ChevronRight aria-hidden className="h-3.5 w-3.5 opacity-60" />
-              </button>
+              <div className="grid grid-cols-2 gap-2">
+                <Link
+                  to={isAdmin ? '/schooladmin/guide' : '/teacher/guide'}
+                  onClick={onClose}
+                  className={`flex w-full items-center gap-2 rounded-xl border px-3 py-2.5 text-[12px] font-semibold transition-all ${
+                    isActivePath(isAdmin ? '/schooladmin/guide' : '/teacher/guide')
+                      ? 'border-teal-400/40 bg-teal-400/10 text-teal-100'
+                      : 'border-white/10 bg-white/5 text-[#b9c7de] hover:bg-white/10 hover:text-white'
+                  }`}
+                >
+                  <BookOpen size={15} className="flex-none" />
+                  <span className="truncate">User guide</span>
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onLogout();
+                  }}
+                  className="flex w-full items-center gap-2 rounded-xl border border-[#ff8a98]/18 bg-[#ff8a98]/8 px-3 py-2.5 text-[12px] font-semibold text-[#ffc4cc] transition hover:border-[#ff8a98]/35 hover:bg-[#ff8a98]/14 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff8a98]/50"
+                >
+                  <LogOut size={15} className="flex-none" />
+                  <span className="truncate">Sign out</span>
+                </button>
+              </div>
+
+              <ConnectionStatusStrip className="mt-2" />
             </div>
           </motion.aside>
         </div>

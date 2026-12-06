@@ -1,9 +1,10 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { LogOut } from 'lucide-react';
+import { BookOpen, LogOut } from 'lucide-react';
 import type { NavItemConfig } from '../../constants/nav.js';
 import { SchoolProfileCard, UserProfileCard } from '../profile/ProfileCards.js';
 import { BrandLogo } from '../brand/BrandLogo.js';
+import { LEGAL_PUBLIC_LINKS } from '../../constants/site.js';
 
 export { initials } from '../../utils/initials.js';
 
@@ -18,7 +19,6 @@ export interface DesktopSidenavProps {
   userProfilePath: string;
   highFreqItems: NavItemConfig[];
   lowFreqItems: NavItemConfig[];
-  sessionsItem?: NavItemConfig;
   onLogout: () => void;
 }
 
@@ -33,7 +33,6 @@ export const DesktopSidenav: React.FC<DesktopSidenavProps> = ({
   userProfilePath,
   highFreqItems,
   lowFreqItems,
-  sessionsItem,
   onLogout,
 }) => {
   const location = useLocation();
@@ -84,9 +83,9 @@ export const DesktopSidenav: React.FC<DesktopSidenavProps> = ({
       </span>
 
       {/* Navigation Groups */}
-      <nav aria-label="Workspace navigation" className="flex-1 overflow-y-auto space-y-1 pr-0.5">
+      <nav aria-label="Workspace navigation" className="flex-1 overflow-y-auto space-y-0.5 pr-0.5">
         {/* High-frequency daily screens */}
-        <div className="space-y-1">
+        <div className="space-y-0.5">
           {highFreqItems.map((item) => {
             const Icon = item.icon;
             const isActive =
@@ -105,20 +104,20 @@ export const DesktopSidenav: React.FC<DesktopSidenavProps> = ({
                       }
                     : undefined
                 }
-                className={`flex items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-left text-[12px] font-semibold transition-all ${
+                className={`flex items-center gap-2 rounded-[10px] px-2 py-1.5 text-left text-[12px] font-semibold transition-all ${
                   isActive
                     ? 'text-white'
                     : 'text-[#94a3b8] hover:bg-white/6 hover:text-white'
                 }`}
               >
                 <span
-                  className="flex h-7 w-7 flex-none items-center justify-center rounded-[8px]"
+                  className="flex h-6 w-6 flex-none items-center justify-center rounded-[8px]"
                   style={{
                     backgroundColor: isActive ? item.accent.solid : 'rgba(255,255,255,0.08)',
                     color: isActive ? '#ffffff' : item.accent.solid,
                   }}
                 >
-                  <Icon size={16} strokeWidth={isActive ? 2.4 : 2} />
+                  <Icon size={15} strokeWidth={isActive ? 2.4 : 2} />
                 </span>
                 <span className="truncate">{item.label}</span>
               </Link>
@@ -175,41 +174,6 @@ export const DesktopSidenav: React.FC<DesktopSidenavProps> = ({
 
       {/* Pinned Account card & Sign Out */}
       <div className="mt-auto pt-3 border-t border-white/8 space-y-1.5">
-        {sessionsItem && (() => {
-          const SessionsIcon = sessionsItem.icon;
-          const isSessionsActive =
-            location.pathname === sessionsItem.path ||
-            location.pathname.startsWith(`${sessionsItem.path}/`);
-          return (
-            <Link
-              to={sessionsItem.path}
-              className={`flex items-center justify-between gap-2 rounded-[10px] border px-2.5 py-2 text-[11px] font-semibold transition-all ${
-                isSessionsActive
-                  ? 'border-teal-400/40 bg-teal-400/10 text-teal-100'
-                  : 'border-white/10 bg-white/5 text-[#b9c7de] hover:bg-white/10 hover:text-white'
-              }`}
-            >
-              <span className="flex min-w-0 items-center gap-2">
-                <span
-                  className={`flex h-6 w-6 flex-none items-center justify-center rounded-md ${
-                    isSessionsActive ? 'bg-teal-400/20 text-teal-100' : 'bg-white/10 text-[#dce5f4]'
-                  }`}
-                >
-                  <SessionsIcon size={13} />
-                </span>
-                <span className="truncate">{sessionsItem.label}</span>
-              </span>
-              <span
-                className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide ${
-                  isSessionsActive ? 'bg-teal-400/20 text-teal-100' : 'bg-white/10 text-[#9fb3cf]'
-                }`}
-              >
-                Device
-              </span>
-            </Link>
-          );
-        })()}
-
         <UserProfileCard
           fullName={userFullName}
           email={userEmail}
@@ -218,6 +182,18 @@ export const DesktopSidenav: React.FC<DesktopSidenavProps> = ({
           isActive={location.pathname === userProfilePath}
         />
 
+        <Link
+          to={isAdmin ? '/schooladmin/guide' : '/teacher/guide'}
+          className={`flex w-full items-center gap-2.5 rounded-[10px] px-3 py-2 text-[12px] font-semibold transition ${
+            location.pathname === (isAdmin ? '/schooladmin/guide' : '/teacher/guide')
+              ? 'bg-[#13365e] text-white'
+              : 'text-[#8ba0c2] hover:bg-[rgba(255,255,255,.06)] hover:text-[#d5e2f5]'
+          }`}
+        >
+          <BookOpen size={15} />
+          <span>User guide</span>
+        </Link>
+
         <button
           onClick={onLogout}
           className="flex w-full items-center gap-2.5 rounded-[10px] px-3 py-2 text-[12px] font-semibold text-[#8ba0c2] transition hover:bg-[rgba(255,120,135,.12)] hover:text-[#ffd7dc]"
@@ -225,6 +201,18 @@ export const DesktopSidenav: React.FC<DesktopSidenavProps> = ({
           <LogOut size={15} />
           <span>Sign out</span>
         </button>
+
+        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 pt-1 text-[9.5px] font-medium text-[#6b7f9e]">
+          {LEGAL_PUBLIC_LINKS.map((link) => (
+            <Link
+              key={link.to}
+              to={link.to}
+              className="transition-colors hover:text-[#dce5f4] hover:underline"
+            >
+              {link.label}
+            </Link>
+          ))}
+        </div>
       </div>
     </aside>
   );

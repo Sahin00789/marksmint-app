@@ -9,8 +9,8 @@ import {
   MapPin,
   Pencil,
   PenLine,
+  ShieldCheck,
   Trash2,
-  UserRound,
 } from 'lucide-react';
 import { useAuthStore } from '../../stores/auth.store.js';
 import { authApi } from '../../services/endpoints/auth.api.js';
@@ -21,6 +21,7 @@ import { Modal } from '../ui/Modal.js';
 import { ErrorBanner } from '../ui/Feedback.js';
 import { Spinner } from '../motion/Spinner.js';
 import { lookupPostalCode, type PostOffice } from '../../utils/postalApi.js';
+import { initials } from '../../utils/initials.js';
 import {
   ALLOWED_IMAGE_TYPES,
   PROFILE_IMAGE_LIMIT,
@@ -75,7 +76,7 @@ function unique(values: Array<string | null>): string[] {
   return Array.from(new Set(values.filter((value): value is string => Boolean(value))));
 }
 
-export function UserProfilePanel() {
+export function UserProfilePanel({ onManageDevices }: { onManageDevices?: () => void }) {
   const user = useAuthStore((state) => state.user);
   const setUser = useAuthStore((state) => state.setUser);
   const photoInputRef = useRef<HTMLInputElement>(null);
@@ -294,8 +295,8 @@ export function UserProfilePanel() {
     const Icon = isPhoto ? Camera : PenLine;
 
     return (
-      <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
-        <div className="mb-2.5 flex items-center gap-2">
+      <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-2.5 sm:p-3">
+        <div className="mb-2 flex items-center gap-2 sm:mb-2.5">
           <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-white text-[#0F766E] shadow-2xs">
             <Icon size={14} />
           </span>
@@ -309,7 +310,7 @@ export function UserProfilePanel() {
           <button
             type="button"
             onClick={() => setPhotoModalOpen(true)}
-            className="group relative flex h-28 w-full items-center justify-center overflow-hidden rounded-lg border border-dashed border-[#CBD5E1] bg-white transition hover:border-[#0F766E] hover:bg-teal-50/30 focus:outline-none focus:ring-2 focus:ring-[#0F766E]/30"
+            className="group relative flex h-24 w-full items-center justify-center overflow-hidden rounded-lg border border-dashed border-[#CBD5E1] bg-white transition hover:border-[#0F766E] hover:bg-teal-50/30 focus:outline-none focus:ring-2 focus:ring-[#0F766E]/30 sm:h-28"
             aria-label="View or change photo"
             title="Click to view or change photo"
           >
@@ -323,7 +324,7 @@ export function UserProfilePanel() {
             </span>
           </button>
         ) : (
-          <div className="flex h-20 items-center justify-center overflow-hidden rounded-lg border border-dashed border-[#CBD5E1] bg-white">
+          <div className="flex h-16 items-center justify-center overflow-hidden rounded-lg border border-dashed border-[#CBD5E1] bg-white sm:h-20">
             {value ? (
               <img src={value} alt={`${label} preview`} className="h-full w-full object-contain" />
             ) : (
@@ -332,7 +333,7 @@ export function UserProfilePanel() {
           </div>
         )}
 
-        <div className="mt-2.5 flex items-center gap-2">
+        <div className="mt-2 flex items-center gap-2 sm:mt-2.5">
           <input
             ref={isPhoto ? photoInputRef : signatureInputRef}
             type="file"
@@ -374,63 +375,90 @@ export function UserProfilePanel() {
     .join(', ');
 
   return (
-    <div className="space-y-4">
-      <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-xs sm:p-5">
-        <div className="mb-4 flex items-center justify-between gap-3 border-b border-[#EEF2F6] pb-3">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#E2E2FD] text-[#4f46e5]">
-              <UserRound className="h-4 w-4" />
+    <div className="space-y-3 sm:space-y-4">
+      <div className="rounded-2xl border border-[#E2E8F0] bg-white p-3 shadow-xs sm:p-5">
+        <div className="mb-3 flex items-center justify-between gap-2.5 border-b border-[#EEF2F6] pb-3 sm:mb-4">
+          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#E2E2FD] text-sm font-black text-[#4f46e5] sm:h-14 sm:w-14 sm:rounded-2xl sm:text-base">
+              {saved.photoDataUrl ? (
+                <img
+                  src={saved.photoDataUrl}
+                  alt="Profile photo"
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                initials(saved.fullName || 'User')
+              )}
             </span>
-            <div>
-              <h2 className="text-sm font-bold text-[#0F172A]">Personal details</h2>
-              <p className="text-[11px] text-[#64748B]">Your identity and contact information</p>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-bold text-[#0F172A] sm:text-base">
+                {displayValue(saved.fullName)}
+              </p>
+              <p className="truncate text-[11px] text-[#64748B] sm:text-xs">
+                {displayValue(user?.email)}
+              </p>
+              <span className="mt-1 inline-flex rounded-full border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-[#475569]">
+                {roleLabel(user?.role)}
+              </span>
             </div>
           </div>
-          <Button type="button" variant="secondary" size="sm" onClick={openDetailsModal}>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            className="shrink-0"
+            onClick={openDetailsModal}
+          >
             <Pencil className="h-3.5 w-3.5" /> Edit
           </Button>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="sm:col-span-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-3">
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-[#64748B]">Full name</p>
-            <p className="mt-1 text-sm font-semibold text-[#0F172A]">{displayValue(saved.fullName)}</p>
+        <div className="grid gap-2 sm:grid-cols-2 sm:gap-3">
+          <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2.5 sm:px-3.5 sm:py-3">
+            <p className="text-[10px] font-semibold uppercase tracking-wide text-[#64748B]">
+              Designation
+            </p>
+            <p className="mt-0.5 text-[13px] font-medium text-[#0F172A] sm:mt-1 sm:text-sm">
+              {displayValue(saved.designation)}
+            </p>
           </div>
-          <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-3">
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-[#64748B]">Designation</p>
-            <p className="mt-1 text-sm font-medium text-[#0F172A]">{displayValue(saved.designation)}</p>
+          <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2.5 sm:px-3.5 sm:py-3">
+            <p className="text-[10px] font-semibold uppercase tracking-wide text-[#64748B]">
+              Phone
+            </p>
+            <p className="mt-0.5 text-[13px] font-medium text-[#0F172A] sm:mt-1 sm:text-sm">
+              {displayValue(saved.phone)}
+            </p>
           </div>
-          <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-3">
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-[#64748B]">Phone</p>
-            <p className="mt-1 text-sm font-medium text-[#0F172A]">{displayValue(saved.phone)}</p>
-          </div>
-          <div className="sm:col-span-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-3">
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-[#64748B]">Qualification</p>
-            <p className="mt-1 text-sm font-medium text-[#0F172A]">{displayValue(saved.qualification)}</p>
-          </div>
-          <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-3">
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-[#64748B]">Email</p>
-            <p className="mt-1 break-all text-sm font-medium text-[#0F172A]">{displayValue(user?.email)}</p>
-          </div>
-          <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-3">
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-[#64748B]">Role</p>
-            <p className="mt-1 text-sm font-medium text-[#0F172A]">{roleLabel(user?.role)}</p>
+          <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2.5 sm:col-span-2 sm:px-3.5 sm:py-3">
+            <p className="text-[10px] font-semibold uppercase tracking-wide text-[#64748B]">
+              Qualification
+            </p>
+            <p className="mt-0.5 text-[13px] font-medium text-[#0F172A] sm:mt-1 sm:text-sm">
+              {displayValue(saved.qualification)}
+            </p>
           </div>
           {isTeacher && (
-            <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-3">
-              <p className="text-[10px] font-semibold uppercase tracking-wide text-[#64748B]">Teacher code</p>
-              <p className="mt-1 text-sm font-medium text-[#0F172A]">{displayValue(user?.teacherCode)}</p>
+            <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2.5 sm:col-span-2 sm:px-3.5 sm:py-3">
+              <p className="text-[10px] font-semibold uppercase tracking-wide text-[#64748B]">
+                Teacher code
+              </p>
+              <p className="mt-0.5 text-[13px] font-medium text-[#0F172A] sm:mt-1 sm:text-sm">
+                {displayValue(user?.teacherCode)}
+              </p>
             </div>
           )}
-          <div className="sm:col-span-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-3">
+          <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2.5 sm:col-span-2 sm:px-3.5 sm:py-3">
             <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-[#64748B]">
               <MapPin className="h-3.5 w-3.5" /> Address
             </p>
-            <p className="mt-1 text-sm font-medium text-[#0F172A]">{addressDisplay || '—'}</p>
+            <p className="mt-0.5 text-[13px] font-medium text-[#0F172A] sm:mt-1 sm:text-sm">
+              {addressDisplay || '—'}
+            </p>
           </div>
         </div>
 
-        <div className="mt-4 flex items-start gap-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-3 text-xs text-[#64748B]">
+        <div className="mt-3 flex items-start gap-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2.5 text-[11px] text-[#64748B] sm:mt-4 sm:px-3.5 sm:py-3 sm:text-xs">
           <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#0F766E]" />
           <p>
             Email and role are managed by your school administrator. Contact them if either needs
@@ -439,13 +467,13 @@ export function UserProfilePanel() {
         </div>
       </div>
 
-      <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-xs sm:p-5">
-        <div className="mb-4 flex items-center gap-2.5 border-b border-[#EEF2F6] pb-3">
+      <div className="rounded-2xl border border-[#E2E8F0] bg-white p-3 shadow-xs sm:p-5">
+        <div className="mb-3 flex items-center gap-2.5 border-b border-[#EEF2F6] pb-3 sm:mb-4">
           <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#CCFBF1] text-[#0F766E]">
             <Camera className="h-4 w-4" />
           </span>
           <div>
-            <h2 className="text-sm font-bold text-[#0F172A]">Photo & signature</h2>
+            <h2 className="text-sm font-bold text-[#0F172A]">Photo &amp; signature</h2>
             <p className="text-[11px] text-[#64748B]">
               Used on admit cards, marksheets and ID cards. PNG, JPEG or WebP; large images are
               compressed automatically and stored on Cloudinary.
@@ -453,7 +481,7 @@ export function UserProfilePanel() {
           </div>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-2.5 sm:grid-cols-2 sm:gap-3">
           {imageTile('photo', 'Passport photo', 'A clear head-and-shoulders image.', form.photoDataUrl)}
           {imageTile('signature', 'Signature', 'Sign on white paper and scan or photograph it.', form.signatureDataUrl)}
         </div>
@@ -496,6 +524,32 @@ export function UserProfilePanel() {
             </div>
           </div>
         )}
+      </div>
+
+      <div className="rounded-2xl border border-[#E2E8F0] bg-white p-3 shadow-xs sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
+          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#F1F5F9] text-[#475569]">
+              <ShieldCheck className="h-4 w-4" />
+            </span>
+            <div className="min-w-0">
+              <h2 className="text-sm font-bold text-[#0F172A]">Account security</h2>
+              <p className="text-[11px] text-[#64748B]">
+                Review devices signed in to your account and sign out anything you don&apos;t
+                recognise.
+              </p>
+            </div>
+          </div>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            className="w-full sm:w-auto"
+            onClick={onManageDevices}
+          >
+            <ShieldCheck className="h-3.5 w-3.5" /> Logged-in devices
+          </Button>
+        </div>
       </div>
 
       <Modal

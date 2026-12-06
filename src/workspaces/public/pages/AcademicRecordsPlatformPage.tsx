@@ -322,14 +322,6 @@ const tabs = [
 export const AcademicRecordsPlatformPage: React.FC = () => {
   const [activeRole, setActiveRole] = React.useState(0);
 
-  React.useEffect(() => {
-    const previousTitle = document.title;
-    document.title = `${platformPage.title} | MarksMint`;
-    return () => {
-      document.title = previousTitle;
-    };
-  }, []);
-
   const guide = platformPage.roleGuides[activeRole];
 
   const onTabKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {

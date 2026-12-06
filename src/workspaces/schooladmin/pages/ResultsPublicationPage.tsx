@@ -13,7 +13,7 @@ import {
   ShieldCheck,
   Users} from 'lucide-react';
 import { PageHeader } from '../../../components/ui/PageHeader.js';
-import { FlowGuide } from '../../../components/ui/FlowGuide.js';
+
 
 import { Button } from '../../../components/ui/Button.js';
 import { Badge } from '../../../components/ui/Badge.js';
@@ -324,16 +324,6 @@ export const ResultsPublicationPage: React.FC = () => {
             )}
           </div>
         }
-      />
-
-      <FlowGuide
-        steps={[
-          { label: 'Choose the scope', detail: 'The active year comes from the top bar; choose the examination whose classes you are publishing.' },
-          { label: 'Read the report', detail: 'Readiness lists missing entries, unverified evaluations and configuration errors.' },
-          { label: 'Resolve blockers', detail: 'Open the linked marksheets or settings, then re-run readiness.' },
-          { label: 'Publish a version', detail: 'Confirmation creates a checksummed snapshot and makes it the active public record.' },
-        ]}
-        note="Unpublishing stops public access and download links immediately. The original marks remain in the record."
       />
 
       {actionError && (

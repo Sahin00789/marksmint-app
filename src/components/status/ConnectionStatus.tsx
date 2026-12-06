@@ -18,6 +18,12 @@ const TONE_PILL: Record<Tone, string> = {
   down: 'border-rose-200 bg-rose-50 text-rose-700',
 };
 
+const TONE_DOT: Record<Tone, string> = {
+  healthy: 'bg-emerald-400',
+  pending: 'bg-amber-400',
+  down: 'bg-rose-400',
+};
+
 const TONE_ICON: Record<Tone, LucideIcon> = {
   healthy: CheckCircle2,
   pending: Clock3,
@@ -123,6 +129,52 @@ export const ConnectionStatusPanel: React.FC = () => {
         title={`Realtime: ${REALTIME_LABEL[realtime]}`}
         tone={realtime === 'connected' ? 'healthy' : realtime === 'disconnected' ? 'down' : 'pending'}
       />
+    </section>
+  );
+};
+
+export const ConnectionStatusStrip: React.FC<{ className?: string }> = ({ className = '' }) => {
+  const { server, database, realtime, lastCheckedAt, overallLabel, details } = useStatusSummary();
+  const checkedText =
+    lastCheckedAt !== null
+      ? `Last checked ${new Date(lastCheckedAt).toLocaleTimeString()}`
+      : 'Checking…';
+
+  const items: Array<{ label: string; title: string; tone: Tone }> = [
+    {
+      label: 'Server',
+      title: `Server: ${SERVER_LABEL[server]}`,
+      tone: server === 'online' ? 'healthy' : server === 'offline' ? 'down' : 'pending',
+    },
+    {
+      label: 'DB',
+      title: `Database: ${DATABASE_LABEL[database]}`,
+      tone: database === 'connected' ? 'healthy' : database === 'unavailable' ? 'down' : 'pending',
+    },
+    {
+      label: 'WS',
+      title: `Realtime: ${REALTIME_LABEL[realtime]}`,
+      tone: realtime === 'connected' ? 'healthy' : realtime === 'disconnected' ? 'down' : 'pending',
+    },
+  ];
+
+  return (
+    <section
+      aria-label={`System status: ${overallLabel}`}
+      title={`${details} · ${checkedText}`}
+      className={`flex items-center justify-between gap-3 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[9px] font-bold uppercase tracking-[0.14em] text-[#8ba0c2] ${className}`}
+    >
+      {items.map((item) => (
+        <span
+          key={item.label}
+          title={item.title}
+          aria-label={item.title}
+          className="inline-flex min-w-0 items-center gap-1.5"
+        >
+          <span aria-hidden className={`h-1.5 w-1.5 flex-none rounded-full ${TONE_DOT[item.tone]}`} />
+          <span className="truncate">{item.label}</span>
+        </span>
+      ))}
     </section>
   );
 };

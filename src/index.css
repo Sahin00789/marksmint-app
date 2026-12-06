@@ -29,6 +29,125 @@ body {
   font-feature-settings: "cv11", "ss01";
 }
 
+.scrollbar-hidden {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.scrollbar-hidden::-webkit-scrollbar {
+  display: none;
+}
+
+body,
+body * {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+body::-webkit-scrollbar,
+body *::-webkit-scrollbar {
+  display: none;
+}
+
+@media (max-width: 639px) {
+  body :is(div, section, article, form)[class~="p-3"],
+  body :is(div, section, article, form)[class~="p-4"],
+  body :is(div, section, article, form)[class~="p-5"] {
+    padding: 0.625rem;
+  }
+
+  body :is(div, section, article, form)[class~="p-6"] {
+    padding: 0.75rem;
+  }
+
+  body :is(div, section, article, form)[class~="p-8"] {
+    padding: 1rem;
+  }
+
+  body :is(div, section, article, form)[class~="px-3"],
+  body :is(div, section, article, form)[class~="px-4"],
+  body :is(div, section, article, form)[class~="px-5"],
+  body :is(div, section, article, form)[class~="px-6"] {
+    padding-inline: 0.625rem;
+  }
+
+  body :is(div, section, article, form)[class~="py-3"],
+  body :is(div, section, article, form)[class~="py-4"],
+  body :is(div, section, article, form)[class~="py-5"] {
+    padding-block: 0.625rem;
+  }
+
+  body :is(div, section, article, form)[class~="py-6"] {
+    padding-block: 0.75rem;
+  }
+
+  body [class~="gap-3"],
+  body [class~="gap-4"],
+  body [class~="gap-5"] {
+    gap: 0.625rem;
+  }
+
+  body [class~="gap-6"] {
+    gap: 0.75rem;
+  }
+
+  body [class~="mb-3"],
+  body [class~="mb-4"],
+  body [class~="mb-5"] {
+    margin-bottom: 0.625rem;
+  }
+
+  body [class~="mt-3"],
+  body [class~="mt-4"],
+  body [class~="mt-5"] {
+    margin-top: 0.625rem;
+  }
+
+  body [class~="mb-6"] {
+    margin-bottom: 0.75rem;
+  }
+
+  body [class~="mt-6"] {
+    margin-top: 0.75rem;
+  }
+
+  body [class~="space-y-3"] > :not(:last-child),
+  body [class~="space-y-4"] > :not(:last-child),
+  body [class~="space-y-5"] > :not(:last-child) {
+    margin-block-start: 0.625rem;
+  }
+
+  body [class~="space-y-6"] > :not(:last-child) {
+    margin-block-start: 0.75rem;
+  }
+
+  body button[class~="px-3"],
+  body button[class~="px-4"] {
+    padding-inline: 0.625rem;
+  }
+
+  body button[class~="px-2.5"] {
+    padding-inline: 0.5rem;
+  }
+
+  body button[class~="py-2"],
+  body button[class~="py-2.5"] {
+    padding-block: 0.375rem;
+  }
+
+  body button[class~="py-3"] {
+    padding-block: 0.5rem;
+  }
+
+  body button[class~="h-10"] {
+    height: 2.25rem;
+  }
+
+  body button[class~="h-11"] {
+    height: 2.5rem;
+  }
+}
+
 /* Ambient motion for the public platform hero (disabled by user preference). */
 @keyframes mm-float {
   0%,

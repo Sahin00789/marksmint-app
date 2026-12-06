@@ -49,7 +49,7 @@ const FaqPage = lazyPage(() => import('../workspaces/public/pages/FaqPage.js').t
 const ContactPage = lazyPage(() => import('../workspaces/public/pages/ContactPage.js').then((m) => m.ContactPage));
 const SchoolProfilePage = lazyPage(() => import('../workspaces/shared/pages/SchoolProfilePage.js').then((m) => m.SchoolProfilePage));
 const UserProfilePage = lazyPage(() => import('../workspaces/shared/pages/UserProfilePage.js').then((m) => m.UserProfilePage));
-const SessionsPage = lazyPage(() => import('../workspaces/shared/pages/SessionsPage.js').then((m) => m.SessionsPage));
+const UserGuidePage = lazyPage(() => import('../workspaces/shared/pages/UserGuidePage.js').then((m) => m.UserGuidePage));
 const TeacherExamsPage = lazyPage(() => import('../workspaces/teacher/pages/TeacherExamsPage.js').then((m) => m.TeacherExamsPage));
 const TeacherResultsPage = lazyPage(() => import('../workspaces/teacher/pages/TeacherResultsPage.js').then((m) => m.TeacherResultsPage));
 
@@ -193,7 +193,7 @@ export const App: React.FC = () => {
             <Route path="co-scholastic" element={<ClassesSubjectsPage />} />
             <Route path="school" element={<SchoolProfilePage />} />
             <Route path="profile" element={<UserProfilePage />} />
-            <Route path="sessions" element={<SessionsPage />} />
+            <Route path="guide" element={<UserGuidePage />} />
             <Route path="students" element={<StudentsRosterPage />} />
             <Route path="students/:id" element={<StudentProfileLinkRedirect />} />
             <Route path="teachers" element={<TeachersPage />} />
@@ -221,7 +221,7 @@ export const App: React.FC = () => {
             <Route path="results" element={<TeacherResultsPage />} />
             <Route path="school" element={<SchoolProfilePage />} />
             <Route path="profile" element={<UserProfilePage />} />
-            <Route path="sessions" element={<SessionsPage />} />
+            <Route path="guide" element={<UserGuidePage />} />
             <Route path="marks" element={<MarksManagementPage />} />
             <Route path="*" element={<Navigate to="/teacher/marks" replace />} />
           </Route>

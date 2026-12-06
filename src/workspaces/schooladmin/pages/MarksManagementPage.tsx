@@ -8,7 +8,7 @@ import { ExcelDownloadButton } from '../../../components/academic/ExcelDownloadB
 import { ExamSelectorCard } from '../../../components/academic/ExamSelectorCard.js';
 import { ExcelImportModal } from '../../../components/academic/ExcelImportModal.js';
 import { PageHeader } from '../../../components/ui/PageHeader.js';
-import { FlowGuide } from '../../../components/ui/FlowGuide.js';
+
 import { Button } from '../../../components/ui/Button.js';
 import { Badge } from '../../../components/ui/Badge.js';
 import { EmptyState, ErrorBanner, LoadingState } from '../../../components/ui/Feedback.js';
@@ -493,25 +493,6 @@ export const MarksManagementPage: React.FC = () => {
             </Button>
           </>
         }
-      />
-
-      <FlowGuide
-        steps={
-          role === 'TEACHER'
-            ? [
-                { label: 'Pick your scope', detail: 'Select a class and examination to see the marksheets assigned to you.' },
-                { label: 'Enter marks', detail: 'Use the grid or Rapid Entry; values land in your own private draft.' },
-                { label: 'Submit for review', detail: 'Submit each evaluation so it enters the administrator’s verification queue.' },
-                { label: 'Check the result', detail: 'After publication, view the class result sheet under Results.' },
-              ]
-            : [
-                { label: 'Pick a scope', detail: 'Select the class and examination whose marks you want to review.' },
-                { label: 'Review evaluations', detail: 'Approve, complete, return or re-draft one evaluation at a time.' },
-                { label: 'Correct with a reason', detail: 'Edits to accepted marks require a reason and stay attributable.' },
-                { label: 'Publish when ready', detail: 'Results & Publish stays blocked while readiness issues remain.' },
-              ]
-        }
-        note="A submitted evaluation is read-only. Other evaluations on the same marksheet stay editable with their own drafts."
       />
 
       <ClassSelectorCard

@@ -29,7 +29,7 @@ import { ExcelDownloadButton } from '../../../components/academic/ExcelDownloadB
 import { ExcelImportModal } from '../../../components/academic/ExcelImportModal.js';
 import { listItem, stagger } from '../../../components/motion/animations.js';
 import { PageHeader } from '../../../components/ui/PageHeader.js';
-import { FlowGuide } from '../../../components/ui/FlowGuide.js';
+
 import { Button } from '../../../components/ui/Button.js';
 import { Field, SelectInput, TextArea, TextInput } from '../../../components/ui/Form.js';
 import { Modal } from '../../../components/ui/Modal.js';
@@ -194,16 +194,6 @@ export function StudentsRosterPage() {
             </Button>
           </div>
         }
-      />
-
-      <FlowGuide
-        steps={[
-          { label: 'Register or import', detail: 'Add a student one at a time or upload a prepared Excel sheet.' },
-          { label: 'Place in class', detail: 'Set the academic year, class and roll number for the current placement.' },
-          { label: 'Complete identity', detail: 'Add a photo, guardian details and optional subject choices.' },
-          { label: 'Use the record', detail: 'Export the roster or print ID cards from the same student record.' },
-        ]}
-        note="Roll numbers must be unique within a class. Changing a placement asks for a reason so the record stays traceable."
       />
 
       <div className="mb-4">
@@ -756,7 +746,6 @@ function CreateStudentModal({
             </span>
             <div>
               <h3 className="text-sm font-bold text-[#0F172A]">Student identity</h3>
-              <p className="text-[11px] text-[#64748B]">Basic details used across records and marksheets.</p>
             </div>
           </div>
           <div className="grid grid-cols-1 gap-4 p-4 sm:grid-cols-2 sm:p-5">
