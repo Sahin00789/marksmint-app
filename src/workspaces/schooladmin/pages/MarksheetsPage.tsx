@@ -637,7 +637,7 @@ export function MarksheetsPage() {
               Back
             </Button>
             <Button loading={pdfBusy} onClick={() => void handlePrintAll()}>
-              <Printer className="h-3.5 w-3.5" /> Open PDF for printing ({sheets.length})
+              <Printer className="h-3.5 w-3.5" /> Open print dialog ({sheets.length})
             </Button>
           </>
         }
@@ -674,8 +674,9 @@ export function MarksheetsPage() {
           </div>
 
           <p className="text-[11px] leading-relaxed text-[#64748B]">
-            One combined A4 PDF will open in a new tab. Each student gets a separate A4 page for the
-            selected class and {scope === 'EXAM' ? 'examination.' : 'annual academic report.'}
+            The combined A4 PDF opens in the browser print dialog without leaving this page. Each
+            student gets a separate A4 page for the selected class and{' '}
+            {scope === 'EXAM' ? 'examination.' : 'annual academic report.'}
           </p>
         </div>
       </Modal>

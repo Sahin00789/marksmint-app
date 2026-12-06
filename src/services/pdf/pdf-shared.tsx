@@ -379,10 +379,12 @@ export function printPdfBlob(blob: Blob, filename: string): void {
       try {
         const frameWindow = iframe.contentWindow;
         if (!frameWindow) throw new Error('PDF frame is unavailable');
+        // The dialog can block this script; clear the safety net first so it
+        // cannot tear the frame down while the user is still printing.
+        window.clearTimeout(safetyTimer);
         frameWindow.focus();
         frameWindow.print();
         settled = true;
-        window.clearTimeout(safetyTimer);
         // Leave the frame mounted while the print dialog is open, then clean up.
         window.setTimeout(() => {
           iframe.remove();
