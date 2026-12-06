@@ -64,19 +64,19 @@ export function NumericKeypad({ onKey, disabled = false }: NumericKeypadProps) {
       {renderKey('7')}
       {renderKey('8')}
       {renderKey('9')}
-      {renderKey('backspace', 'row-span-2')}
+      {renderKey('backspace')}
 
       {renderKey('4')}
       {renderKey('5')}
       {renderKey('6')}
+      {renderKey('clear')}
 
       {renderKey('1')}
       {renderKey('2')}
       {renderKey('3')}
-      {renderKey('clear', 'row-span-2')}
-
       {renderKey('.')}
-      {renderKey('0', 'col-span-2')}
+
+      {renderKey('0', 'col-span-4')}
     </div>
   );
 }
