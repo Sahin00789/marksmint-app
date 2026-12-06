@@ -9,20 +9,19 @@ export interface KeyboardActionBarProps {
   hint?: string;
   /** Keep the bar visible on large screens too (used by the rapid entry screen). */
   showOnDesktop?: boolean;
-  /** Optional on-screen numeric keypad rendered beside the action buttons. */
+  /** Optional on-screen numeric keypad rendered above the action row. */
   keypad?: ReactNode;
   /** Active student card, docked directly against the keyboard. */
   activeCard?: ReactNode;
   onPrevious: () => void;
-  onNext: () => void;
   onSaveAndNext: () => void;
 }
 
 /**
- * Bottom console for marks entry. Actions sit beside the number keys on larger
- * screens and in a full-width row under the keypad on phones. The active student
- * card stays attached to the console. `visualViewport` keeps the console above
- * the soft keyboard on Android.
+ * Bottom console for marks entry. Prev and Save & Next share a horizontal action
+ * row under the keypad, with Save & Next given the larger share. The active
+ * student card stays attached to the console. `visualViewport` keeps the console
+ * above the soft keyboard on Android.
  */
 export function KeyboardActionBar({
   visible,
@@ -34,7 +33,6 @@ export function KeyboardActionBar({
   keypad,
   activeCard,
   onPrevious,
-  onNext,
   onSaveAndNext,
 }: KeyboardActionBarProps) {
   const [keyboardOffset, setKeyboardOffset] = useState(0);
@@ -79,57 +77,35 @@ export function KeyboardActionBar({
 
   if (!visible) return null;
 
-  const rowClass =
-    'flex h-10 items-center justify-center gap-1 rounded-lg border px-1 text-[11px] font-extrabold transition-colors active:scale-[0.97] disabled:opacity-40 touch-manipulation select-none';
-  const sideClass =
-    'flex min-h-12 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border px-2 text-center text-[11px] font-extrabold leading-none transition-colors active:scale-[0.97] disabled:opacity-40 touch-manipulation select-none';
+  const actionClass =
+    'flex min-h-12 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border px-2 text-center text-[11px] font-extrabold leading-none transition-colors active:scale-[0.97] disabled:opacity-40 touch-manipulation select-none';
 
-  const actions = (side: boolean) => {
-    const base = side ? sideClass : rowClass;
-    return (
-      <>
-        <button
-          type="button"
-          onClick={onPrevious}
-          disabled={!canPrevious || busy}
-          aria-label="Previous student"
-          className={`${base} border-[#CBD5E1] bg-white text-[#334155] hover:bg-slate-50`}
-        >
-          <ChevronLeft className={side ? 'h-4 w-4 shrink-0' : 'h-5 w-5 shrink-0'} />
-          {side ? 'Prev' : 'Previous'}
-        </button>
-        <button
-          type="button"
-          onClick={onNext}
-          disabled={busy}
-          title="Move to the next student without saving"
-          className={`${base} border-[#CBD5E1] bg-white text-[#334155] hover:bg-slate-50`}
-        >
-          {side && <ChevronRight className="h-4 w-4 shrink-0" />}
-          Next
-          {!side && <ChevronRight className="h-5 w-5 shrink-0" />}
-        </button>
-        <button
-          type="button"
-          onClick={onSaveAndNext}
-          disabled={!canEdit || busy}
-          aria-label="Save changes and move to the next student"
-          title="Save changes, then move to the next student"
-          className={`${base} border-[#4F46E5] bg-[#4F46E5] text-white hover:bg-[#4338CA]`}
-        >
-          <Save className={side ? 'h-4 w-4 shrink-0' : 'h-5 w-5 shrink-0'} />
-          {side ? (
-            <>
-              Save &amp; Next
-              <ChevronRight className="h-3 w-3 shrink-0 sm:hidden" />
-            </>
-          ) : (
-            'Save & Next'
-          )}
-        </button>
-      </>
-    );
-  };
+  const actions = (
+    <>
+      <button
+        type="button"
+        onClick={onPrevious}
+        disabled={!canPrevious || busy}
+        aria-label="Previous student"
+        className={`${actionClass} border-[#CBD5E1] bg-white text-[#334155] hover:bg-slate-50`}
+      >
+        <ChevronLeft className="h-4 w-4 shrink-0" />
+        Prev
+      </button>
+      <button
+        type="button"
+        onClick={onSaveAndNext}
+        disabled={!canEdit || busy}
+        aria-label="Save changes and move to the next student"
+        title="Save changes, then move to the next student"
+        className={`${actionClass} border-[#4F46E5] bg-[#4F46E5] text-white hover:bg-[#4338CA]`}
+      >
+        <Save className="h-4 w-4 shrink-0" />
+        Save &amp; Next
+        <ChevronRight className="h-3.5 w-3.5 shrink-0 opacity-80" />
+      </button>
+    </>
+  );
 
   return (
     <div
@@ -161,14 +137,14 @@ export function KeyboardActionBar({
             </p>
           )}
           {keypad ? (
-            <div className="flex w-full flex-col gap-1.5 sm:flex-row sm:items-stretch">
-              <div className="min-w-0 w-full sm:flex-none">{keypad}</div>
-              <div className="grid w-full grid-cols-[1fr_1fr_1.7fr] gap-1.5 border-t border-[#F1F5F9] pt-1.5 sm:flex sm:w-[104px] sm:shrink-0 sm:flex-col sm:border-0 sm:pt-0">
-                {actions(true)}
+            <div className="flex w-full flex-col gap-1.5">
+              <div className="min-w-0 w-full">{keypad}</div>
+              <div className="grid w-full grid-cols-[1fr_2fr] gap-1.5 border-t border-[#F1F5F9] pt-1.5">
+                {actions}
               </div>
             </div>
           ) : (
-            <div className="grid grid-cols-3 gap-1.5 sm:flex sm:gap-2">{actions(false)}</div>
+            <div className="grid w-full grid-cols-[1fr_2fr] gap-1.5">{actions}</div>
           )}
         </div>
       </div>

@@ -59,7 +59,7 @@ export function NumericKeypad({ onKey, disabled = false }: NumericKeypadProps) {
     <div
       role="group"
       aria-label="Numeric marks keypad"
-      className="grid w-full max-w-full grid-cols-4 gap-1.5 sm:w-[248px]"
+      className="grid w-full max-w-full grid-cols-4 gap-1.5 sm:w-[280px]"
     >
       {renderKey('7')}
       {renderKey('8')}

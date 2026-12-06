@@ -369,7 +369,9 @@ export const RapidMarksEntryPage: React.FC = () => {
   }, [detail?.id, detail?.version]);
 
   const saveMutation = useMutation({
-    meta: { toast: { success: 'Marks saved.', error: 'Could not save marks.' } },
+    // Rapid entry already shows inline success/error feedback and keeps the
+    // keypad in view; global toasts only cover the controls on phones.
+    meta: { toast: false },
     mutationFn: (input: { entries: MarksheetEntryInput[]; partial: boolean }) =>
       marksApi.updateEntries(marksheetId!, {
         expectedVersion: detail!.version,
@@ -383,7 +385,15 @@ export const RapidMarksEntryPage: React.FC = () => {
       setActionError(null);
       setLastSavedAt(new Date().toISOString());
     },
-    onError: (error) => setActionError(apiErrorMessage(error)),
+    onError: (error) => {
+      const message = apiErrorMessage(error);
+      setActionError(message);
+      // If the sheet was approved while this screen was open, refresh so the
+      // editor switches to read-only instead of failing on every save attempt.
+      if (/re-drafted|approved marks/i.test(message)) {
+        void detailQuery.refetch();
+      }
+    },
   });
 
   const canEdit = Boolean(detail?.editable);
@@ -1422,7 +1432,6 @@ export const RapidMarksEntryPage: React.FC = () => {
           />
         }
         onPrevious={() => goTo(currentIndex - 1)}
-        onNext={() => goTo(currentIndex + 1)}
         onSaveAndNext={handleSaveAndNext}
       />
 
