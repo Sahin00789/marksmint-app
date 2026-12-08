@@ -38,7 +38,6 @@ import {
   dash,
   docStyles,
   downloadPdfBlob,
-  initials,
   optionalBadge,
   pdfSafeName,
   pdfScale,
@@ -420,16 +419,14 @@ function MarksheetPage({ data, assets }: { data: MarksheetPdfData; assets: Docum
 
       <SectionTitle title="STUDENT PARTICULARS" accent={ACCENT} scale={scale} />
       <View style={s.identityRow}>
-        <View style={s.photoHolder}>
-          {assets.photoDataUrl ? (
+        {assets.photoDataUrl ? (
+          <View style={s.photoHolder}>
             <Image src={assets.photoDataUrl} style={s.photo} />
-          ) : (
-            <Text style={[s.photoInitial, { color: ACCENT }]}>{initials(sheet.studentName)}</Text>
-          )}
-          <View style={[s.photoTag, { backgroundColor: ACCENT }]}>
-            <Text style={s.photoTagText}>PHOTO</Text>
+            <View style={[s.photoTag, { backgroundColor: ACCENT }]}>
+              <Text style={s.photoTagText}>PHOTO</Text>
+            </View>
           </View>
-        </View>
+        ) : null}
         <View style={s.identityInfo}>
           <InfoGrid
             scale={scale}

@@ -36,7 +36,6 @@ import {
   downloadPdfBlob,
   formatDocumentDate,
   formatDocumentTime,
-  initials,
   optionalBadge,
   pdfSafeName,
   pdfScale,
@@ -259,16 +258,14 @@ function AdmitCardPage({ data, assets }: { data: AdmitCardPdfData; assets: Docum
 
       <SectionTitle title="CANDIDATE DETAILS" accent={ACCENT} scale={scale} />
       <View style={s.candidateRow}>
-        <View style={s.photoBox}>
-          {student.photoDataUrl ? (
+        {student.photoDataUrl ? (
+          <View style={s.photoBox}>
             <Image src={student.photoDataUrl} style={s.photo} />
-          ) : (
-            <Text style={[s.photoInitial, { color: ACCENT }]}>{initials(student.fullName, 'S')}</Text>
-          )}
-          <View style={[s.photoTag, { backgroundColor: ACCENT }]}>
-            <Text style={s.photoTagText}>PHOTO</Text>
+            <View style={[s.photoTag, { backgroundColor: ACCENT }]}>
+              <Text style={s.photoTagText}>PHOTO</Text>
+            </View>
           </View>
-        </View>
+        ) : null}
         <View style={s.candidateInfo}>
           <InfoGrid
             scale={scale}

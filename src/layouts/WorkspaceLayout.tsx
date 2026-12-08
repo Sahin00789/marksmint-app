@@ -26,6 +26,14 @@ import { notifySuccess } from '../utils/toast.js';
 import { useNotificationStore } from '../stores/notification.store.js';
 import { authApi } from '../services/endpoints/auth.api.js';
 
+// The Subjects and Co-curricular tabs are aliases of the Classes & Subjects
+// screen. Resolve them to the canonical route so the shell treats all three
+// tabs as the same secondary screen instead of stacking a second page title.
+const NAV_PATH_ALIASES: Record<string, string> = {
+  '/schooladmin/subjects': '/schooladmin/classes',
+  '/schooladmin/co-scholastic': '/schooladmin/classes',
+};
+
 export const WorkspaceLayout: React.FC = () => {
   const user = useAuthStore((state) => state.user);
   const school = useAuthStore((state) => state.school);
@@ -71,15 +79,14 @@ export const WorkspaceLayout: React.FC = () => {
     ...hamburgerLowFreqItems,
     ...profileScreenItems,
   ];
+  const matchPath = NAV_PATH_ALIASES[location.pathname] ?? location.pathname;
   const isSecondaryRoute = secondaryItems.some(
-    (item) =>
-      location.pathname === item.path || location.pathname.startsWith(`${item.path}/`),
+    (item) => matchPath === item.path || matchPath.startsWith(`${item.path}/`),
   );
 
   const activeItem =
     [...navItems, ...profileScreenItems].find(
-      (item) =>
-        location.pathname === item.path || location.pathname.startsWith(`${item.path}/`),
+      (item) => matchPath === item.path || matchPath.startsWith(`${item.path}/`),
     ) || highFreqItems[0];
 
   // Remember the last non-secondary screen so "Back" never defaults to Students

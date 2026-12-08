@@ -124,42 +124,87 @@ function orderedEvaluations(
   return [...known, ...extra];
 }
 
-const evaluationBarColors = [
-  'bg-gradient-to-r from-[#0F766E] to-[#14B8A6]',
-  'bg-gradient-to-r from-[#6366F1] to-[#818CF8]',
-  'bg-gradient-to-r from-[#F59E0B] to-[#FBBF24]',
-  'bg-gradient-to-r from-[#EC4899] to-[#F472B6]',
+const evaluationRingColors = [
+  { from: '#0F766E', to: '#14B8A6', border: 'border-l-[#0F766E]' },
+  { from: '#6366F1', to: '#818CF8', border: 'border-l-[#6366F1]' },
+  { from: '#F59E0B', to: '#FBBF24', border: 'border-l-[#F59E0B]' },
+  { from: '#EC4899', to: '#F472B6', border: 'border-l-[#EC4899]' },
 ];
-const subjectTotalBarColor = 'bg-gradient-to-r from-[#7C3AED] to-[#A78BFA]';
+const subjectTotalFill = 'bg-gradient-to-r from-[#7C3AED] to-[#A78BFA]';
 
-function MarkBar({
-  obtained,
-  fullMarks,
-  fillClass = evaluationBarColors[0],
-  className = 'mt-1.5',
-  showPercent = false,
-  percentClass = 'text-[#64748B]',
+function CircularProgress({
+  percent,
+  size = 88,
+  strokeWidth = 8,
+  label,
+  strokeFrom = '#6D28D9',
+  strokeTo = '#A78BFA',
+  trackColor = '#EDE9FE',
+  valueClassName = 'text-lg',
+  percentClassName = 'text-[9px]',
 }: {
-  obtained: number | null | undefined;
-  fullMarks: number;
-  fillClass?: string;
-  className?: string;
-  showPercent?: boolean;
-  percentClass?: string;
+  percent: number;
+  size?: number;
+  strokeWidth?: number;
+  label?: string;
+  strokeFrom?: string;
+  strokeTo?: string;
+  trackColor?: string;
+  valueClassName?: string;
+  percentClassName?: string;
 }) {
-  const percent = Math.round(ratioPercent(obtained, fullMarks));
+  const value = Math.round(Math.max(0, Math.min(100, percent)));
+  const radius = (size - strokeWidth) / 2;
+  const circumference = 2 * Math.PI * radius;
+  const offset = circumference - (value / 100) * circumference;
+  const gradientId = React.useId().replace(/:/g, '');
   return (
-    <div className={`${className} flex items-center gap-2`}>
-      {showPercent && (
-        <span className={`w-9 shrink-0 text-right text-[9px] font-bold tabular-nums ${percentClass}`}>
-          {percent}%
-        </span>
-      )}
-      <span className="block h-1 min-w-0 flex-1 overflow-hidden rounded-full bg-slate-100">
-        <span
-          className={`block h-full rounded-full ${fillClass}`}
-          style={{ width: `${percent}%` }}
+    <div
+      className="relative shrink-0"
+      style={{ width: size, height: size }}
+      role="img"
+      aria-label={label ?? `${value} percent`}
+    >
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90">
+        <defs>
+          <linearGradient id={gradientId} x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor={strokeFrom} />
+            <stop offset="100%" stopColor={strokeTo} />
+          </linearGradient>
+        </defs>
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          fill="none"
+          stroke={trackColor}
+          strokeWidth={strokeWidth}
         />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          fill="none"
+          stroke={`url(#${gradientId})`}
+          strokeWidth={strokeWidth}
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          strokeDashoffset={offset}
+          className="transition-[stroke-dashoffset] duration-700 ease-out"
+        />
+      </svg>
+      <span className="absolute inset-0 flex items-center justify-center">
+        <span
+          className={`font-bold tracking-tight text-[#0F172A] tabular-nums ${valueClassName}`}
+        >
+          {value}
+          <span
+            className={`ml-0.5 align-baseline font-bold ${percentClassName}`}
+            style={{ color: strokeFrom }}
+          >
+            %
+          </span>
+        </span>
       </span>
     </div>
   );
@@ -194,6 +239,9 @@ function SubjectPerformance({
         <div className="grid gap-3 md:grid-cols-2">
           {subjects.map((subject, index) => {
             const evaluations = subject.evaluations ?? [];
+            const ordered = orderedEvaluations(evaluations, evaluationTypes);
+            const singleEvaluation = ordered.length === 1 ? ordered[0] : null;
+            const subjectPercent = ratioPercent(subject.obtained, subject.fullMarks);
             return (
               <article
                 key={`${subject.name}-${index}`}
@@ -209,49 +257,75 @@ function SubjectPerformance({
                   <GradeChip grade={subject.grade} />
                 </div>
 
-                <div className="mt-3 rounded-xl border border-teal-100 bg-teal-50/50 p-3">
-                  <div className="flex items-center justify-between gap-3">
+                <div className="mt-3 rounded-xl border border-teal-100 bg-gradient-to-br from-teal-50/70 to-white p-3">
+                  <div className="flex items-baseline justify-between gap-3">
                     <span className="text-[10px] font-bold uppercase tracking-wide text-[#0F766E]">
                       Subject total
                     </span>
-                    <span className="text-sm font-bold text-[#0F172A]">
+                    <span className="truncate text-lg font-bold tracking-tight text-[#0F172A] tabular-nums">
                       {formatMark(subject.obtained, subject.fullMarks)}
                     </span>
                   </div>
-                  <MarkBar
-                    obtained={subject.obtained}
-                    fullMarks={subject.fullMarks}
-                    fillClass={subjectTotalBarColor}
-                    className="mt-2"
-                    showPercent
-                    percentClass="text-[#7C3AED]"
-                  />
 
-                  {evaluations.length > 0 && (
-                    <div className="mt-3 space-y-2 border-t border-teal-100 pt-2.5">
-                      {orderedEvaluations(evaluations, evaluationTypes).map((evaluation, index) => (
-                        <div
-                          key={evaluation.type}
-                          className="rounded-lg border border-[#E2E8F0] border-l-2 border-l-[#0F766E] bg-white px-2.5 py-2 shadow-[0_8px_18px_-16px_rgba(15,23,42,0.5)]"
-                        >
-                          <div className="flex items-center justify-between gap-2 text-[10px]">
-                            <span className="truncate font-bold uppercase tracking-wide text-[#64748B]">
-                              {formatEvaluationLabel(evaluation.type)}
-                            </span>
-                            <span className="shrink-0 font-bold text-[#0F172A]">
-                              {formatMark(evaluation.obtained, evaluation.fullMarks)}
-                            </span>
+                  <div className="mt-2 flex items-center gap-2.5">
+                    <span className="block h-2.5 min-w-0 flex-1 overflow-hidden rounded-full bg-white ring-1 ring-inset ring-slate-200/80">
+                      <span
+                        className={`block h-full rounded-full ${subjectTotalFill}`}
+                        style={{ width: `${subjectPercent}%` }}
+                      />
+                    </span>
+                    <span className="w-9 shrink-0 text-right text-[11px] font-bold text-[#7C3AED] tabular-nums">
+                      {Math.round(subjectPercent)}%
+                    </span>
+                  </div>
+
+                  {singleEvaluation ? (
+                    <span className="mt-1.5 flex w-fit max-w-full items-center gap-1 rounded-full border border-teal-200 bg-teal-50 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-[#0F766E]">
+                      <span className="truncate">{formatEvaluationLabel(singleEvaluation.type)}</span>
+                    </span>
+                  ) : (
+                    <p className="mt-1.5 text-[10px] font-medium text-[#64748B]">
+                      {subject.obtained === null || subject.obtained === undefined
+                        ? 'Awaiting marks'
+                        : `${Math.round(subjectPercent)}% of full marks`}
+                    </p>
+                  )}
+
+                  {ordered.length > 1 && (
+                    <div className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-2 border-t border-teal-100 pt-2.5">
+                      {ordered.map((evaluation, index) => {
+                        const colour = evaluationRingColors[index % evaluationRingColors.length];
+                        const evaluationPercent = ratioPercent(
+                          evaluation.obtained,
+                          evaluation.fullMarks,
+                        );
+                        return (
+                          <div
+                            key={evaluation.type}
+                            className={`flex items-center gap-2.5 rounded-xl border border-[#E2E8F0] border-l-2 ${colour.border} bg-white px-2.5 py-2 shadow-[0_8px_18px_-16px_rgba(15,23,42,0.5)]`}
+                          >
+                            <CircularProgress
+                              percent={evaluationPercent}
+                              size={52}
+                              strokeWidth={6}
+                              trackColor="#EEF2F6"
+                              strokeFrom={colour.from}
+                              strokeTo={colour.to}
+                              valueClassName="text-[11px]"
+                              percentClassName="text-[7px]"
+                              label={`${formatEvaluationLabel(evaluation.type)} ${Math.round(evaluationPercent)} percent`}
+                            />
+                            <div className="min-w-0">
+                              <p className="truncate text-[9px] font-bold uppercase tracking-wide text-[#64748B]">
+                                {formatEvaluationLabel(evaluation.type)}
+                              </p>
+                              <p className="text-[11px] font-bold text-[#0F172A] tabular-nums">
+                                {formatMark(evaluation.obtained, evaluation.fullMarks)}
+                              </p>
+                            </div>
                           </div>
-                          <MarkBar
-                            obtained={evaluation.obtained}
-                            fullMarks={evaluation.fullMarks}
-                            fillClass={evaluationBarColors[index % evaluationBarColors.length]}
-                            className="mt-1.5"
-                            showPercent
-                            percentClass="text-[#0F766E]"
-                          />
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
                 </div>
@@ -415,11 +489,7 @@ export const PublicResultViewPage: React.FC = () => {
                 alt={`${session.school.name} logo`}
                 className="h-12 w-12 shrink-0 rounded-2xl border border-white/30 bg-white object-contain p-1 shadow-lg ring-2 ring-white/10 sm:h-14 sm:w-14"
               />
-            ) : (
-              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-white/20 bg-white/10 text-white shadow-lg backdrop-blur ring-2 ring-white/10 sm:h-14 sm:w-14">
-                <GraduationCap className="h-6 w-6" />
-              </span>
-            )}
+            ) : null}
             <div className="min-w-0 flex-1">
               <h1 className="text-xl font-semibold tracking-tight sm:text-3xl">
                 {session.school.name}
@@ -464,12 +534,6 @@ export const PublicResultViewPage: React.FC = () => {
                 <span className="inline-flex items-center gap-1">
                   <Trophy className="h-3.5 w-3.5 text-[#0F766E]" />
                   Rank <strong className="font-bold text-[#0F172A]">#{result.rank}</strong>
-                </span>
-              )}
-              {result.promotionStatus && (
-                <span>
-                  Promotion{' '}
-                  <strong className="ml-1 font-bold text-[#0F172A]">{result.promotionStatus}</strong>
                 </span>
               )}
             </div>

@@ -25,7 +25,6 @@ import dayjs from 'dayjs';
 import { PDF_FONT, PDF_FONT_BOLD, PDF_FONT_HEAVY, PDF_FONT_ITALIC } from './print-fonts.js';
 import { createQrDataUrl } from './qr-code.js';
 import type { PdfProgressCallback } from './pdf-progress.js';
-import { monogramFontScale, schoolInitials } from '../../utils/school-initials.js';
 import { normalizeBranchName } from '../../utils/school-branch.js';
 import {
   MARKS_MINT_COLORS,
@@ -477,29 +476,15 @@ export function BrandHeader({
   qrDataUrl?: string;
   scale?: number;
 }) {
-  const mark = schoolInitials(school.name);
   const qrSize = Math.round(52 * Math.min(scale, 1.3));
   const scaled = (value: number) => pdfScale(value, scale);
   return (
     <View style={[s.brand, { backgroundColor: accent }]}>
-      <View style={s.brandSide}>
-        {logoDataUrl ? (
+      {logoDataUrl ? (
+        <View style={s.brandSide}>
           <Image src={logoDataUrl} style={[s.logo, { width: scaled(46), height: scaled(46) }]} />
-        ) : (
-          <View
-            style={[s.logo, s.monogram, { borderColor: soft, width: scaled(46), height: scaled(46) }]}
-          >
-            <Text
-              style={[
-                s.monogramText,
-                { color: accent, fontSize: scaled(17 * monogramFontScale(mark)) },
-              ]}
-            >
-              {mark}
-            </Text>
-          </View>
-        )}
-      </View>
+        </View>
+      ) : null}
 
       <View style={s.brandMain}>
         <View style={s.schoolNameRow}>
