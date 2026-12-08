@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { PageTransition } from '../components/motion/PageTransition.js';
+import { RouteLoader } from '../components/ui/AppLoader.js';
 import { EASE_OUT, listItem, stagger } from '../components/motion/animations.js';
 import { BrandLogo } from '../components/brand/BrandLogo.js';
 import { LEGAL_PUBLIC_LINKS, PRIMARY_PUBLIC_LINKS, SITE } from '../constants/site.js';
@@ -221,11 +222,11 @@ export const PublicLayout: React.FC = () => {
       </header>
 
       <main className={`w-full flex-1 ${isImmersivePage ? '' : 'p-4 sm:p-6 lg:p-8'}`}>
-        <AnimatePresence mode="wait" initial={false}>
-          <PageTransition key={location.pathname} className="w-full">
-            {outlet}
-          </PageTransition>
-        </AnimatePresence>
+        {/* Keep the page mounted across navigations and load lazy pages inside
+            the layout so the header/footer never disappear behind a loader. */}
+        <React.Suspense fallback={<RouteLoader label="Loading…" />}>
+          <PageTransition className="w-full">{outlet}</PageTransition>
+        </React.Suspense>
       </main>
 
       <footer className="relative overflow-hidden bg-[#0B1F26] text-slate-300">

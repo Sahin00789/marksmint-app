@@ -177,7 +177,10 @@ export function ClassesSubjectsPage() {
             type="button"
             onClick={() => {
               setTab(id);
-              void navigate(tabPath(id));
+              // Tabs are views of the same screen, so replace the entry instead
+              // of pushing one. Otherwise Back would cycle through tabs instead
+              // of leaving Classes & Subjects.
+              void navigate(tabPath(id), { replace: true });
             }}
             className={`flex min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 text-center text-[10px] font-semibold leading-tight transition-colors sm:flex-row sm:gap-1.5 sm:px-3 sm:text-xs ${
               tab === id

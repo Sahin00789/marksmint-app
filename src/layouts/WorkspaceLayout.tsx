@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate, useLocation, useOutlet } from 'react-router-dom';
-import { AnimatePresence } from 'framer-motion';
 import { LogOut } from 'lucide-react';
 import { useAuthStore } from '../stores/auth.store.js';
 import { useUiStore } from '../stores/ui.store.js';
@@ -18,9 +17,10 @@ import { DesktopTopbar } from '../components/layout/DesktopTopbar.js';
 import { MobileTopbar } from '../components/layout/MobileTopbar.js';
 import { MobileBottomNav } from '../components/layout/MobileBottomNav.js';
 import { HamburgerMenu } from '../components/layout/HamburgerMenu.js';
-import { SecondaryScreenAdapter } from '../components/layout/SecondaryScreenAdapter.js';
+import { SecondaryScreenAdapter, getHistoryIndex } from '../components/layout/SecondaryScreenAdapter.js';
 import { AcademicYearSwitcherModal } from '../components/academic/AcademicYearSwitcherModal.js';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog.js';
+import { RouteLoader } from '../components/ui/AppLoader.js';
 import { PageTransition } from '../components/motion/PageTransition.js';
 import { notifySuccess } from '../utils/toast.js';
 import { useNotificationStore } from '../stores/notification.store.js';
@@ -45,6 +45,10 @@ export const WorkspaceLayout: React.FC = () => {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  // Captured once when the shell mounts. History entries pushed after this are
+  // the only ones we know belong to this app, so the secondary back header can
+  // safely use `navigate(-1)` only when the index has advanced past it.
+  const [initialHistoryIndex] = useState(getHistoryIndex);
   const academicYearModalOpen = useUiStore((state) => state.academicYearModalOpen);
   const openAcademicYearModal = useUiStore((state) => state.openAcademicYearModal);
   const closeAcademicYearModal = useUiStore((state) => state.closeAcademicYearModal);
@@ -179,13 +183,18 @@ export const WorkspaceLayout: React.FC = () => {
             isSecondaryRoute ? 'pb-8' : 'pb-[calc(5.5rem+env(safe-area-inset-bottom))]'
           } lg:pb-8`}
         >
-          <AnimatePresence mode="wait" initial={false}>
-            <PageTransition key={location.pathname}>
+          {/* Keep the route content mounted across navigations so the page does
+              not unmount/remount (no exit gap, state and scroll stay put). The
+              Suspense boundary lives here, inside the shell, so loading a lazy
+              page never replaces the sidebar/topbar with a boot loader. */}
+          <React.Suspense fallback={<RouteLoader label="Loading…" />}>
+            <PageTransition>
               {isSecondaryRoute && activeItem ? (
                 <SecondaryScreenAdapter
                   item={activeItem}
                   fallbackPath={secondaryFallbackPath}
                   useHistoryBack={!pinnedSecondary}
+                  initialHistoryIndex={initialHistoryIndex}
                 >
                   {outlet}
                 </SecondaryScreenAdapter>
@@ -193,7 +202,7 @@ export const WorkspaceLayout: React.FC = () => {
                 outlet
               )}
             </PageTransition>
-          </AnimatePresence>
+          </React.Suspense>
         </main>
       </div>
 
