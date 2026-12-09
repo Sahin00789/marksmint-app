@@ -156,6 +156,7 @@ export const ADMIN_NAV_ITEMS: NavItemConfig[] = [
 ];
 
 const PROFILE_ACCENT: ScreenAccent = { solid: '#64748b', soft: '#e2e8f0', text: '#334155' };
+const GUIDE_ACCENT: ScreenAccent = { solid: '#0d9488', soft: '#d2f1ef', text: '#0f766e' };
 
 function profileScreenItems(workspace: 'schooladmin' | 'teacher'): NavItemConfig[] {
   return [
@@ -177,6 +178,19 @@ function profileScreenItems(workspace: 'schooladmin' | 'teacher'): NavItemConfig
       path: `/${workspace}/profile`,
       icon: UserRound,
       accent: PROFILE_ACCENT,
+      isHighFrequency: false,
+    },
+    {
+      // Opened from the account row rather than the workspace nav, but it still
+      // renders through the secondary-screen adapter so mobile keeps a back
+      // header instead of falling back to a primary screen title.
+      id: 'guide',
+      label: 'User guide',
+      short: 'Guide',
+      crumb: 'Workspace',
+      path: `/${workspace}/guide`,
+      icon: BookOpen,
+      accent: GUIDE_ACCENT,
       isHighFrequency: false,
     },
   ];

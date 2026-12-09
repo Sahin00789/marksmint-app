@@ -100,19 +100,16 @@ export const WorkspaceLayout: React.FC = () => {
     if (!isSecondaryRoute) lastPrimaryPathRef.current = `${location.pathname}${location.search}`;
   }, [isSecondaryRoute, location.pathname, location.search]);
 
-  const pinnedSecondary =
-    activeItem?.id === 'marksheets' || activeItem?.id === 'co-scholastic-records';
   const defaultSecondaryFallback =
     activeItem?.id === 'marksheets'
       ? '/schooladmin/marks'
       : activeItem?.id === 'co-scholastic-records'
         ? '/schooladmin/classes'
         : highFreqItems[0]?.path ?? '/schooladmin/students';
-  // These two screens always return to their parent, even if the user opened
-  // them from Students, so they never auto-bounce back to the roster.
-  const secondaryFallbackPath = pinnedSecondary
-    ? defaultSecondaryFallback
-    : lastPrimaryPathRef.current || defaultSecondaryFallback;
+  // Every secondary screen follows the real back stack so Back returns to the
+  // screen the user actually came from. The fallback is only used on a fresh
+  // load or deep link, where there is no in-app screen to return to.
+  const secondaryFallbackPath = lastPrimaryPathRef.current || defaultSecondaryFallback;
 
   const handleLogout = async () => {
     if (isLoggingOut) return;
@@ -193,7 +190,6 @@ export const WorkspaceLayout: React.FC = () => {
                 <SecondaryScreenAdapter
                   item={activeItem}
                   fallbackPath={secondaryFallbackPath}
-                  useHistoryBack={!pinnedSecondary}
                   initialHistoryIndex={initialHistoryIndex}
                 >
                   {outlet}
