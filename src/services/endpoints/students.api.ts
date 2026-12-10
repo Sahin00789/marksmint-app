@@ -6,6 +6,7 @@ import type {
   StudentListItem,
   StudentStatus,
   StudentSubjects,
+  ClassOptionalSubjects,
 } from '../../types/domain.js';
 import { unwrap, unwrapPage } from './envelope.js';
 
@@ -101,6 +102,10 @@ export const studentApi = {
     unwrap<StudentDetail>(apiClient.patch(`/students/${id}`, body)),
   getStudentSubjects: (studentId: string) =>
     unwrap<StudentSubjects>(apiClient.get(`/students/${studentId}/subjects`)),
+  listClassOptionalSubjects: (academicYearId: string, classId: string) =>
+    unwrap<ClassOptionalSubjects>(
+      apiClient.get('/students/optional-subjects', { params: { academicYearId, classId } }),
+    ),
   updateStudentSubjects: (studentId: string, body: { subjectIds: string[]; reason?: string }) =>
     unwrap<StudentSubjects>(apiClient.put(`/students/${studentId}/subjects`, body)),
   delete: (studentId: string, body: { name: string; reason?: string }) =>

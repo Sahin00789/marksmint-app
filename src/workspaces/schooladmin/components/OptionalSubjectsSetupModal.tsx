@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BookOpenCheck, CheckCircle2, Save } from 'lucide-react';
-import { classApi } from '../../../services/endpoints/academic.api.js';
 import { studentApi } from '../../../services/endpoints/students.api.js';
 import type { StudentListItem } from '../../../types/domain.js';
 import { Button } from '../../../components/ui/Button.js';
@@ -61,9 +60,9 @@ export function OptionalSubjectsSetupModal({
   const [loadingSelections, setLoadingSelections] = useState(false);
   const [saveProgress, setSaveProgress] = useState<{ done: number; total: number } | null>(null);
 
-  const subjectsQuery = useQuery({
-    queryKey: ['class-subjects', classId, academicYearId],
-    queryFn: () => classApi.listSubjects(classId, academicYearId),
+  const optionalDataQuery = useQuery({
+    queryKey: ['class-optional-subjects', classId, academicYearId],
+    queryFn: () => studentApi.listClassOptionalSubjects(academicYearId, classId),
     enabled: open && Boolean(classId && academicYearId),
   });
 
@@ -76,8 +75,8 @@ export function OptionalSubjectsSetupModal({
   });
 
   const optionalSubjects = useMemo(
-    () => (subjectsQuery.data ?? []).filter((row) => row.isOptional),
-    [subjectsQuery.data],
+    () => (optionalDataQuery.data?.subjects ?? []).filter((row) => row.isOptional),
+    [optionalDataQuery.data],
   );
 
   const students = studentsQuery.data ?? [];
@@ -94,7 +93,8 @@ export function OptionalSubjectsSetupModal({
   }, [open]);
 
   useEffect(() => {
-    if (!open || !subjectsQuery.data || !studentsQuery.data) return;
+    if (!open || !optionalDataQuery.data || !studentsQuery.data) return;
+
     if (optionalSubjects.length === 0) {
       setSelections({});
       setInitial({});
@@ -102,36 +102,25 @@ export function OptionalSubjectsSetupModal({
       return;
     }
 
-    let cancelled = false;
-    setLoadingSelections(true);
+    const optionalIds = new Set(optionalSubjects.map((subject) => subject.subjectId));
+    const map: SelectionMap = {};
+    for (const student of studentsQuery.data) {
+      map[student.id] = [];
+    }
+    for (const row of optionalDataQuery.data.registrations) {
+      if (row.status !== 'ACTIVE' || !optionalIds.has(row.subjectId)) continue;
+      const current = map[row.studentId];
+      if (current) current.push(row.subjectId);
+    }
+    for (const studentId of Object.keys(map)) {
+      map[studentId] = normalize(map[studentId] ?? []);
+    }
+
+    setSelections(map);
+    setInitial(map);
     setLoadError(null);
-
-    void (async () => {
-      try {
-        const entries = await mapWithConcurrency(studentsQuery.data, 6, async (student) => {
-          const data = await studentApi.getStudentSubjects(student.id);
-          const selected = data.registrations
-            .filter((row) => row.status === 'ACTIVE')
-            .map((row) => row.subjectId)
-            .filter((id) => optionalSubjects.some((subject) => subject.subjectId === id));
-          return [student.id, normalize(selected)] as const;
-        });
-        if (cancelled) return;
-        const map: SelectionMap = {};
-        for (const [id, ids] of entries) map[id] = ids;
-        setSelections(map);
-        setInitial(map);
-      } catch (error) {
-        if (!cancelled) setLoadError(error as Error);
-      } finally {
-        if (!cancelled) setLoadingSelections(false);
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [open, subjectsQuery.data, studentsQuery.data, optionalSubjects]);
+    setLoadingSelections(false);
+  }, [open, optionalDataQuery.data, studentsQuery.data, optionalSubjects]);
 
   const dirtyStudents = useMemo(
     () =>
@@ -176,6 +165,7 @@ export function OptionalSubjectsSetupModal({
       setSaveProgress(null);
       await queryClient.invalidateQueries({ queryKey: ['students'] });
       await queryClient.invalidateQueries({ queryKey: ['student-subjects'] });
+      await queryClient.invalidateQueries({ queryKey: ['class-optional-subjects'] });
     },
     onError: () => {
       setSaveProgress(null);
@@ -205,8 +195,9 @@ export function OptionalSubjectsSetupModal({
     });
   };
 
-  const isLoading = subjectsQuery.isLoading || studentsQuery.isLoading || loadingSelections;
-  const loadFailed = (subjectsQuery.error as Error | null) ?? (studentsQuery.error as Error | null) ?? loadError;
+  const isLoading = optionalDataQuery.isLoading || studentsQuery.isLoading || loadingSelections;
+  const loadFailed =
+    (optionalDataQuery.error as Error | null) ?? (studentsQuery.error as Error | null) ?? loadError;
   const canSave = !isLoading && !loadFailed && dirtyStudents.length > 0 && !saveMutation.isPending;
 
   return (

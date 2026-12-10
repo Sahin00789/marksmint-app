@@ -165,6 +165,15 @@ export interface StudentSubjects {
   subjects: StudentSubjectOption[];
 }
 
+export interface ClassOptionalSubjects {
+  subjects: StudentSubjectOption[];
+  registrations: Array<{
+    studentId: string;
+    subjectId: string;
+    status: 'ACTIVE' | 'DROPPED';
+  }>;
+}
+
 export type PromotionAction = 'PROMOTE' | 'RETAIN' | 'SKIP';
 
 export interface PromotionStudent {
