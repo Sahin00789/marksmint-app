@@ -81,6 +81,7 @@ export function MarksheetsPage() {
   const [previewStudentId, setPreviewStudentId] = useState<string | null>(null);
   const [printAllOpen, setPrintAllOpen] = useState(false);
   const [allMarksheetsBlob, setAllMarksheetsBlob] = useState<Blob | null>(null);
+  const [previewBlob, setPreviewBlob] = useState<Blob | null>(null);
   const [noticeOpen, setNoticeOpen] = useState(false);
   const [noticeLoading, setNoticeLoading] = useState(false);
   const [noticePdfBusy, setNoticePdfBusy] = useState(false);
@@ -343,20 +344,28 @@ export function MarksheetsPage() {
 
   const handlePdfAction = async (action: 'download' | 'print', sheet: StudentMarksheet) => {
     setPdfError(null);
-    setPdfBusy(true);
-    setPdfTask('marksheet');
-    setPdfProgress(0);
     const data = buildPdfData(sheet);
     try {
       const service = await import('../../../services/pdf/marksheet-pdf.service.js');
-      if (action === 'download') await service.downloadMarksheetPdf(data, reportPdfProgress);
-      else await service.printMarksheetPdf(data, reportPdfProgress);
-      notifySuccess(
-        action === 'download' ? 'Marksheet downloaded.' : 'Print dialog opened for the marksheet.',
-      );
+      let blob = previewBlob;
+      if (!blob) {
+        setPdfBusy(true);
+        setPdfTask('marksheet');
+        setPdfProgress(0);
+        blob = await service.generateMarksheetPdfBlob(data, reportPdfProgress);
+        setPreviewBlob(blob);
+      }
+
+      if (action === 'download') {
+        service.downloadMarksheetBlob(blob, data);
+        notifySuccess('Marksheet downloaded.');
+      } else {
+        service.printMarksheetBlob(blob, data);
+        notifySuccess('Print dialog opened for the marksheet.');
+      }
     } catch (error) {
       setPdfError(error);
-      notifyError(error, 'Could not generate marksheet PDF.');
+      notifyError(error, action === 'download' ? 'Could not generate marksheet PDF.' : 'Could not print marksheet.');
     } finally {
       setPdfBusy(false);
       setPdfTask(null);
@@ -619,7 +628,7 @@ export function MarksheetsPage() {
                 sheets={sheets}
                 scope={scope}
                 coScholasticRecords={scope === 'OVERALL' ? (coScholasticQuery.data ?? []) : []}
-                onOpenStudent={(sheet) => setPreviewStudentId(sheet.studentId)}
+                onOpenStudent={(sheet) => { setPreviewBlob(null); setPreviewStudentId(sheet.studentId); }}
                 onPrintAll={() => {
                   setAllMarksheetsBlob(null);
                   setPrintAllOpen(true);
@@ -631,7 +640,7 @@ export function MarksheetsPage() {
 
       <Modal
         open={Boolean(previewSheet)}
-        onClose={() => setPreviewStudentId(null)}
+        onClose={() => { setPreviewStudentId(null); setPreviewBlob(null); }}
         icon={<FileText className="h-5 w-5" />}
         title="Student marksheet"
         description={
@@ -639,11 +648,11 @@ export function MarksheetsPage() {
             ? `${previewSheet.studentName} — Roll ${previewSheet.rollNumber}`
             : undefined
         }
-        size="xl"
+        size="lg"
         footer={
           previewSheet ? (
             <>
-              <Button variant="outline" onClick={() => setPreviewStudentId(null)}>
+              <Button variant="outline" onClick={() => { setPreviewStudentId(null); setPreviewBlob(null); }}>
                 Back to marksheets
               </Button>
               <Button
@@ -668,7 +677,7 @@ export function MarksheetsPage() {
               same document.
             </p>
             <Suspense fallback={<LoadingState label="Preparing A4 preview…" />}>
-              <MarksheetPdfPreview data={buildPdfData(previewSheet)} />
+              <MarksheetPdfPreview data={buildPdfData(previewSheet)} onReady={setPreviewBlob} />
             </Suspense>
           </div>
         )}
@@ -683,7 +692,7 @@ export function MarksheetsPage() {
         icon={<FileText className="h-5 w-5" />}
         title="All marksheets"
         description="Preview every student's A4 page, then print the combined document or download it."
-        size="xl"
+        size="lg"
         footer={
           <>
             <Button

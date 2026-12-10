@@ -7,11 +7,12 @@
  * no marks, percentages, grades or ranks are recalculated.
  */
 
-import { Document, Image, Page, PDFViewer, StyleSheet, Text, View, pdf } from '@react-pdf/renderer';
+import { Document, Image, Page, StyleSheet, Text, View, pdf } from '@react-pdf/renderer';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ResultPreviewRow } from '../../types/domain.js';
 import type { MarksheetScope, StudentMarksheet } from '../../types/marksheets.js';
 import { PRINT_THEMES } from '../../constants/print-themes.js';
+import { pdfBlobToPageDataUrls } from './pdf-page-images.js';
 import { PDF_FONT_BOLD } from './print-fonts.js';
 import { chromeScale, densityScale, layoutScale } from './print-density.js';
 import {
@@ -44,7 +45,6 @@ import {
   presentBadges,
   scalePdfStyle,
   printPdfBlob,
-  useDocumentAssets,
   type DocumentAssets,
   type DocumentSchool,
 } from './pdf-shared.js';
@@ -86,17 +86,19 @@ function compactNumber(value: number): string {
 }
 
 function qrPayload(data: MarksheetPdfData): string {
-  return JSON.stringify({
-    school: data.school.name,
-    student: data.sheet.studentName,
-    roll: data.sheet.rollNumber,
-    class: data.sheet.className,
-    record: data.sheetTitle,
-    year: data.academicYear,
-    result: data.sheet.outcome,
-    percentage: Number(data.sheet.percentage.toFixed(2)),
-    status: data.sheet.status,
-  });
+  const branch = data.school.branchName?.trim();
+  return [
+    data.school.name,
+    branch || null,
+    data.academicYear,
+    data.sheet.className,
+    data.sheet.rollNumber,
+    data.sheet.studentName,
+    data.sheetTitle,
+    `${data.sheet.percentage.toFixed(2)}%`,
+  ]
+    .filter((value) => value !== null && value !== undefined && String(value).trim() !== '')
+    .join(' | ');
 }
 
 function assetsFor(data: MarksheetPdfData, onProgress?: PdfProgressCallback): Promise<DocumentAssets> {
@@ -246,6 +248,13 @@ function MarksheetPage({ data, assets }: { data: MarksheetPdfData; assets: Docum
       evaluations: evaluations.length > 0 ? evaluations : (['OTHER'] as EvaluationType[]),
     };
   });
+
+  // When every exam has only WRITTEN evaluation, the label and FM/OM sub-columns
+  // add no information — show a single mark column per exam instead.
+  const singleWrittenOnly =
+    data.scope === 'OVERALL' &&
+    examGroups.length > 0 &&
+    examGroups.every((group) => group.evaluations.length === 1 && group.evaluations[0] === 'WRITTEN');
 
   // Short records (few subjects / evaluations / exams) get larger type and
   // roomier rows so the A4 sheet is used well instead of leaving large gaps.
@@ -402,7 +411,7 @@ function MarksheetPage({ data, assets }: { data: MarksheetPdfData; assets: Docum
         scale={scale}
         badges={presentBadges([
           { label: 'Run by', value: dash(data.school.trustName, '—') },
-          { label: 'Board', value: dash(data.school.affiliatedBoard, '—') },
+          optionalBadge('Board', data.school.affiliatedBoard),
           { label: 'Reg. no.', value: dash(data.school.registrationNumber, '—') },
           optionalBadge('UDISE', data.school.udiseCode),
         ])}
@@ -456,7 +465,7 @@ function MarksheetPage({ data, assets }: { data: MarksheetPdfData; assets: Docum
         {subjectNames.length > 0 ? (
           <>
         {/* Level 1 — examination */}
-        <View style={[s.tableRow, s.headerRow]}>
+        <View style={[s.tableRow, s.headerRow, singleWrittenOnly ? s.lastHeaderRow : undefined]}>
           <Text
             style={[s.groupHeader, s.headerDivider, { width: subjectWidth, textAlign: 'left' }]}
           >
@@ -480,67 +489,71 @@ function MarksheetPage({ data, assets }: { data: MarksheetPdfData; assets: Docum
           <Text style={[s.groupHeader, { width: gradeWidth }]}>GRADE</Text>
         </View>
 
-        {/* Level 2 — evaluation type */}
-        <View style={[s.tableRow, s.subHeaderRow]}>
-          <View style={[s.subHeaderDivider, { width: subjectWidth }]} />
-          {examGroups.map((group) => {
-            const evalWidth = examGroupWidth / Math.max(1, group.evaluations.length);
-            return (
-              <View
-                key={group.examId}
-                style={[s.subHeaderDivider, { width: examGroupWidth, flexDirection: 'row' }]}
-              >
-                {group.evaluations.map((type, evalIndex) => (
-                  <Text
-                    key={type}
-                    style={[
-                      s.subHeaderCell,
-                      evalIndex < group.evaluations.length - 1 ? s.subHeaderDivider : undefined,
-                      { width: evalWidth },
-                    ]}
-                  >
-                    {EVALUATION_LABELS[type] ?? clip(String(type), 9)}
-                  </Text>
-                ))}
-              </View>
-            );
-          })}
-          <View style={[s.subHeaderDivider, { width: totalWidth }]} />
-          <View style={[s.subHeaderDivider, { width: percentageWidth }]} />
-          <View style={{ width: gradeWidth }} />
-        </View>
-
-        {/* Level 3 — full marks and obtained marks */}
-        <View style={[s.tableRow, s.subHeaderRow, s.lastHeaderRow]}>
-          <View style={[s.subHeaderDivider, { width: subjectWidth }]} />
-          {examGroups.map((group) => {
-            const evalWidth = examGroupWidth / Math.max(1, group.evaluations.length);
-            return (
-              <View
-                key={group.examId}
-                style={[s.subHeaderDivider, { width: examGroupWidth, flexDirection: 'row' }]}
-              >
-                {group.evaluations.map((type, evalIndex) => (
+        {!singleWrittenOnly ? (
+          <>
+            {/* Level 2 — evaluation type */}
+            <View style={[s.tableRow, s.subHeaderRow]}>
+              <View style={[s.subHeaderDivider, { width: subjectWidth }]} />
+              {examGroups.map((group) => {
+                const evalWidth = examGroupWidth / Math.max(1, group.evaluations.length);
+                return (
                   <View
-                    key={type}
-                    style={[
-                      evalIndex < group.evaluations.length - 1 ? s.subHeaderDivider : undefined,
-                      { width: evalWidth, flexDirection: 'row' },
-                    ]}
+                    key={group.examId}
+                    style={[s.subHeaderDivider, { width: examGroupWidth, flexDirection: 'row' }]}
                   >
-                    <Text style={[s.microHeader, s.subHeaderDivider, { width: '50%' }]}>
-                      F.M.
-                    </Text>
-                    <Text style={[s.microHeader, { width: '50%' }]}>O.M.</Text>
+                    {group.evaluations.map((type, evalIndex) => (
+                      <Text
+                        key={type}
+                        style={[
+                          s.subHeaderCell,
+                          evalIndex < group.evaluations.length - 1 ? s.subHeaderDivider : undefined,
+                          { width: evalWidth },
+                        ]}
+                      >
+                        {EVALUATION_LABELS[type] ?? clip(String(type), 9)}
+                      </Text>
+                    ))}
                   </View>
-                ))}
-              </View>
-            );
-          })}
-          <View style={[s.subHeaderDivider, { width: totalWidth }]} />
-          <View style={[s.subHeaderDivider, { width: percentageWidth }]} />
-          <View style={{ width: gradeWidth }} />
-        </View>
+                );
+              })}
+              <View style={[s.subHeaderDivider, { width: totalWidth }]} />
+              <View style={[s.subHeaderDivider, { width: percentageWidth }]} />
+              <View style={{ width: gradeWidth }} />
+            </View>
+
+            {/* Level 3 — full marks and obtained marks */}
+            <View style={[s.tableRow, s.subHeaderRow, s.lastHeaderRow]}>
+              <View style={[s.subHeaderDivider, { width: subjectWidth }]} />
+              {examGroups.map((group) => {
+                const evalWidth = examGroupWidth / Math.max(1, group.evaluations.length);
+                return (
+                  <View
+                    key={group.examId}
+                    style={[s.subHeaderDivider, { width: examGroupWidth, flexDirection: 'row' }]}
+                  >
+                    {group.evaluations.map((type, evalIndex) => (
+                      <View
+                        key={type}
+                        style={[
+                          evalIndex < group.evaluations.length - 1 ? s.subHeaderDivider : undefined,
+                          { width: evalWidth, flexDirection: 'row' },
+                        ]}
+                      >
+                        <Text style={[s.microHeader, s.subHeaderDivider, { width: '50%' }]}>
+                          F.M.
+                        </Text>
+                        <Text style={[s.microHeader, { width: '50%' }]}>O.M.</Text>
+                      </View>
+                    ))}
+                  </View>
+                );
+              })}
+              <View style={[s.subHeaderDivider, { width: totalWidth }]} />
+              <View style={[s.subHeaderDivider, { width: percentageWidth }]} />
+              <View style={{ width: gradeWidth }} />
+            </View>
+          </>
+        ) : null}
           </>
         ) : null}
 
@@ -609,6 +622,25 @@ function MarksheetPage({ data, assets }: { data: MarksheetPdfData; assets: Docum
                     >
                       {group.evaluations.map((type, evalIndex) => {
                         const value = evaluations.find((item) => item.type === type);
+                        const markText = value
+                          ? value.obtained === null
+                            ? subject?.outcome === 'ABSENT'
+                              ? 'AB'
+                              : subject?.outcome === 'EXEMPT'
+                                ? 'EX'
+                                : '—'
+                            : value.obtained
+                          : '—';
+                        if (singleWrittenOnly) {
+                          return (
+                            <Text
+                              key={type}
+                              style={[s.cell, s.strongCell, { width: evalWidth }]}
+                            >
+                              {markText}
+                            </Text>
+                          );
+                        }
                         return (
                           <View
                             key={type}
@@ -630,15 +662,7 @@ function MarksheetPage({ data, assets }: { data: MarksheetPdfData; assets: Docum
                                 { width: '50%' },
                               ]}
                             >
-                              {value
-                                ? value.obtained === null
-                                  ? subject?.outcome === 'ABSENT'
-                                    ? 'AB'
-                                    : subject?.outcome === 'EXEMPT'
-                                      ? 'EX'
-                                      : '—'
-                                  : value.obtained
-                                : '—'}
+                              {markText}
                             </Text>
                           </View>
                         );
@@ -840,26 +864,98 @@ export function MarksheetDocument({
   );
 }
 
-export function MarksheetPdfPreview({ data }: { data: MarksheetPdfData }) {
-  const assets = useDocumentAssets({
-    logoUrl: data.school.logoUrl,
-    photoUrl: data.sheet.photoUrl,
-    qrPayload: qrPayload(data),
-    qrColor: ACCENT,
-    qrCornerColor: THEME.qrCorner,
-  });
-  // Wait for the real assets before mounting the viewer so the preview never
-  // flashes the decorative placeholder that used to look like a broken QR.
-  const assetsReady = Object.keys(assets).length > 0;
+export function MarksheetPdfPreview({
+  data,
+  onReady,
+}: {
+  data: MarksheetPdfData;
+  onReady?: (blob: Blob) => void;
+}) {
+  const onReadyRef = useRef(onReady);
+  onReadyRef.current = onReady;
+  const key = useMemo(
+    () =>
+      JSON.stringify([
+        data.sheet.studentId,
+        data.scope,
+        data.sheetTitle,
+        data.academicYear,
+        data.school.logoUrl ?? '',
+        data.sheet.photoUrl ?? '',
+        data.school.name,
+        data.school.branchName ?? '',
+        data.publishedDate ?? '',
+        data.showSignatures !== false,
+        data.coScholastic.length,
+        data.sheet.totalObtained,
+        data.sheet.totalFull,
+        data.sheet.percentage,
+        data.sheet.grade ?? '',
+        data.sheet.rank ?? '',
+        data.sheet.status,
+        data.sheet.outcome,
+      ]),
+    [data],
+  );
+  const dataRef = useRef(data);
+  dataRef.current = data;
 
-  if (!assetsReady) {
+  const [pages, setPages] = useState<string[]>([]);
+  const [error, setError] = useState<unknown>(null);
+  const [progress, setProgress] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    setPages([]);
+    setError(null);
+    setProgress(0);
+
+    void (async () => {
+      const blob = await generateMarksheetPdfBlob(dataRef.current, (percent) => {
+        if (active) setProgress(Math.round(percent * 0.7));
+      });
+      if (!active) return;
+      onReadyRef.current?.(blob);
+      const images = await pdfBlobToPageDataUrls(blob, 1.6, (percent) => {
+        if (active) setProgress(70 + Math.round(percent * 0.3));
+      });
+      if (active) {
+        setPages(images);
+        setProgress(100);
+      }
+    })().catch((cause) => {
+      if (active) setError(cause);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [key]);
+
+  if (error) {
+    return (
+      <div className="pdf-canvas">
+        <div className="flex h-full flex-col items-center justify-center gap-2 px-6 text-center">
+          <p className="text-sm font-semibold text-[#B91C1C]">Could not prepare the preview</p>
+          <p className="max-w-sm text-xs leading-relaxed text-[#64748B]">
+            {error instanceof Error ? error.message : 'Close the dialog and try again.'}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (pages.length === 0) {
     return (
       <div className="pdf-canvas">
         <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
           <span className="h-9 w-9 animate-spin rounded-full border-2 border-[#CBD5E1] border-t-[#0F766E]" />
-          <p className="text-sm font-semibold text-[#0F766E]">Preparing A4 preview…</p>
+          <p className="text-sm font-semibold text-[#0F766E]">Preparing A4 preview.</p>
+          <div className="h-1.5 w-48 overflow-hidden rounded-full bg-[#E2E8F0]">
+            <div className="h-full rounded-full bg-[#0F766E] transition-all" style={{ width: `${progress}%` }} />
+          </div>
           <p className="max-w-xs text-xs leading-relaxed text-[#64748B]">
-            Generating the school logo, student photo and verification QR.
+            Generating the marksheet PDF preview. Print and download will reuse this same document.
           </p>
         </div>
       </div>
@@ -867,17 +963,21 @@ export function MarksheetPdfPreview({ data }: { data: MarksheetPdfData }) {
   }
 
   return (
-    <div className="pdf-canvas">
-      <PDFViewer
-        key={`${data.sheet.studentId}-${data.scope}-${assets.qrDataUrl ? 'qr' : 'no-qr'}`}
-        style={{ width: '100%', height: '100%' }}
-      >
-        <MarksheetDocument data={data} assets={assets} />
-      </PDFViewer>
+    <div className="pdf-canvas bg-[#EEF2F7] p-3 sm:p-5" style={{ overflowY: 'auto', overflowX: 'hidden' }}>
+      <div className="mx-auto flex w-full max-w-[794px] flex-col gap-4">
+        {pages.map((src, index) => (
+          <img
+            key={index}
+            src={src}
+            alt={`Marksheet page ${index + 1}`}
+            className="w-full rounded-sm bg-white shadow-[0_2px_12px_rgba(15,23,42,0.12)]"
+            style={{ display: 'block' }}
+          />
+        ))}
+      </div>
     </div>
   );
 }
-
 export async function generateMarksheetPdfBlob(
   data: MarksheetPdfData,
   onProgress?: PdfProgressCallback,
@@ -913,6 +1013,16 @@ export async function printMarksheetPdf(
 }
 
 /* ------------------------------------------------------------------ */
+
+/** Reuse an already-generated marksheet PDF blob (e.g. the preview blob). */
+export function downloadMarksheetBlob(blob: Blob, data: MarksheetPdfData): void {
+  downloadPdfBlob(blob, marksheetFilename(data));
+}
+
+/** Reuse an already-generated marksheet PDF blob (e.g. the preview blob). */
+export function printMarksheetBlob(blob: Blob, data: MarksheetPdfData): void {
+  printPdfBlob(blob, marksheetFilename(data));
+}
 /* Bulk document (one A4 page per student)                            */
 /* ------------------------------------------------------------------ */
 

@@ -466,6 +466,7 @@ export function BrandHeader({
   badges = [],
   logoDataUrl,
   qrDataUrl,
+  qrLabel,
   scale = 1,
 }: {
   school: DocumentSchool;
@@ -474,12 +475,20 @@ export function BrandHeader({
   badges?: BadgeItem[];
   logoDataUrl?: string;
   qrDataUrl?: string;
+  /** Small text shown below the QR (e.g. the encoded payload). */
+  qrLabel?: string;
   scale?: number;
 }) {
-  const qrSize = Math.round(52 * Math.min(scale, 1.3));
+  const qrSize = Math.round(64 * Math.min(scale, 1.3));
   const scaled = (value: number) => pdfScale(value, scale);
+  const qrBoxWidth = qrSize + 2;
   return (
     <View style={[s.brand, { backgroundColor: accent }]}>
+      <View style={s.brandPatternCircleLg} />
+      <View style={s.brandPatternCircleSm} />
+      <View style={s.brandPatternDot} />
+      <View style={s.brandPatternRing} />
+      <View style={s.brandPatternDotTwo} />
       {logoDataUrl ? (
         <View style={s.brandSide}>
           <Image src={logoDataUrl} style={[s.logo, { width: scaled(46), height: scaled(46) }]} />
@@ -539,10 +548,15 @@ export function BrandHeader({
       </View>
 
       {qrDataUrl ? (
-        <View style={[s.qrBox, { width: qrSize + 10, marginLeft: scaled(8) }]}>
-          <View style={[s.qrFrame, { borderColor: soft, padding: scaled(3) }]}>
+        <View style={[s.qrBox, { width: qrBoxWidth, marginLeft: 0 }]}>
+          <View style={[s.qrFrame, { borderColor: soft, padding: 0 }]}>
             <Image src={qrDataUrl} style={[s.qr, { width: qrSize, height: qrSize }]} />
           </View>
+          {qrLabel ? (
+            <Text style={[s.qrLabel, { width: qrBoxWidth, fontSize: scaled(3.6) }]}>
+              {qrLabel}
+            </Text>
+          ) : null}
         </View>
       ) : null}
     </View>
@@ -1033,6 +1047,61 @@ const s = StyleSheet.create({
     padding: 12,
     flexDirection: 'row',
     alignItems: 'center',
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  brandPatternCircleLg: {
+    position: 'absolute',
+    width: 140,
+    height: 140,
+    borderRadius: 70,
+    borderWidth: 1,
+    borderColor: '#FFFFFF',
+    opacity: 0.08,
+    top: -45,
+    right: 70,
+  },
+  brandPatternCircleSm: {
+    position: 'absolute',
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    borderWidth: 1,
+    borderColor: '#FFFFFF',
+    opacity: 0.1,
+    bottom: -24,
+    left: 58,
+  },
+  brandPatternDot: {
+    position: 'absolute',
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: '#FFFFFF',
+    opacity: 0.06,
+    top: 10,
+    right: 210,
+  },
+  brandPatternRing: {
+    position: 'absolute',
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: '#FFFFFF',
+    opacity: 0.07,
+    top: 18,
+    left: 180,
+  },
+  brandPatternDotTwo: {
+    position: 'absolute',
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: '#FFFFFF',
+    opacity: 0.08,
+    bottom: 14,
+    right: 160,
   },
   brandSide: {
     width: 52,
@@ -1158,13 +1227,20 @@ const s = StyleSheet.create({
   },
   qrFrame: {
     backgroundColor: '#FFFFFF',
-    borderWidth: 1.2,
-    borderRadius: 6,
-    padding: 3,
+    borderWidth: 1,
+    borderRadius: 4,
+    padding: 2,
   },
   qr: {
     width: 52,
     height: 52,
+  },
+  qrLabel: {
+    marginTop: 2,
+    color: '#E2E8F0',
+    fontSize: 3.8,
+    lineHeight: 1.25,
+    textAlign: 'center',
   },
   titleBand: {
     borderWidth: 0.8,

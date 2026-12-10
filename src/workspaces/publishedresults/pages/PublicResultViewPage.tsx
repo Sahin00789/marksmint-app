@@ -241,6 +241,7 @@ function SubjectPerformance({
             const evaluations = subject.evaluations ?? [];
             const ordered = orderedEvaluations(evaluations, evaluationTypes);
             const singleEvaluation = ordered.length === 1 ? ordered[0] : null;
+            const singleWrittenOnly = singleEvaluation?.type === 'WRITTEN';
             const subjectPercent = ratioPercent(subject.obtained, subject.fullMarks);
             return (
               <article
@@ -279,17 +280,17 @@ function SubjectPerformance({
                     </span>
                   </div>
 
-                  {singleEvaluation ? (
+                  {singleEvaluation && !singleWrittenOnly ? (
                     <span className="mt-1.5 flex w-fit max-w-full items-center gap-1 rounded-full border border-teal-200 bg-teal-50 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-[#0F766E]">
                       <span className="truncate">{formatEvaluationLabel(singleEvaluation.type)}</span>
                     </span>
-                  ) : (
+                  ) : !singleEvaluation ? (
                     <p className="mt-1.5 text-[10px] font-medium text-[#64748B]">
                       {subject.obtained === null || subject.obtained === undefined
                         ? 'Awaiting marks'
                         : `${Math.round(subjectPercent)}% of full marks`}
                     </p>
-                  )}
+                  ) : null}
 
                   {ordered.length > 1 && (
                     <div className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-2 border-t border-teal-100 pt-2.5">

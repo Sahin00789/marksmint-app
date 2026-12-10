@@ -5,6 +5,7 @@ import { motion } from 'framer-motion';
 import {
   AlertCircle,
   ArrowUpRight,
+  BookOpenCheck,
   CalendarDays,
   Camera,
   CheckCircle2,
@@ -50,6 +51,7 @@ import { compareByRollNumber } from '../../../utils/sort-by-roll.js';
 import { BulkStudentPhotoModal } from '../components/BulkStudentPhotoModal.js';
 import { IdCardPrintModal } from '../components/IdCardPrintModal.js';
 import { IdCardSelectionModal } from '../components/IdCardSelectionModal.js';
+import { OptionalSubjectsSetupModal } from '../components/OptionalSubjectsSetupModal.js';
 import { StudentPhotoUploadModal } from '../components/StudentPhotoUploadModal.js';
 import { StudentProfileModal } from '../components/StudentProfileModal.js';
 
@@ -67,6 +69,7 @@ export function StudentsRosterPage() {
   const [idCardSelectorOpen, setIdCardSelectorOpen] = useState(false);
   const [printStudents, setPrintStudents] = useState<StudentListItem[] | null>(null);
   const [printLabel, setPrintLabel] = useState('Whole school');
+  const [optionalSetupOpen, setOptionalSetupOpen] = useState(false);
 
   const { year: activeYear } = useActiveAcademicYear();
   const classesQuery = useQuery({ queryKey: ['classes'], queryFn: () => classApi.list() });
@@ -101,6 +104,14 @@ export function StudentsRosterPage() {
   const meta = studentsQuery.data?.meta;
   const activeClasses = (classesQuery.data ?? []).filter((row) => row.status === 'ACTIVE');
   const selectedClass = activeClasses.find((row) => row.id === classId) ?? null;
+
+  const classSubjectsQuery = useQuery({
+    queryKey: ['class-subjects', classId, activeYear?.id],
+    queryFn: () => classApi.listSubjects(classId, activeYear!.id),
+    enabled: Boolean(classId && activeYear?.id),
+    staleTime: 30_000,
+  });
+  const hasOptionalSubjects = (classSubjectsQuery.data ?? []).some((row) => row.isOptional);
 
   useEffect(() => {
     if (classId) setRememberedClassId(classId);
@@ -157,6 +168,16 @@ export function StudentsRosterPage() {
             >
               <IdCard className="h-4 w-4" /> ID card
             </Button>
+            {hasOptionalSubjects && selectedClass && activeYear && (
+              <Button
+                size="sm"
+                variant="outline"
+                className="whitespace-nowrap"
+                onClick={() => setOptionalSetupOpen(true)}
+              >
+                <BookOpenCheck className="h-4 w-4" /> Optional subjects
+              </Button>
+            )}
             <Button
               size="sm"
               variant="outline"
@@ -346,6 +367,17 @@ export function StudentsRosterPage() {
         selectedClass={selectedClass}
         onClose={() => setBulkPhotoOpen(false)}
       />
+
+      {selectedClass && activeYear && (
+        <OptionalSubjectsSetupModal
+          open={optionalSetupOpen}
+          onClose={() => setOptionalSetupOpen(false)}
+          classId={selectedClass.id}
+          className={selectedClass.name}
+          academicYearId={activeYear.id}
+          academicYearName={activeYear.name}
+        />
+      )}
 
       <IdCardSelectionModal
         open={idCardSelectorOpen && idCardStudentsQuery.isSuccess}

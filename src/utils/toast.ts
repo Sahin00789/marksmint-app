@@ -1,7 +1,6 @@
 import React from 'react';
 import type { Mutation } from '@tanstack/react-query';
 import { toast } from 'react-hot-toast';
-import { useNotificationStore } from '../stores/notification.store.js';
 import { apiErrorDetails, apiErrorMessage } from './api-error.js';
 
 export interface ToastMeta {
@@ -28,16 +27,6 @@ function toastContent(title: string, description?: string): React.ReactElement |
   );
 }
 
-/** Feeds the notification drawer. Generic success toasts are skipped so the
- * drawer stays useful instead of filling up with "Completed successfully". */
-function recordNotification(
-  kind: 'success' | 'error',
-  title: string,
-  description?: string,
-): void {
-  useNotificationStore.getState().add({ kind, title, description });
-}
-
 function metaOf(mutation: Mutation<unknown, unknown, unknown>): ToastMeta | undefined {
   return mutation.options.meta as ToastMeta | undefined;
 }
@@ -57,7 +46,6 @@ function showError(error: unknown, meta?: ToastMeta): void {
     .filter(Boolean)
     .join(' • ');
 
-  recordNotification('error', title, description);
   toast.error(toastContent(title, description));
 }
 
@@ -66,7 +54,6 @@ export function toastMutationSuccess(mutation: Mutation<unknown, unknown, unknow
   const meta = metaOf(mutation);
   if (meta?.toast === false) return;
   const custom = meta?.toast && typeof meta.toast === 'object' ? meta.toast : undefined;
-  if (custom?.success) recordNotification('success', custom.success);
   toast.success(custom?.success ?? GENERIC_SUCCESS);
 }
 
@@ -77,7 +64,6 @@ export function toastMutationError(error: unknown, mutation: Mutation<unknown, u
 
 /** Toast for async actions that do not use React Query (auth, PDF downloads, etc.). */
 export function notifySuccess(message: string, description?: string): void {
-  recordNotification('success', message, description);
   toast.success(toastContent(message, description));
 }
 

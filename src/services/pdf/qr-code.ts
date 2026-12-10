@@ -4,6 +4,7 @@ import QRCodeStyling from 'qr-code-styling';
 
 /** The QR is drawn at ~52pt in the PDF; 220px stays crisp without a 360px canvas per student. */
 const QR_RENDER_SIZE = 220;
+const QR_MARGIN = 0;
 const MAX_CACHE_ENTRIES = 80;
 
 /** One result per payload/palette, reused by preview, print and download. */
@@ -29,7 +30,7 @@ async function generateQrDataUrl(
       height: QR_RENDER_SIZE,
       type: 'canvas',
       data: payload,
-      margin: 2,
+      margin: QR_MARGIN,
       qrOptions: { errorCorrectionLevel: 'M' },
       dotsOptions: {
         type: 'rounded',
@@ -61,7 +62,7 @@ export function createQrDataUrl(
   color: string,
   cornerColor: string,
 ): Promise<string | undefined> {
-  const key = `${color}|${cornerColor}|${payload}`;
+  const key = `${QR_RENDER_SIZE}|${QR_MARGIN}|${color}|${cornerColor}|${payload}`;
   let task = qrCache.get(key);
   if (task) return task;
 
