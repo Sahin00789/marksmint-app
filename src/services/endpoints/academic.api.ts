@@ -80,6 +80,19 @@ export const classApi = {
     body: { isOptional?: boolean; countInAggregate?: boolean; displayOrder?: number },
   ) => unwrap<ClassSubject>(apiClient.patch(`/class-subjects/${id}`, body)),
   removeSubject: (id: string) => apiClient.delete(`/class-subjects/${id}`),
+  /** Reconciles the whole class curriculum in one request. */
+  saveSubjects: (
+    classId: string,
+    body: {
+      academicYearId: string;
+      subjects: Array<{
+        subjectId: string;
+        isOptional?: boolean;
+        countInAggregate?: boolean;
+        displayOrder?: number;
+      }>;
+    },
+  ) => unwrap<ClassSubject[]>(apiClient.put(`/classes/${classId}/subjects`, body)),
 };
 
 export interface SubjectInput {

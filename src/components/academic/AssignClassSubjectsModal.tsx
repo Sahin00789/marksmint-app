@@ -114,29 +114,20 @@ export function AssignClassSubjectsModal({
     mutationFn: async () => {
       if (!academicYearId) throw new Error('Set an active academic year before assigning.');
       const existing = new Map(assigned.map((item) => [item.subjectId, item]));
-
-      for (const subjectId of selected) {
-        const row = existing.get(subjectId);
-        const isOptional = optional.has(subjectId);
-        // Compulsory subjects always count; only optional ones can be opted out.
-        const countInAggregate = isOptional ? counted.has(subjectId) : true;
-        if (!row) {
-          await classApi.addSubject(classRow.id, {
-            academicYearId,
+      await classApi.saveSubjects(classRow.id, {
+        academicYearId,
+        subjects: [...selected].map((subjectId) => {
+          const row = existing.get(subjectId);
+          const isOptional = optional.has(subjectId);
+          return {
             subjectId,
             isOptional,
-            countInAggregate,
-          });
-        } else if (
-          row.isOptional !== isOptional ||
-          (isOptional && row.countInAggregate !== countInAggregate)
-        ) {
-          await classApi.updateSubject(row.id, { isOptional, countInAggregate });
-        }
-      }
-      for (const row of assigned) {
-        if (!selected.has(row.subjectId)) await classApi.removeSubject(row.id);
-      }
+            // Compulsory subjects always count; only optional ones can be opted out.
+            countInAggregate: isOptional ? counted.has(subjectId) : true,
+            ...(row ? { displayOrder: row.displayOrder } : {}),
+          };
+        }),
+      });
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['class-subjects'] });

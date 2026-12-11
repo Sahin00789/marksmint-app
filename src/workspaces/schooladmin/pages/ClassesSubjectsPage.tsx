@@ -843,15 +843,13 @@ function AssignCoScholasticModal({
     mutationFn: async () => {
       if (!academicYearId) throw new Error('Set an active academic year before assigning.');
       const existing = new Map(assigned.map((item) => [item.activityId, item]));
-
-      for (const activityId of selected) {
-        if (!existing.has(activityId)) {
-          await coScholasticApi.addToClass(classRow.id, { academicYearId, activityId });
-        }
-      }
-      for (const row of assigned) {
-        if (!selected.has(row.activityId)) await coScholasticApi.removeFromClass(row.id);
-      }
+      await coScholasticApi.saveForClass(classRow.id, {
+        academicYearId,
+        activities: [...selected].map((activityId) => {
+          const row = existing.get(activityId);
+          return { activityId, ...(row ? { displayOrder: row.displayOrder } : {}) };
+        }),
+      });
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['class-co-scholastic-activities'] });

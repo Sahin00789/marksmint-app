@@ -50,9 +50,11 @@ async function fetchAllPages<T>(
 ): Promise<T[]> {
   const first = await fetchPage(1);
   const items = [...first.data];
-  for (let page = 2; page <= first.meta.totalPages; page += 1) {
-    const next = await fetchPage(page);
-    items.push(...next.data);
+  if (first.meta.totalPages > 1) {
+    const rest = await Promise.all(
+      Array.from({ length: first.meta.totalPages - 1 }, (_, index) => fetchPage(index + 2)),
+    );
+    for (const page of rest) items.push(...page.data);
   }
   return items;
 }

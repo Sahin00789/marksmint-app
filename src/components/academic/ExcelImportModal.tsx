@@ -732,7 +732,7 @@ export function ExcelImportModal({
                               resetDraft();
                             }}
                             aria-pressed={selected}
-                            className={`rounded-xl border px-3 py-2.5 text-left transition-colors ${
+                            className={`rounded-xl border px-3 py-2 text-left transition-colors ${
                               selected
                                 ? 'border-[#4F46E5] bg-indigo-50 ring-1 ring-[#4F46E5]'
                                 : 'border-[#E2E8F0] bg-white hover:border-[#C7D2FE]'
@@ -740,7 +740,7 @@ export function ExcelImportModal({
                           >
                             <span className="flex items-start justify-between gap-2">
                               <span
-                                className={`text-sm font-bold ${
+                                className={`text-sm font-semibold leading-tight ${
                                   selected ? 'text-[#4338CA]' : 'text-[#0F172A]'
                                 }`}
                               >
@@ -750,34 +750,34 @@ export function ExcelImportModal({
                                 {subject.fullMarks} marks
                               </span>
                             </span>
-                            <span className="mt-2 grid gap-1 text-[11px] font-medium text-[#475569]">
-                              <span>
-                                Assigned to:{' '}
-                                <span className="font-semibold text-[#0F172A]">
-                                  {subject.teacherName ?? 'Unassigned'}
-                                </span>
+                            <p className="mt-1 truncate text-[11px] text-[#64748B]">
+                              <span className="font-medium text-[#475569]">Teacher:</span>{' '}
+                              <span className={subject.teacherName ? 'text-[#334155]' : 'text-[#94A3B8]'}>
+                                {subject.teacherName ?? 'Unassigned'}
                               </span>
-                              <span>
-                                Marks entry open:{' '}
-                                <span className="font-semibold text-[#0F172A]">
+                            </p>
+                            <dl className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-0.5 text-[10px]">
+                              <div className="min-w-0 truncate">
+                                <dt className="inline text-[#94A3B8]">Opens </dt>
+                                <dd className="inline font-medium text-[#475569]">
                                   {entryTimeText(subject.entryWindow.opensAt)}
-                                </span>
-                              </span>
-                              <span>
-                                Marks entry close:{' '}
-                                <span className="font-semibold text-[#0F172A]">
+                                </dd>
+                              </div>
+                              <div className="min-w-0 truncate">
+                                <dt className="inline text-[#94A3B8]">Closes </dt>
+                                <dd className="inline font-medium text-[#475569]">
                                   {entryTimeText(subject.entryWindow.closesAt)}
-                                </span>
-                              </span>
-                              <span>
-                                Exam held at:{' '}
-                                <span className="font-semibold text-[#0F172A]">
+                                </dd>
+                              </div>
+                              <div className="col-span-2 min-w-0 truncate">
+                                <dt className="inline text-[#94A3B8]">Exam </dt>
+                                <dd className="inline font-medium text-[#475569]">
                                   {subject.detailsLoading && !subject.schedule
-                                    ? 'Loading…'
+                                    ? 'Loading...'
                                     : formatExamHeldAt(subject.schedule)}
-                                </span>
-                              </span>
-                            </span>
+                                </dd>
+                              </div>
+                            </dl>
                           </button>
                         );
                       })

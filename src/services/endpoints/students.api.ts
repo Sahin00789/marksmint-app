@@ -20,8 +20,8 @@ export interface StudentQuery {
   pageSize?: number;
 }
 
-/** Server schema caps pageSize at 100; larger rosters are fetched page by page. */
-export const MAX_STUDENT_PAGE_SIZE = 100;
+/** The students route allows larger pages than the global list cap. */
+export const MAX_STUDENT_PAGE_SIZE = 500;
 
 /** 50 photos are uploaded to Cloudinary one by one, so allow this request extra time. */
 export const BULK_PHOTO_UPLOAD_TIMEOUT_MS = 10 * 60 * 1000;
@@ -76,17 +76,23 @@ async function listAllStudents(
   query: Omit<StudentQuery, 'page' | 'pageSize'>,
   maxPages = 20,
 ): Promise<StudentListItem[]> {
-  const rows: StudentListItem[] = [];
-  for (let page = 1; page <= maxPages; page += 1) {
-    const result = await unwrapPage<StudentListItem>(
+  const fetchPage = (page: number) =>
+    unwrapPage<StudentListItem>(
       apiClient.get('/students', {
         params: { ...query, page, pageSize: MAX_STUDENT_PAGE_SIZE },
       }),
     );
-    rows.push(...result.data);
-    if (result.data.length < MAX_STUDENT_PAGE_SIZE || page >= result.meta.totalPages) {
-      break;
-    }
+
+  const first = await fetchPage(1);
+  const rows = [...first.data];
+  const pageCount = Math.min(first.meta.totalPages, maxPages);
+  if (first.data.length === MAX_STUDENT_PAGE_SIZE && pageCount > 1) {
+    // Remaining pages are independent, so fetch them together instead of
+    // walking the roster one round-trip at a time.
+    const rest = await Promise.all(
+      Array.from({ length: pageCount - 1 }, (_, index) => fetchPage(index + 2)),
+    );
+    for (const result of rest) rows.push(...result.data);
   }
   return rows;
 }
@@ -108,6 +114,8 @@ export const studentApi = {
     ),
   updateStudentSubjects: (studentId: string, body: { subjectIds: string[]; reason?: string }) =>
     unwrap<StudentSubjects>(apiClient.put(`/students/${studentId}/subjects`, body)),
+  updateStudentSubjectsBatch: (updates: Array<{ studentId: string; subjectIds: string[] }>) =>
+    unwrap<{ updated: number }>(apiClient.put('/students/subjects/batch', { updates })),
   delete: (studentId: string, body: { name: string; reason?: string }) =>
     unwrap<{ id: string }>(apiClient.delete(`/students/${studentId}`, { data: body })),
   uploadPhoto: (studentId: string, imageDataUrl: string) =>

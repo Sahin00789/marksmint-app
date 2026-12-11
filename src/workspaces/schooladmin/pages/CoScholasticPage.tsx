@@ -57,8 +57,11 @@ async function fetchClassStudents(academicYearId: string, classId: string) {
     });
   const first = await fetchPage(1);
   const students = [...first.data];
-  for (let page = 2; page <= first.meta.totalPages; page += 1) {
-    students.push(...(await fetchPage(page)).data);
+  if (first.meta.totalPages > 1) {
+    const rest = await Promise.all(
+      Array.from({ length: first.meta.totalPages - 1 }, (_, index) => fetchPage(index + 2)),
+    );
+    for (const page of rest) students.push(...page.data);
   }
   return students;
 }

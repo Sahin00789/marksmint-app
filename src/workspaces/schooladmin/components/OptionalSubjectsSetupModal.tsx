@@ -27,23 +27,8 @@ function sameIds(a: string[], b: string[]) {
   return a.every((id, index) => id === b[index]);
 }
 
-async function mapWithConcurrency<T, R>(
-  items: T[],
-  concurrency: number,
-  worker: (item: T) => Promise<R>,
-): Promise<R[]> {
-  const results: R[] = new Array(items.length);
-  let index = 0;
-  const runners = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
-    while (index < items.length) {
-      const current = index;
-      index += 1;
-      results[current] = await worker(items[current]!);
-    }
-  });
-  await Promise.all(runners);
-  return results;
-}
+/** Server batch cap; classes larger than this are saved in sequential chunks. */
+const SAVE_BATCH_SIZE = 500;
 
 export function OptionalSubjectsSetupModal({
   open,
@@ -135,24 +120,15 @@ export function OptionalSubjectsSetupModal({
   const saveMutation = useMutation({
     mutationFn: async ({ changed, snapshot }: { changed: StudentListItem[]; snapshot: SelectionMap }) => {
       setSaveProgress({ done: 0, total: changed.length });
-      const failures: string[] = [];
-      let done = 0;
-      await mapWithConcurrency(changed, 4, async (student) => {
-        try {
-          await studentApi.updateStudentSubjects(student.id, {
+      for (let index = 0; index < changed.length; index += SAVE_BATCH_SIZE) {
+        const chunk = changed.slice(index, index + SAVE_BATCH_SIZE);
+        await studentApi.updateStudentSubjectsBatch(
+          chunk.map((student) => ({
+            studentId: student.id,
             subjectIds: normalize(snapshot[student.id] ?? []),
-          });
-        } catch (error) {
-          failures.push(
-            `${student.fullName}: ${error instanceof Error ? error.message : 'Could not save.'}`,
-          );
-        } finally {
-          done += 1;
-          setSaveProgress({ done, total: changed.length });
-        }
-      });
-      if (failures.length > 0) {
-        throw new Error(failures.slice(0, 3).join(' | '));
+          })),
+        );
+        setSaveProgress({ done: index + chunk.length, total: changed.length });
       }
       return changed;
     },

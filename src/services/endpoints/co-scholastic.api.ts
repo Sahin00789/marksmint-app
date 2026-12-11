@@ -45,6 +45,17 @@ export const coScholasticApi = {
       apiClient.patch(`/class-co-scholastic-activities/${id}`, body),
     ),
   removeFromClass: (id: string) => apiClient.delete(`/class-co-scholastic-activities/${id}`),
+  /** Reconciles all activities assigned to a class in one request. */
+  saveForClass: (
+    classId: string,
+    body: {
+      academicYearId: string;
+      activities: Array<{ activityId: string; displayOrder?: number }>;
+    },
+  ) =>
+    unwrap<ClassCoScholasticActivity[]>(
+      apiClient.put(`/classes/${classId}/co-scholastic-activities`, body),
+    ),
 
   listRecords: (classId: string, academicYearId: string) =>
     unwrap<CoScholasticRecord[]>(

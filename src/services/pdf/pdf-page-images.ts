@@ -1,10 +1,19 @@
 /** Renders real generated PDF pages to PNG data URLs for in-app previews. */
 
-import * as pdfjsLib from 'pdfjs-dist';
 import workerSrc from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { yieldToUi } from './pdf-progress.js';
 
-pdfjsLib.GlobalWorkerOptions.workerSrc = workerSrc;
+type PdfjsLib = typeof import('pdfjs-dist');
+
+let pdfjsPromise: Promise<PdfjsLib> | undefined;
+
+async function loadPdfjs(): Promise<PdfjsLib> {
+  pdfjsPromise ??= import('pdfjs-dist').then((lib) => {
+    lib.GlobalWorkerOptions.workerSrc = workerSrc;
+    return lib;
+  });
+  return pdfjsPromise;
+}
 
 /** One PNG data URL per page, in document order, with no PDF viewer/iframe. */
 export async function pdfBlobToPageDataUrls(
@@ -13,6 +22,7 @@ export async function pdfBlobToPageDataUrls(
   onProgress?: (percent: number) => void,
 ): Promise<string[]> {
   const data = new Uint8Array(await blob.arrayBuffer());
+  const pdfjsLib = await loadPdfjs();
   const pdfDocument = await pdfjsLib.getDocument({ data }).promise;
   const pages: string[] = [];
   onProgress?.(0);
