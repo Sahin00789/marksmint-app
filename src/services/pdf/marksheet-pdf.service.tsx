@@ -1044,9 +1044,9 @@ export function AllMarksheetsDocument({
 
 /**
  * In-modal preview of the combined document. The combined PDF is generated
- * once for the current student set and shown in a scrollable PDF frame. The
- * generated blob is handed back to the page so print / download reuse the
- * exact document the user is looking at.
+ * once for the current student set and rendered as page images (no browser
+ * PDF plugin/iframe). The generated blob is handed back to the page so print
+ * / download reuse the exact document the user is looking at.
  */
 export function AllMarksheetsPdfPreview({
   items,
@@ -1073,33 +1073,35 @@ export function AllMarksheetsPdfPreview({
     [items],
   );
   const previewItems = useMemo(() => itemsRef.current, [assetKey]);
-  const [url, setUrl] = useState<string | null>(null);
+  const [pages, setPages] = useState<string[]>([]);
   const [error, setError] = useState<unknown>(null);
   const [progress, setProgress] = useState(0);
 
   useEffect(() => {
     let active = true;
-    let objectUrl: string | null = null;
-    setUrl(null);
+    setPages([]);
     setError(null);
     setProgress(0);
 
-    void generateAllMarksheetsPdfBlob(previewItems, (percent) => {
-      if (active) setProgress(percent);
-    })
-      .then((blob) => {
-        if (!active) return;
-        objectUrl = URL.createObjectURL(blob);
-        setUrl(`${objectUrl}#toolbar=1`);
-        onReadyRef.current?.(blob);
-      })
-      .catch((cause) => {
-        if (active) setError(cause);
+    void (async () => {
+      const blob = await generateAllMarksheetsPdfBlob(previewItems, (percent) => {
+        if (active) setProgress(Math.round(percent * 0.7));
       });
+      if (!active) return;
+      onReadyRef.current?.(blob);
+      const images = await pdfBlobToPageDataUrls(blob, 1.4, (percent) => {
+        if (active) setProgress(70 + Math.round(percent * 0.3));
+      });
+      if (active) {
+        setPages(images);
+        setProgress(100);
+      }
+    })().catch((cause) => {
+      if (active) setError(cause);
+    });
 
     return () => {
       active = false;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
   }, [previewItems]);
 
@@ -1116,13 +1118,13 @@ export function AllMarksheetsPdfPreview({
     );
   }
 
-  if (!url) {
+  if (pages.length === 0) {
     return (
       <div className="pdf-canvas">
         <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
           <span className="h-9 w-9 animate-spin rounded-full border-2 border-[#CBD5E1] border-t-[#0F766E]" />
           <p className="text-sm font-semibold text-[#0F766E]">
-            Preparing {previewItems.length} marksheets…
+            Preparing {previewItems.length} marksheets.
           </p>
           <div className="h-1.5 w-48 overflow-hidden rounded-full bg-[#E2E8F0]">
             <div
@@ -1137,13 +1139,23 @@ export function AllMarksheetsPdfPreview({
   }
 
   return (
-    <div className="pdf-canvas">
-      <iframe src={url} title="Marksheets preview" className="h-full w-full" style={{ border: 0 }} />
+    <div className="pdf-canvas bg-[#EEF2F7] p-3 sm:p-5" style={{ overflowY: 'auto', overflowX: 'hidden' }}>
+      <div className="mx-auto flex w-full max-w-[794px] flex-col gap-4">
+        {pages.map((src, index) => (
+          <img
+            key={index}
+            src={src}
+            alt={`Marksheet page ${index + 1}`}
+            loading="lazy"
+            className="w-full rounded-sm bg-white shadow-[0_2px_12px_rgba(15,23,42,0.12)]"
+            style={{ display: 'block' }}
+          />
+        ))}
+      </div>
     </div>
   );
 }
 
-/** Progress split: 0–65% per-student assets, 65–100% combined PDF layout. */
 export async function generateAllMarksheetsPdfBlob(
   items: MarksheetPdfData[],
   onProgress?: PdfProgressCallback,

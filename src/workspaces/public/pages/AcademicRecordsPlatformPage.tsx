@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, m } from 'framer-motion';
 import {
   ArrowRight,
   ArrowUpRight,
@@ -51,7 +51,7 @@ const Reveal: React.FC<{
   className?: string;
   delay?: number;
 }> = ({ children, className = '', delay = 0 }) => (
-  <motion.div
+  <m.div
     initial={{ opacity: 0, y: 22 }}
     whileInView={{ opacity: 1, y: 0 }}
     viewport={{ once: true, amount: 0.15 }}
@@ -59,7 +59,7 @@ const Reveal: React.FC<{
     className={className}
   >
     {children}
-  </motion.div>
+  </m.div>
 );
 
 const Eyebrow: React.FC<{ children: React.ReactNode; light?: boolean }> = ({
@@ -367,7 +367,7 @@ export const AcademicRecordsPlatformPage: React.FC = () => {
           className={`${shell} relative grid min-h-[min(880px,calc(100svh-60px))] items-center gap-14 py-20 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:gap-16 lg:py-24`}
         >
           <div className="relative z-10">
-            <motion.div
+            <m.div
               initial={{ opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5, ease: EASE_OUT }}
@@ -375,9 +375,9 @@ export const AcademicRecordsPlatformPage: React.FC = () => {
             >
               <Sparkles className="h-3.5 w-3.5 text-teal-300" />
               {platformPage.eyebrow}
-            </motion.div>
+            </m.div>
 
-            <motion.h1
+            <m.h1
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, ease: EASE_OUT, delay: 0.06 }}
@@ -387,18 +387,18 @@ export const AcademicRecordsPlatformPage: React.FC = () => {
               <span className="bg-gradient-to-r from-[#5EEAD4] via-[#99F6E4] to-[#FDE68A] bg-clip-text text-transparent">
                 {platformPage.headlineAccent}
               </span>
-            </motion.h1>
+            </m.h1>
 
-            <motion.p
+            <m.p
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, ease: EASE_OUT, delay: 0.12 }}
               className="mt-7 max-w-2xl text-balance text-base leading-8 text-teal-50/75 sm:text-lg"
             >
               {platformPage.summary}
-            </motion.p>
+            </m.p>
 
-            <motion.div
+            <m.div
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, ease: EASE_OUT, delay: 0.18 }}
@@ -418,9 +418,9 @@ export const AcademicRecordsPlatformPage: React.FC = () => {
                 {platformPage.secondaryCta.label}
                 <ArrowUpRight className="h-4 w-4" />
               </SmartLink>
-            </motion.div>
+            </m.div>
 
-            <motion.div
+            <m.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ duration: 0.7, delay: 0.3 }}
@@ -438,11 +438,11 @@ export const AcademicRecordsPlatformPage: React.FC = () => {
                   </span>
                 );
               })}
-            </motion.div>
+            </m.div>
           </div>
 
           {/* Illustrative public verification card — not live school data. */}
-          <motion.div
+          <m.div
             initial={{ opacity: 0, y: 30, scale: 0.97 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             transition={{ duration: 0.7, ease: EASE_OUT, delay: 0.2 }}
@@ -514,7 +514,7 @@ export const AcademicRecordsPlatformPage: React.FC = () => {
               <Lock className="h-4 w-4 text-[#0F766E]" />
               Versioned result snapshots
             </div>
-          </motion.div>
+          </m.div>
         </div>
       </section>
 
@@ -798,7 +798,7 @@ export const AcademicRecordsPlatformPage: React.FC = () => {
                 className="pointer-events-none absolute -right-20 -top-20 h-56 w-56 rounded-full bg-teal-100/50 blur-3xl"
               />
               <AnimatePresence mode="wait">
-                <motion.div
+                <m.div
                   key={tabs[activeRole].id}
                   initial={{ opacity: 0, y: 12 }}
                   animate={{ opacity: 1, y: 0 }}
@@ -837,7 +837,7 @@ export const AcademicRecordsPlatformPage: React.FC = () => {
                     <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#0F766E]" />
                     <p className="text-[12px] leading-6 text-[#115E59]">{guide.note}</p>
                   </div>
-                </motion.div>
+                </m.div>
               </AnimatePresence>
             </div>
           </div>

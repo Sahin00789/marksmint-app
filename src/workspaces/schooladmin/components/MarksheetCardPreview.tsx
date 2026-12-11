@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { motion } from 'framer-motion';
+import { m } from 'framer-motion';
 import {
   ArrowUpRight,
   Award,
@@ -105,7 +105,7 @@ export function MarksheetCardPreview({
           <p className="mt-1 text-xs text-[#64748B]">Try a different name or roll number.</p>
         </div>
       ) : (
-        <motion.div
+        <m.div
           variants={stagger()}
           initial="initial"
           animate="animate"
@@ -120,7 +120,7 @@ export function MarksheetCardPreview({
               onOpen={onOpenStudent}
             />
           ))}
-        </motion.div>
+        </m.div>
       )}
     </div>
   );
@@ -153,7 +153,7 @@ function StudentSummaryCard({
   const progress = Math.min(100, Math.max(0, sheet.percentage));
 
   return (
-    <motion.article
+    <m.article
       variants={listItem}
       className="group relative flex flex-col overflow-hidden rounded-[20px] border border-[#E2E8F0] bg-white shadow-xs transition-all duration-300 hover:-translate-y-1 hover:border-teal-200 hover:shadow-[0_24px_48px_-24px_rgba(15,23,42,0.35)]"
     >
@@ -267,6 +267,6 @@ function StudentSummaryCard({
           <ArrowUpRight className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
         </button>
       </div>
-    </motion.article>
+    </m.article>
   );
 }

@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { BookOpen, ChevronRight, Home, LogOut, X } from 'lucide-react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, m } from 'framer-motion';
 import { EASE_OUT } from '../motion/animations.js';
 import type { NavItemConfig } from '../../constants/nav.js';
 import { SchoolProfileCard, UserProfileCard } from '../profile/ProfileCards.js';
@@ -122,7 +122,7 @@ export const HamburgerMenu: React.FC<HamburgerMenuProps> = ({
       {open && (
         <div className="fixed inset-0 z-50 flex select-none lg:hidden">
           {/* Backdrop */}
-          <motion.div
+          <m.div
             className="fixed inset-0 bg-black/65 backdrop-blur-[3px]"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -132,7 +132,7 @@ export const HamburgerMenu: React.FC<HamburgerMenuProps> = ({
           />
 
           {/* Drawer */}
-          <motion.aside
+          <m.aside
             id="mobile-workspace-drawer"
             role="dialog"
             aria-modal="true"
@@ -234,7 +234,7 @@ export const HamburgerMenu: React.FC<HamburgerMenuProps> = ({
 
               <ConnectionStatusStrip className="mt-2" />
             </div>
-          </motion.aside>
+          </m.aside>
         </div>
       )}
     </AnimatePresence>

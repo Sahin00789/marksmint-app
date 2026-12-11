@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { AlertTriangle, Inbox, type LucideIcon } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { m } from 'framer-motion';
 import { apiErrorDetails, apiErrorMessage } from '../../utils/api-error.js';
 import { fadeUp, scaleIn } from '../motion/animations.js';
 import { Spinner } from '../motion/Spinner.js';
@@ -17,7 +17,7 @@ export function ErrorBanner({
   if (!error) return null;
   const details = apiErrorDetails(error);
   return (
-    <motion.div
+    <m.div
       variants={scaleIn}
       initial="initial"
       animate="animate"
@@ -49,13 +49,13 @@ export function ErrorBanner({
           )}
         </div>
       </div>
-    </motion.div>
+    </m.div>
   );
 }
 
 export function LoadingState({ label = 'Loading…' }: { label?: string }) {
   return (
-    <motion.div
+    <m.div
       variants={fadeUp}
       initial="initial"
       animate="animate"
@@ -63,7 +63,7 @@ export function LoadingState({ label = 'Loading…' }: { label?: string }) {
     >
       <Spinner className="h-4 w-4 text-[#0F766E]" />
       <span>{label}</span>
-    </motion.div>
+    </m.div>
   );
 }
 
@@ -82,7 +82,7 @@ export function EmptyState({
 }) {
   if (compact) {
     return (
-      <motion.div
+      <m.div
         variants={fadeUp}
         initial="initial"
         animate="animate"
@@ -96,12 +96,12 @@ export function EmptyState({
           {description && <p className="mt-0.5 text-[11px] leading-5 text-[#64748B]">{description}</p>}
           {action && <div className="mt-2">{action}</div>}
         </div>
-      </motion.div>
+      </m.div>
     );
   }
 
   return (
-    <motion.div
+    <m.div
       variants={fadeUp}
       initial="initial"
       animate="animate"
@@ -113,7 +113,7 @@ export function EmptyState({
       <h3 className="mt-3 text-sm font-bold text-[#0F172A]">{title}</h3>
       {description && <p className="mt-1 max-w-md text-xs text-[#64748B]">{description}</p>}
       {action && <div className="mt-4">{action}</div>}
-    </motion.div>
+    </m.div>
   );
 }
 

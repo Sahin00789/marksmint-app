@@ -11,7 +11,7 @@ import {
   RotateCcw,
   Search,
   Sparkles} from 'lucide-react';
-import { motion } from 'framer-motion';
+import { m } from 'framer-motion';
 import { scaleIn, stagger } from '../../../components/motion/animations.js';
 import { AssignClassSubjectsModal } from '../../../components/academic/AssignClassSubjectsModal.js';
 import { PageHeader } from '../../../components/ui/PageHeader.js';
@@ -622,14 +622,14 @@ function CatalogueTab<T extends CatalogueRow>({
       )}
 
       {rows.length > 0 && (
-        <motion.div
+        <m.div
           variants={stagger()}
           initial="initial"
           animate="animate"
           className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3"
         >
           {rows.map((row) => (
-            <motion.div
+            <m.div
               key={row.id}
               variants={scaleIn}
               className="group flex flex-col rounded-xl border border-[#E2E8F0] bg-white p-4 transition-colors hover:border-[#99F6E4] hover:shadow-sm"
@@ -675,9 +675,9 @@ function CatalogueTab<T extends CatalogueRow>({
                   </Button>
                 </div>
               </div>
-            </motion.div>
+            </m.div>
           ))}
-        </motion.div>
+        </m.div>
       )}
     </div>
   );

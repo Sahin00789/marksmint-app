@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AlertCircle, Bell, CheckCheck, CheckCircle2, Info, Trash2, X } from 'lucide-react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, m } from 'framer-motion';
 import { EASE_OUT } from '../motion/animations.js';
 import { useNotificationStore, type AppNotification } from '../../stores/notification.store.js';
 
@@ -102,7 +102,7 @@ export const NotificationBell: React.FC = () => {
         <AnimatePresence>
           {open && (
             <div className="fixed inset-0 z-[80]">
-              <motion.div
+              <m.div
                 className="absolute inset-0 bg-[#0F172A]/45 backdrop-blur-[2px]"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
@@ -112,7 +112,7 @@ export const NotificationBell: React.FC = () => {
                 aria-hidden="true"
               />
 
-              <motion.aside
+              <m.aside
                 id={dialogId}
                 role="dialog"
                 aria-modal="true"
@@ -238,7 +238,7 @@ export const NotificationBell: React.FC = () => {
                     </ul>
                   )}
                 </div>
-              </motion.aside>
+              </m.aside>
             </div>
           )}
         </AnimatePresence>,

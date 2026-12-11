@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { m } from 'framer-motion';
 import type { NavItemConfig } from '../../constants/nav.js';
 
 export interface MobileBottomNavProps {
@@ -33,7 +33,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ primaryItems }
               style={isActive ? { color: item.accent.text } : undefined}
             >
               {isActive && (
-                <motion.span
+                <m.span
                   layoutId="mobile-bottom-nav-active"
                   aria-hidden
                   className="absolute inset-0 rounded-xl"

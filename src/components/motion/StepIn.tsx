@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { motion, type HTMLMotionProps } from 'framer-motion';
+import { m, type HTMLMotionProps } from 'framer-motion';
 import { stepIn } from './animations.js';
 
 const stepMotion = {
@@ -18,9 +18,9 @@ export function StepIn({
   className?: string;
 }) {
   return (
-    <motion.div {...stepMotion} className={className}>
+    <m.div {...stepMotion} className={className}>
       {children}
-    </motion.div>
+    </m.div>
   );
 }
 
@@ -31,8 +31,8 @@ export function StepInForm({
   ...props
 }: Omit<HTMLMotionProps<'form'>, 'children'> & { children: ReactNode }) {
   return (
-    <motion.form {...stepMotion} className={className} {...props}>
+    <m.form {...stepMotion} className={className} {...props}>
       {children}
-    </motion.form>
+    </m.form>
   );
 }

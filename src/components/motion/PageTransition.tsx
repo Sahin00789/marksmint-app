@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { motion } from 'framer-motion';
+import { m } from 'framer-motion';
 import { fadeUp } from './animations.js';
 
 /** Animated route content. Key this by pathname inside an AnimatePresence. */
@@ -11,7 +11,7 @@ export function PageTransition({
   className?: string;
 }) {
   return (
-    <motion.div
+    <m.div
       variants={fadeUp}
       initial="initial"
       animate="animate"
@@ -19,6 +19,6 @@ export function PageTransition({
       className={className ?? 'w-full'}
     >
       {children}
-    </motion.div>
+    </m.div>
   );
 }

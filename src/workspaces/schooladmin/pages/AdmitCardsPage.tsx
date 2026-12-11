@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { motion } from 'framer-motion';
+import { m } from 'framer-motion';
 import { IdCard, Printer, UserRound } from 'lucide-react';
 import { ClassSelectorCard } from '../../../components/academic/ClassSelectorCard.js';
 import { ExamSelectorCard } from '../../../components/academic/ExamSelectorCard.js';
@@ -219,7 +219,7 @@ export function AdmitCardsPage() {
             </p>
           )}
 
-          <motion.div
+          <m.div
             variants={stagger()}
             initial="initial"
             animate="animate"
@@ -237,7 +237,7 @@ export function AdmitCardsPage() {
                 onPrint={() => setPreviewStudentId(student.id)}
               />
             ))}
-          </motion.div>
+          </m.div>
         </section>
       )}
 

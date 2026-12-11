@@ -1,7 +1,7 @@
 import { useEffect, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, m } from 'framer-motion';
 import { scaleIn } from '../motion/animations.js';
 
 export type ModalSize = 'sm' | 'md' | 'lg' | 'wide' | 'xl' | 'full';
@@ -62,7 +62,7 @@ export function Modal({
   return createPortal(
     <AnimatePresence>
       {open && (
-        <motion.div
+        <m.div
           key="modal-backdrop"
           className="fixed inset-0 z-[70] flex items-end justify-center bg-slate-950/60 p-0 backdrop-blur-md sm:items-center sm:p-5"
           initial={{ opacity: 0 }}
@@ -76,7 +76,7 @@ export function Modal({
             className="absolute inset-0 cursor-default"
             onClick={onClose}
           />
-          <motion.div
+          <m.div
             role="dialog"
             aria-modal="true"
             aria-label={title}
@@ -138,8 +138,8 @@ export function Modal({
                 {footer}
               </div>
             )}
-          </motion.div>
-        </motion.div>
+          </m.div>
+        </m.div>
       )}
     </AnimatePresence>,
     document.body,

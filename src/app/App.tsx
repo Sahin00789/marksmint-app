@@ -2,7 +2,10 @@ import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useParams } from 'react-router-dom';
 import { MutationCache, QueryClientProvider } from '@tanstack/react-query';
 import { GoogleOAuthProvider } from '@react-oauth/google';
-import { MotionConfig } from 'framer-motion';
+import { LazyMotion, MotionConfig } from 'framer-motion';
+
+const loadMotionFeatures = () =>
+  import('../components/motion/motion-features.js').then((module) => module.default);
 import { AppToaster } from '../components/ui/AppToaster.js';
 import { toastMutationError, toastMutationSuccess } from '../utils/toast.js';
 import { AuthProvider } from './AuthProvider.js';
@@ -112,6 +115,7 @@ export const App: React.FC = () => {
   const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim() ?? '';
 
   return (
+    <LazyMotion features={loadMotionFeatures}>
     <MotionConfig reducedMotion="user">
       <GoogleOAuthProvider clientId={googleClientId}>
         <QueryClientProvider client={queryClient}>
@@ -228,5 +232,6 @@ export const App: React.FC = () => {
         </QueryClientProvider>
       </GoogleOAuthProvider>
     </MotionConfig>
+    </LazyMotion>
   );
 };

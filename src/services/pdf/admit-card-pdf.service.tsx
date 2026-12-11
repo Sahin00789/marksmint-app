@@ -5,8 +5,8 @@
  * outputs are identical. Every student gets one A4 portrait page.
  */
 
-import { Document, Image, Page, PDFViewer, StyleSheet, Text, View, pdf } from '@react-pdf/renderer';
-import { useMemo } from 'react';
+import { Document, Image, Page, StyleSheet, Text, View, pdf } from '@react-pdf/renderer';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import dayjs from 'dayjs';
 import type { AdmitCardBundle, AdmitCardStudent } from '../../types/domain.js';
 import { PRINT_THEMES } from '../../constants/print-themes.js';
@@ -20,6 +20,7 @@ import {
   yieldToUi,
   type PdfProgressCallback,
 } from './pdf-progress.js';
+import { pdfBlobToPageDataUrls } from './pdf-page-images.js';
 import {
   BrandHeader,
   ColorLegendNote,
@@ -42,7 +43,7 @@ import {
   presentBadges,
   scalePdfStyle,
   printPdfBlob,
-  useDocumentAssets,
+
   type DocumentAssets,
 } from './pdf-shared.js';
 
@@ -452,37 +453,91 @@ export function AdmitCardDocument({
 }
 
 export function AdmitCardPdfPreview({ data }: { data: AdmitCardPdfData }) {
-  const assets = useDocumentAssets({
-    qrPayload: admitCardQrPayload(data),
-    qrColor: ACCENT,
-    qrCornerColor: CORNER,
-  });
-  // Mount the viewer only after the real QR is ready so the preview never
-  // flashes a placeholder that looks like a broken code.
-  const assetsReady = Object.keys(assets).length > 0;
+  const dataRef = useRef(data);
+  dataRef.current = data;
+  const key = useMemo(
+    () =>
+      JSON.stringify([
+        data.student.id,
+        data.bundle.examination.id,
+        data.student.photoDataUrl ? 'photo' : '',
+        data.bundle.school.logoKey ?? '',
+      ]),
+    [data],
+  );
 
-  if (!assetsReady) {
+  const [pages, setPages] = useState<string[]>([]);
+  const [error, setError] = useState<unknown>(null);
+  const [progress, setProgress] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    setPages([]);
+    setError(null);
+    setProgress(0);
+
+    void (async () => {
+      const blob = await generateAdmitCardPdfBlob(dataRef.current, (percent) => {
+        if (active) setProgress(Math.round(percent * 0.7));
+      });
+      if (!active) return;
+      const images = await pdfBlobToPageDataUrls(blob, 1.6, (percent) => {
+        if (active) setProgress(70 + Math.round(percent * 0.3));
+      });
+      if (active) {
+        setPages(images);
+        setProgress(100);
+      }
+    })().catch((cause) => {
+      if (active) setError(cause);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [key]);
+
+  if (error) {
     return (
       <div className="pdf-canvas">
-        <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
-          <span className="h-9 w-9 animate-spin rounded-full border-2 border-[#CBD5E1] border-t-[#0F766E]" />
-          <p className="text-sm font-semibold text-[#0F766E]">Preparing A4 preview…</p>
-          <p className="max-w-xs text-xs leading-relaxed text-[#64748B]">
-            Generating the candidate verification QR.
+        <div className="flex h-full flex-col items-center justify-center gap-2 px-6 text-center">
+          <p className="text-sm font-semibold text-[#B91C1C]">Could not prepare the preview</p>
+          <p className="max-w-sm text-xs leading-relaxed text-[#64748B]">
+            {error instanceof Error ? error.message : 'Close the dialog and try again.'}
           </p>
         </div>
       </div>
     );
   }
 
+  if (pages.length === 0) {
+    return (
+      <div className="pdf-canvas">
+        <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
+          <span className="h-9 w-9 animate-spin rounded-full border-2 border-[#CBD5E1] border-t-[#0F766E]" />
+          <p className="text-sm font-semibold text-[#0F766E]">Preparing A4 preview.</p>
+          <div className="h-1.5 w-48 overflow-hidden rounded-full bg-[#E2E8F0]">
+            <div className="h-full rounded-full bg-[#0F766E] transition-all" style={{ width: `${progress}%` }} />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="pdf-canvas">
-      <PDFViewer
-        key={`${data.student.id}-${data.bundle.examination.id}-${assets.qrDataUrl ? 'qr' : 'no-qr'}`}
-        style={{ width: '100%', height: '100%' }}
-      >
-        <AdmitCardDocument data={data} assets={assets} />
-      </PDFViewer>
+    <div className="pdf-canvas bg-[#EEF2F7] p-3 sm:p-5" style={{ overflowY: 'auto', overflowX: 'hidden' }}>
+      <div className="mx-auto flex w-full max-w-[794px] flex-col gap-4">
+        {pages.map((src, index) => (
+          <img
+            key={index}
+            src={src}
+            alt={`Admit card page ${index + 1}`}
+            loading="lazy"
+            className="w-full rounded-sm bg-white shadow-[0_2px_12px_rgba(15,23,42,0.12)]"
+            style={{ display: 'block' }}
+          />
+        ))}
+      </div>
     </div>
   );
 }

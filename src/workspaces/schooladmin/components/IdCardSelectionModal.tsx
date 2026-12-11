@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, m } from 'framer-motion';
 import { Printer, Search, Square, SquareCheck, UserRound, X } from 'lucide-react';
 import { scaleIn } from '../../../components/motion/animations.js';
 import type { SchoolClass, StudentListItem } from '../../../types/domain.js';
@@ -142,7 +142,7 @@ export function IdCardSelectionModal({
     <AnimatePresence>
       {open && (
         <div className="fixed inset-0 z-[80] flex items-end justify-center p-0 sm:items-center sm:p-4">
-          <motion.button
+          <m.button
             type="button"
             aria-label="Close dialog"
             initial={{ opacity: 0 }}
@@ -153,7 +153,7 @@ export function IdCardSelectionModal({
             className="absolute inset-0 cursor-default bg-black/60 backdrop-blur-sm"
           />
 
-          <motion.div
+          <m.div
             role="dialog"
             aria-modal="true"
             aria-label={`Select students for ${scope === 'school' ? 'school level' : 'class level'} ID cards`}
@@ -336,7 +336,7 @@ export function IdCardSelectionModal({
                 </div>
               )}
             </div>
-          </motion.div>
+          </m.div>
         </div>
       )}
     </AnimatePresence>,

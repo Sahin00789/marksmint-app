@@ -1,6 +1,6 @@
 import React, { useId } from 'react';
 import { createPortal } from 'react-dom';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, m } from 'framer-motion';
 import { Spinner } from '../motion/Spinner.js';
 
 export interface TaskProgressLoaderProps {
@@ -41,7 +41,7 @@ export const TaskProgressLoader: React.FC<TaskProgressLoaderProps> = ({
   return createPortal(
     <AnimatePresence>
       {open ? (
-        <motion.div
+        <m.div
           key="task-progress-loader"
           className="fixed inset-0 z-[110] flex items-center justify-center bg-slate-950/70 p-5 backdrop-blur-md"
           initial={{ opacity: 0 }}
@@ -53,7 +53,7 @@ export const TaskProgressLoader: React.FC<TaskProgressLoaderProps> = ({
           aria-live="polite"
           aria-label={`${title} ${value}%`}
         >
-          <motion.div
+          <m.div
             className="flex w-full max-w-sm flex-col items-center gap-5 rounded-3xl border border-white/80 bg-white px-7 py-8 text-center shadow-[0_32px_100px_-24px_rgba(15,23,42,0.7)] ring-1 ring-slate-900/5"
             initial={{ opacity: 0, scale: 0.94, y: 12 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -70,7 +70,7 @@ export const TaskProgressLoader: React.FC<TaskProgressLoaderProps> = ({
                   stroke="#E2E8F0"
                   strokeWidth="8"
                 />
-                <motion.circle
+                <m.circle
                   cx="56"
                   cy="56"
                   r={RING_RADIUS}
@@ -112,15 +112,15 @@ export const TaskProgressLoader: React.FC<TaskProgressLoaderProps> = ({
             </div>
 
             <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#E2E8F0]">
-              <motion.div
+              <m.div
                 className="h-full rounded-full bg-gradient-to-r from-[#0284C7] to-[#0F766E]"
                 initial={false}
                 animate={{ width: `${value}%` }}
                 transition={{ duration: 0.25, ease: 'easeOut' }}
               />
             </div>
-          </motion.div>
-        </motion.div>
+          </m.div>
+        </m.div>
       ) : null}
     </AnimatePresence>,
     document.body,
@@ -147,7 +147,7 @@ export const InlineProgress: React.FC<InlineProgressProps> = ({ percent, label, 
         <span className="font-mono font-black tabular-nums text-[#0F766E]">{value}%</span>
       </div>
       <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[#E2E8F0]">
-        <motion.div
+        <m.div
           className="h-full rounded-full bg-gradient-to-r from-[#0284C7] to-[#0F766E]"
           initial={false}
           animate={{ width: `${value}%` }}

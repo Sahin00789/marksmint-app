@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { motion } from 'framer-motion';
+import { m } from 'framer-motion';
 import {
   AlertCircle,
   ArrowUpRight,
@@ -280,7 +280,7 @@ export function StudentsRosterPage() {
             </p>
           </div>
 
-          <motion.div
+          <m.div
             variants={stagger()}
             initial="initial"
             animate="animate"
@@ -294,7 +294,7 @@ export function StudentsRosterPage() {
                 onOpenProfile={() => openProfile(row.id)}
               />
             ))}
-          </motion.div>
+          </m.div>
 
           {meta && (
             <div className="mt-4 flex flex-col items-center justify-between gap-3 rounded-2xl border border-[#E2E8F0] bg-white px-4 py-3 shadow-xs sm:flex-row">
@@ -471,7 +471,7 @@ function StudentCard({
   const mobile = getMobileLinks(student.guardianMobile);
 
   return (
-    <motion.article
+    <m.article
       variants={listItem}
       className="group relative overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-[#99F6E4] hover:shadow-[0_16px_36px_-18px_rgba(15,23,42,0.28)]"
     >
@@ -591,7 +591,7 @@ function StudentCard({
           </Button>
         </div>
       </div>
-    </motion.article>
+    </m.article>
   );
 }
 

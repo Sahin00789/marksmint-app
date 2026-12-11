@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { motion } from 'framer-motion';
+import { m } from 'framer-motion';
 import dayjs from 'dayjs';
 import {
   AlertTriangle,
@@ -298,14 +298,14 @@ export const ExaminationsPage: React.FC = () => {
         />
       )}
 
-      <motion.div
+      <m.div
         variants={stagger()}
         initial="initial"
         animate="animate"
         className="grid grid-cols-1 gap-5 xl:grid-cols-2"
       >
         {exams.map((exam) => (
-          <motion.div key={exam.id} variants={listItem} className="min-w-0">
+          <m.div key={exam.id} variants={listItem} className="min-w-0">
             <ExamCard
               exam={exam}
               headerActions={
@@ -376,9 +376,9 @@ export const ExaminationsPage: React.FC = () => {
                 </>
               }
             />
-          </motion.div>
+          </m.div>
         ))}
-      </motion.div>
+      </m.div>
 
       <GradeBandsModal open={gradeBandsOpen} onClose={() => setGradeBandsOpen(false)} />
 
@@ -715,25 +715,35 @@ function AddClassJobModal({
       const classConfigIdCache = new Map<string, string>();
       for (const item of examDetail.classes) classConfigIdCache.set(item.classId, item.id);
 
-      for (const task of tasks) {
-        let classConfigId = classConfigIdCache.get(task.classId);
-        if (!classConfigId) {
-          examDetail = await examApi.addClass(examId, task.classId);
-          for (const item of examDetail.classes) classConfigIdCache.set(item.classId, item.id);
-          classConfigId = classConfigIdCache.get(task.classId);
-        }
-        if (!classConfigId) throw new Error('Could not add the selected class to this examination.');
-        const body: CreateSubjectConfigInput = {
-          subjectId: task.subjectId,
-          evaluations: task.evaluations,
-          gradingSchemeId: resolvedSchemeId,
-          status: 'ACTIVE',
-        };
-        examDetail = await examApi.createSubject(examId, classConfigId, body);
+      const missingClassIds = [
+        ...new Set(
+          tasks
+            .map((task) => task.classId)
+            .filter((classId) => !classConfigIdCache.has(classId)),
+        ),
+      ];
+      if (missingClassIds.length > 0) {
+        examDetail = await examApi.addClasses(examId, missingClassIds);
         for (const item of examDetail.classes) classConfigIdCache.set(item.classId, item.id);
       }
 
-      return examDetail;
+      const configs: Array<CreateSubjectConfigInput & { classConfigId: string }> = tasks.map(
+        (task) => {
+          const classConfigId = classConfigIdCache.get(task.classId);
+          if (!classConfigId) {
+            throw new Error('Could not add the selected class to this examination.');
+          }
+          return {
+            classConfigId,
+            subjectId: task.subjectId,
+            evaluations: task.evaluations,
+            gradingSchemeId: resolvedSchemeId,
+            status: 'ACTIVE',
+          };
+        },
+      );
+
+      return examApi.createSubjects(examId, configs);
     },
     onSuccess: () => {
       setSelections({});
@@ -775,11 +785,8 @@ function AddClassJobModal({
 
   const bulkRemoveMutation = useMutation({
     mutationFn: async (subjectConfigIds: string[]) => {
-      let updated: ExaminationDetail | undefined;
-      for (const subjectConfigId of subjectConfigIds) {
-        updated = await examApi.deleteSubject(subjectConfigId);
-      }
-      return updated;
+      if (subjectConfigIds.length === 0) return exam;
+      return examApi.deleteSubjects(examId, subjectConfigIds);
     },
     onSuccess: (updated) => {
       if (updated) queryClient.setQueryData(['examination', examId], updated);

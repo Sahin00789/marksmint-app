@@ -10,7 +10,7 @@ import {
   ShieldCheck,
   X,
 } from 'lucide-react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, m } from 'framer-motion';
 import { PageTransition } from '../components/motion/PageTransition.js';
 import { RouteLoader } from '../components/ui/AppLoader.js';
 import { EASE_OUT, listItem, stagger } from '../components/motion/animations.js';
@@ -98,7 +98,7 @@ export const PublicLayout: React.FC = () => {
             >
               <AnimatePresence mode="wait" initial={false}>
                 {menuOpen ? (
-                  <motion.span
+                  <m.span
                     key="close"
                     initial={{ rotate: -90, opacity: 0, scale: 0.7 }}
                     animate={{ rotate: 0, opacity: 1, scale: 1 }}
@@ -107,9 +107,9 @@ export const PublicLayout: React.FC = () => {
                     className="absolute"
                   >
                     <X className="h-5 w-5" />
-                  </motion.span>
+                  </m.span>
                 ) : (
-                  <motion.span
+                  <m.span
                     key="open"
                     initial={{ rotate: 90, opacity: 0, scale: 0.7 }}
                     animate={{ rotate: 0, opacity: 1, scale: 1 }}
@@ -118,7 +118,7 @@ export const PublicLayout: React.FC = () => {
                     className="absolute"
                   >
                     <Menu className="h-5 w-5" />
-                  </motion.span>
+                  </m.span>
                 )}
               </AnimatePresence>
             </button>
@@ -127,7 +127,7 @@ export const PublicLayout: React.FC = () => {
 
         <AnimatePresence initial={false}>
           {menuOpen && (
-            <motion.nav
+            <m.nav
               id="public-mobile-nav"
               aria-label="Mobile navigation"
               initial={{ height: 0, opacity: 0 }}
@@ -143,7 +143,7 @@ export const PublicLayout: React.FC = () => {
                     className="pointer-events-none absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-teal-50/90 via-teal-50/30 to-transparent"
                   />
 
-                  <motion.div
+                  <m.div
                     variants={stagger(0.04)}
                     initial="initial"
                     animate="animate"
@@ -161,7 +161,7 @@ export const PublicLayout: React.FC = () => {
 
                     <div className="grid grid-cols-2 gap-1.5">
                       {PRIMARY_PUBLIC_LINKS.map((link, index) => (
-                        <motion.div
+                        <m.div
                           key={link.to}
                           variants={listItem}
                           className={
@@ -176,7 +176,7 @@ export const PublicLayout: React.FC = () => {
                             <span className="min-w-0 flex-1 truncate">{link.label}</span>
                             <ChevronRight className="h-4 w-4 flex-none opacity-50 transition-transform group-hover:translate-x-0.5" />
                           </NavLink>
-                        </motion.div>
+                        </m.div>
                       ))}
                     </div>
 
@@ -213,10 +213,10 @@ export const PublicLayout: React.FC = () => {
                         birth.
                       </p>
                     </div>
-                  </motion.div>
+                  </m.div>
                 </div>
               </div>
-            </motion.nav>
+            </m.nav>
           )}
         </AnimatePresence>
       </header>

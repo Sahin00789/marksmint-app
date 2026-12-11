@@ -1,4 +1,4 @@
-import { motion } from 'framer-motion';
+import { m } from 'framer-motion';
 import dayjs from 'dayjs';
 import { BookOpen, IdCard, Printer, QrCode } from 'lucide-react';
 import { listItem } from '../../../components/motion/animations.js';
@@ -118,7 +118,7 @@ export function StudentAdmitCard({
   const rollLabel = student.rollNumber ?? 'N/A';
 
   return (
-    <motion.article
+    <m.article
       variants={listItem}
       className="group relative flex flex-col overflow-hidden rounded-[20px] border border-sky-100 bg-white shadow-xs transition-all duration-300 hover:-translate-y-1 hover:border-sky-300 hover:shadow-[0_24px_48px_-24px_rgba(2,132,199,0.4)]"
     >
@@ -295,6 +295,6 @@ export function StudentAdmitCard({
           </button>
         ) : null}
       </div>
-    </motion.article>
+    </m.article>
   );
 }

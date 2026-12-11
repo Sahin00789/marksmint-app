@@ -1,5 +1,5 @@
 import React from 'react';
-import { motion } from 'framer-motion';
+import { m } from 'framer-motion';
 import { ShieldCheck } from 'lucide-react';
 import { BrandLogo, BrandMark } from '../brand/BrandLogo.js';
 import { EASE_OUT } from '../motion/animations.js';
@@ -51,7 +51,7 @@ export const AppLoader: React.FC<AppLoaderProps> = ({
       className="pointer-events-none absolute -bottom-24 -right-16 h-80 w-80 rounded-full bg-emerald-200/25 blur-3xl"
     />
 
-    <motion.div
+    <m.div
       initial={{ opacity: 0, y: 10, scale: 0.98 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={{ duration: 0.35, ease: EASE_OUT }}
@@ -64,7 +64,7 @@ export const AppLoader: React.FC<AppLoaderProps> = ({
 
         <div className="mt-6 flex justify-center">
           <span className="relative flex h-14 w-14 items-center justify-center" aria-hidden="true">
-            <motion.span
+            <m.span
               className="absolute inset-0 rounded-full border-[3px] border-teal-100/80 border-r-[#14B8A6] border-t-[#0F766E]"
               animate={{ rotate: 360 }}
               transition={{ repeat: Infinity, duration: 1.05, ease: 'linear' }}
@@ -84,7 +84,7 @@ export const AppLoader: React.FC<AppLoaderProps> = ({
         {detail ? <p className="mt-1.5 text-[11px] text-[#94A3B8]">{detail}</p> : null}
 
         <div className="mx-auto mt-5 h-1.5 w-full max-w-[190px] overflow-hidden rounded-full bg-teal-50 ring-1 ring-inset ring-teal-100/80">
-          <motion.span
+          <m.span
             className="block h-full w-1/2 rounded-full bg-gradient-to-r from-[#0284C7] to-[#0F766E]"
             animate={{ x: ['-120%', '240%'] }}
             transition={{ repeat: Infinity, duration: 1.35, ease: 'easeInOut' }}
@@ -96,7 +96,7 @@ export const AppLoader: React.FC<AppLoaderProps> = ({
           Secure session restore
         </p>
       </div>
-    </motion.div>
+    </m.div>
   </div>
 );
 
@@ -109,7 +109,7 @@ export const RouteLoader: React.FC<{ label?: string }> = ({ label = 'Loading…'
   >
     <div className="flex flex-col items-center gap-3.5 text-center">
       <span className="relative flex h-12 w-12 items-center justify-center" aria-hidden="true">
-        <motion.span
+        <m.span
           className="absolute inset-0 rounded-full border-2 border-teal-100/80 border-t-[#0F766E]"
           animate={{ rotate: 360 }}
           transition={{ repeat: Infinity, duration: 0.9, ease: 'linear' }}

@@ -1,6 +1,6 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, m } from 'framer-motion';
 import { Spinner } from '../motion/Spinner.js';
 
 export interface FullPageLoaderProps {
@@ -18,7 +18,7 @@ export const FullPageLoader: React.FC<FullPageLoaderProps> = ({
   createPortal(
     <AnimatePresence>
       {open && (
-        <motion.div
+        <m.div
           key="full-page-loader"
           className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/70 p-5 backdrop-blur-md"
           initial={{ opacity: 0 }}
@@ -30,7 +30,7 @@ export const FullPageLoader: React.FC<FullPageLoaderProps> = ({
           aria-live="assertive"
           aria-label={title}
         >
-          <motion.div
+          <m.div
             className="flex w-full max-w-sm flex-col items-center gap-5 rounded-3xl border border-white/80 bg-white px-7 py-9 text-center shadow-[0_32px_100px_-24px_rgba(15,23,42,0.7)] ring-1 ring-slate-900/5"
             initial={{ opacity: 0, scale: 0.94, y: 12 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -45,14 +45,14 @@ export const FullPageLoader: React.FC<FullPageLoaderProps> = ({
               <p className="text-sm leading-relaxed text-[#64748B]">{message}</p>
             </div>
             <div className="h-1 w-32 overflow-hidden rounded-full bg-teal-100">
-              <motion.span
+              <m.span
                 className="block h-full w-1/3 rounded-full bg-[#0F766E]"
                 animate={{ x: ['-100%', '300%'] }}
                 transition={{ repeat: Infinity, duration: 1.2, ease: 'easeInOut' }}
               />
             </div>
-          </motion.div>
-        </motion.div>
+          </m.div>
+        </m.div>
       )}
     </AnimatePresence>,
     document.body,

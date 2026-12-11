@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { motion } from 'framer-motion';
+import { m } from 'framer-motion';
 import {
   ArrowLeftRight,
   BookOpen,
@@ -181,7 +181,7 @@ export function TeachersPage() {
 
       {rows.length > 0 && (
         <div className="space-y-4">
-          <motion.div
+          <m.div
             variants={stagger()}
             initial="initial"
             animate="animate"
@@ -205,7 +205,7 @@ export function TeachersPage() {
                 onDelete={setDeleteTeacher}
               />
             ))}
-          </motion.div>
+          </m.div>
 
           {meta && (
             <div className="flex flex-col items-center justify-between gap-2 rounded-2xl border border-[#E2E8F0] bg-white px-4 py-3 text-[11px] text-[#64748B] shadow-xs sm:flex-row">
@@ -409,7 +409,7 @@ function TeacherCard({
   const inactive = teacher.status === 'INACTIVE';
 
   return (
-    <motion.article
+    <m.article
       variants={listItem}
       className="group relative flex flex-col overflow-hidden rounded-[20px] border border-[#E2E8F0] bg-white shadow-xs transition-all duration-300 hover:-translate-y-1 hover:border-teal-200 hover:shadow-[0_24px_48px_-24px_rgba(15,23,42,0.35)]"
     >
@@ -538,7 +538,7 @@ function TeacherCard({
           </Button>
         </div>
       </div>
-    </motion.article>
+    </m.article>
   );
 }
 
