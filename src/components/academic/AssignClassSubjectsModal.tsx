@@ -138,6 +138,8 @@ export function AssignClassSubjectsModal({
       // Removing a subject also clears its exam setup, marks and drafts.
       void queryClient.invalidateQueries({ queryKey: ['examinations'] });
       void queryClient.invalidateQueries({ queryKey: ['examination'] });
+      // Readiness and publication summaries are derived from the erased exam setup.
+      void queryClient.invalidateQueries({ queryKey: ['results'] });
       void queryClient.invalidateQueries({ queryKey: ['marksheets'] });
       void queryClient.invalidateQueries({ queryKey: ['marksheet'] });
       void queryClient.invalidateQueries({ queryKey: ['student-subjects'] });
