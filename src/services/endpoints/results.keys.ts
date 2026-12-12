@@ -6,6 +6,7 @@ export const resultsKeys = {
     publicationType: PublicationType;
     academicYearId: string;
     classId?: string;
+    incompleteClassId?: string;
     examinationId?: string;
     page?: number;
   }) => ['results', 'readiness', params] as const,

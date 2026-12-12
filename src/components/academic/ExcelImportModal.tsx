@@ -10,6 +10,7 @@ import { formatExamHeldAt } from '../../utils/marks-details.js';
 import { classApi } from '../../services/endpoints/academic.api.js';
 import { examApi } from '../../services/endpoints/exams.api.js';
 import { marksApi, type MarksImportInput } from '../../services/endpoints/marks.api.js';
+import { mapWithConcurrency } from '../../services/pdf/pdf-progress.js';
 import { studentApi, type StudentImportInput } from '../../services/endpoints/students.api.js';
 import {
   parseCombinedMarksFile,
@@ -358,8 +359,10 @@ export function ExcelImportModal({
 
     const activeGroups = groups.filter((group) => group.parsed.rows.length > 0);
     if (activeGroups.length === 0) throw new Error('Choose a spreadsheet first.');
-    const collected: ImportResult[] = [];
-    for (const group of activeGroups) {
+    let firstError: unknown = null;
+    // Each group targets a different marksheet, so they can import in parallel.
+    // Four workers keeps the database busy without flooding it.
+    const results = await mapWithConcurrency(activeGroups, 4, async (group) => {
       const body: MarksImportInput = {
         originalFilename: fileName ?? undefined,
         // Both layouts export one evaluation at a time ("All subjects · one
@@ -369,18 +372,17 @@ export function ExcelImportModal({
         rows: group.parsed.rows,
       };
       try {
-        collected.push(await marksApi.importRows(group.marksheetId, body));
+        return await marksApi.importRows(group.marksheetId, body);
       } catch (error) {
         if (apiErrorPayload(error).code === 'IMPORT_VALIDATION_FAILED') {
-          collected.push(
-            failedResult(type, group.parsed.rows.length, group.marksheetId, error),
-          );
-          continue;
+          return failedResult(type, group.parsed.rows.length, group.marksheetId, error);
         }
-        throw error;
+        if (!firstError) firstError = error;
+        return null;
       }
-    }
-    return collected;
+    });
+    if (firstError) throw firstError;
+    return results.filter((result): result is ImportResult => result !== null);
   }
 
   const importMutation = useMutation({

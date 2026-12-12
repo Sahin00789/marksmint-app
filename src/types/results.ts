@@ -177,6 +177,7 @@ export interface IncompleteStudent {
   studentId: string;
   rollNumber: string;
   studentName: string;
+  classId?: string | null;
   className?: string | null;
   missingSubjects?: MissingSubject[];
   missing?: Array<Record<string, unknown>>;
@@ -192,11 +193,19 @@ export interface MarksheetIssue {
   url: string;
 }
 
+export interface ReadinessClassBreakdown {
+  classId: string;
+  className: string;
+  totalStudents: number;
+  incompleteStudents: number;
+}
+
 export interface ReadinessBlocked {
   success: false;
   code: string;
   message: string;
   summary?: Record<string, number>;
+  classBreakdown?: ReadinessClassBreakdown[];
   incompleteStudents?: IncompleteStudent[];
   marksheetIssues?: MarksheetIssue[];
   validationErrors?: ReadinessReport['validationErrors'];

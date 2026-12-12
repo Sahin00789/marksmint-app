@@ -71,11 +71,22 @@ export const examApi = {
     ),
   addClass: (id: string, classId: string) =>
     unwrap<ExaminationDetail>(apiClient.post(`/examinations/${id}/classes`, { classId })),
+  /** Adds many classes in one request. */
+  addClasses: (id: string, classIds: string[]) =>
+    unwrap<ExaminationDetail>(apiClient.post(`/examinations/${id}/classes/batch`, { classIds })),
   removeClass: (id: string, classConfigId: string) =>
     unwrap<ExaminationDetail>(apiClient.delete(`/examinations/${id}/classes/${classConfigId}`)),
   createSubject: (examId: string, classConfigId: string, body: CreateSubjectConfigInput) =>
     unwrap<ExaminationDetail>(
       apiClient.post(`/examinations/${examId}/classes/${classConfigId}/subjects`, body),
+    ),
+  /** Creates subject configurations across classes in one request. */
+  createSubjects: (
+    examId: string,
+    configs: Array<CreateSubjectConfigInput & { classConfigId: string }>,
+  ) =>
+    unwrap<ExaminationDetail>(
+      apiClient.post(`/examinations/${examId}/subject-configurations/batch`, { configs }),
     ),
   updateSubject: (id: string, body: UpdateSubjectConfigInput) =>
     unwrap<ExaminationDetail>(apiClient.patch(`/exam-subject-configurations/${id}`, body)),
@@ -85,6 +96,13 @@ export const examApi = {
     ),
   deleteSubject: (id: string) =>
     unwrap<ExaminationDetail>(apiClient.delete(`/exam-subject-configurations/${id}`)),
+  /** Removes many subject configurations in one request. */
+  deleteSubjects: (examId: string, ids: string[]) =>
+    unwrap<ExaminationDetail>(
+      apiClient.delete(`/examinations/${examId}/subject-configurations/batch`, {
+        data: { ids },
+      }),
+    ),
   addTeacher: (id: string, teacherId: string) =>
     unwrap<ExaminationDetail>(
       apiClient.post(`/exam-subject-configurations/${id}/teachers`, { teacherId }),

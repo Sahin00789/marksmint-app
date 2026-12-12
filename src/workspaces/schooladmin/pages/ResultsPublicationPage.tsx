@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
   ArrowRight,
@@ -125,6 +125,7 @@ export const ResultsPublicationPage: React.FC = () => {
   const academicYearId = activeYear?.id ?? '';
   const [examinationId, setExaminationId] = useState(rememberedExamId);
   const [page, setPage] = useState(1);
+  const [incompleteClassId, setIncompleteClassId] = useState('');
   const [publishOpen, setPublishOpen] = useState(false);
   const [unpublishOpen, setUnpublishOpen] = useState(false);
   const [accessPin, setAccessPin] = useState('');
@@ -135,12 +136,13 @@ export const ResultsPublicationPage: React.FC = () => {
   useEffect(() => {
     if (academicYearId) {
       setPage(1);
+      setIncompleteClassId('');
     }
   }, [academicYearId]);
 
   useEffect(() => {
     setSelectedStudent(null);
-  }, [examinationId, page]);
+  }, [examinationId, incompleteClassId, page]);
 
   const exams = useQuery({
     queryKey: ['examinations', { academicYearId }],
@@ -166,16 +168,24 @@ export const ResultsPublicationPage: React.FC = () => {
   const scopeReady = Boolean(academicYearId && examinationId);
 
   const readiness = useQuery({
-    queryKey: resultsKeys.readiness({ publicationType: 'EXAM_CLASS', academicYearId, examinationId, page }),
+    queryKey: resultsKeys.readiness({
+      publicationType: 'EXAM_CLASS',
+      academicYearId,
+      examinationId,
+      page,
+      ...(incompleteClassId ? { incompleteClassId } : {}),
+    }),
     queryFn: () =>
       resultsApi.readiness({
         publicationType: 'EXAM_CLASS',
         academicYearId,
         examinationId,
         page,
+        ...(incompleteClassId ? { incompleteClassId } : {}),
       }),
     enabled: scopeReady,
     retry: false,
+    placeholderData: keepPreviousData,
     // Publication state can change in another tab/session while this page is open.
     refetchInterval: LIVE_REFRESH_MS,
   });
@@ -240,6 +250,23 @@ export const ResultsPublicationPage: React.FC = () => {
 
   const blocked = isBlocked(readiness.data) ? readiness.data : null;
   const ready = isReady(readiness.data) ? readiness.data : null;
+  const incompleteGroups = useMemo(() => {
+    const groups = new Map<string, IncompleteStudent[]>();
+    for (const student of blocked?.incompleteStudents ?? []) {
+      const className = student.className?.trim() || 'Unassigned class';
+      const bucket = groups.get(className);
+      if (bucket) bucket.push(student);
+      else groups.set(className, [student]);
+    }
+    return Array.from(groups, ([className, students]) => ({ className, students })).sort((a, b) =>
+      a.className.localeCompare(b.className, undefined, { numeric: true }),
+    );
+  }, [blocked?.incompleteStudents]);
+  const classFilters = (blocked?.classBreakdown ?? []).filter(
+    (entry) => entry.incompleteStudents > 0,
+  );
+  const selectedClass = classFilters.find((entry) => entry.classId === incompleteClassId) ?? null;
+  const totalIncomplete = blocked?.summary?.incompleteStudents ?? blocked?.incompleteStudents?.length ?? 0;
   const completed = ready?.report?.completedEntries ?? 0;
   const expected = ready?.report?.expectedEntries ?? blocked?.summary?.expectedEntries ?? 0;
   const completionPct = Number.isFinite(ready?.report?.completionPercentage)
@@ -345,6 +372,7 @@ export const ResultsPublicationPage: React.FC = () => {
             value={examinationId}
             onChange={(nextExamId) => {
               setExaminationId(nextExamId);
+              setIncompleteClassId('');
               setPage(1);
             }}
             label="Examination"
@@ -564,64 +592,128 @@ export const ResultsPublicationPage: React.FC = () => {
                   <CardHeader
                     icon={<Users className="h-4 w-4" />}
                     title="Incomplete students"
-                    subtitle={`${blocked.pagination?.total ?? blocked.incompleteStudents.length} student(s) on this examination have missing evaluations`}
+                    subtitle={`${blocked.pagination?.total ?? blocked.incompleteStudents.length} student(s) ${selectedClass ? `in ${selectedClass.className}` : 'on this examination'} have missing evaluations`}
                     right={pager}
                   />
-                  <div className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-3">
-                    {blocked.incompleteStudents.map((student) => (
-                      <article
-                        key={student.studentId}
-                        className="flex flex-col rounded-xl border border-[#E2E8F0] bg-gradient-to-b from-white to-slate-50/70 p-3.5 transition-all hover:border-teal-200 hover:shadow-sm"
+                  {classFilters.length > 1 && (
+                    <div className="flex flex-wrap items-center gap-2 border-b border-[#F1F5F9] px-4 py-3">
+                      <span className="mr-1 text-[10px] font-bold uppercase tracking-wider text-[#94A3B8]">
+                        Filter by class
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIncompleteClassId('');
+                          setPage(1);
+                        }}
+                        aria-pressed={!incompleteClassId}
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                          incompleteClassId
+                            ? 'border-[#E2E8F0] bg-white text-[#475569] hover:bg-slate-50'
+                            : 'border-teal-200 bg-teal-50 text-[#0F766E]'
+                        }`}
                       >
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="rounded-md bg-[#F1F5F9] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#475569]">
-                                Roll {student.rollNumber || '—'}
-                              </span>
-                              {student.className && (
-                                <span className="text-[10px] font-semibold text-[#64748B]">{student.className}</span>
-                              )}
-                            </div>
-                            <h3 className="mt-2 truncate text-sm font-bold text-[#0F172A]" title={student.studentName}>
-                              {student.studentName}
-                            </h3>
-                          </div>
-                          <Pill
-                            label={`${student.missingSubjects?.length ?? 0} subject(s)`}
-                            tone={student.missingSubjects?.length ? 'warning' : 'neutral'}
-                          />
-                        </div>
-
-                        <div className="mt-3 flex flex-1 flex-wrap content-start gap-1.5">
-                          {(student.missingSubjects ?? []).length > 0 ? (
-                            student.missingSubjects!.map((subject) => (
-                              <Link
-                                key={subject.subjectId}
-                                to={subject.marksheetId ? `/schooladmin/marks?marksheet=${subject.marksheetId}` : `/schooladmin/students?student=${student.studentId}`}
-                                title="Enter marks for this subject"
-                                className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800 transition-colors hover:bg-amber-100"
-                              >
-                                {subject.subjectName}
-                              </Link>
-                            ))
-                          ) : (
-                            <span className="text-[10px] text-[#94A3B8]">No eligible subject entries</span>
-                          )}
-                        </div>
-
-                        <div className="mt-3 flex items-center justify-between border-t border-[#F1F5F9] pt-2.5">
-                          <span className="text-[10px] text-[#94A3B8]">Evaluation breakdown</span>
+                        All classes
+                        <span
+                          className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] font-bold ${
+                            incompleteClassId ? 'bg-[#F1F5F9] text-[#475569]' : 'bg-[#0F766E] text-white'
+                          }`}
+                        >
+                          {totalIncomplete}
+                        </span>
+                      </button>
+                      {classFilters.map((entry) => {
+                        const active = incompleteClassId === entry.classId;
+                        return (
                           <button
+                            key={entry.classId}
                             type="button"
-                            onClick={() => setSelectedStudent(student)}
-                            className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0F766E] hover:underline"
+                            onClick={() => {
+                              setIncompleteClassId(entry.classId);
+                              setPage(1);
+                            }}
+                            aria-pressed={active}
+                            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                              active
+                                ? 'border-teal-200 bg-teal-50 text-[#0F766E]'
+                                : 'border-[#E2E8F0] bg-white text-[#475569] hover:bg-slate-50'
+                            }`}
                           >
-                            View evaluations
-                            <ArrowRight className="h-3 w-3" />
+                            {entry.className}
+                            <span
+                              className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] font-bold ${
+                                active ? 'bg-[#0F766E] text-white' : 'bg-[#F1F5F9] text-[#475569]'
+                              }`}
+                            >
+                              {entry.incompleteStudents}
+                            </span>
                           </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                  <div className="space-y-5 p-4">
+                    {incompleteGroups.map((group) => (
+                      <section key={group.className} className="space-y-2.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F1F5F9] pb-2">
+                          <h3 className="text-xs font-bold text-[#0F172A]">{group.className}</h3>
+                          <span className="rounded-full bg-[#F1F5F9] px-2 py-0.5 text-[10px] font-bold text-[#475569]">
+                            {group.students.length} student(s)
+                          </span>
                         </div>
-                      </article>
+                        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                          {group.students.map((student) => (
+                            <article
+                              key={student.studentId}
+                              className="flex flex-col rounded-xl border border-[#E2E8F0] bg-gradient-to-b from-white to-slate-50/70 p-3.5 transition-all hover:border-teal-200 hover:shadow-sm"
+                            >
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="min-w-0">
+                                  <span className="rounded-md bg-[#F1F5F9] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#475569]">
+                                    Roll {student.rollNumber || '—'}
+                                  </span>
+                                  <h3 className="mt-2 truncate text-sm font-bold text-[#0F172A]" title={student.studentName}>
+                                    {student.studentName}
+                                  </h3>
+                                </div>
+                                <Pill
+                                  label={`${student.missingSubjects?.length ?? 0} subject(s)`}
+                                  tone={student.missingSubjects?.length ? 'warning' : 'neutral'}
+                                />
+                              </div>
+
+                              <div className="mt-3 flex flex-1 flex-wrap content-start gap-1.5">
+                                {(student.missingSubjects ?? []).length > 0 ? (
+                                  student.missingSubjects!.map((subject) => (
+                                    <Link
+                                      key={subject.subjectId}
+                                      to={subject.marksheetId ? `/schooladmin/marks?marksheet=${subject.marksheetId}` : `/schooladmin/students?student=${student.studentId}`}
+                                      title="Enter marks for this subject"
+                                      className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800 transition-colors hover:bg-amber-100"
+                                    >
+                                      {subject.subjectName}
+                                    </Link>
+                                  ))
+                                ) : (
+                                  <span className="text-[10px] text-[#94A3B8]">No eligible subject entries</span>
+                                )}
+                              </div>
+
+                              <div className="mt-3 flex items-center justify-between border-t border-[#F1F5F9] pt-2.5">
+                                <span className="text-[10px] text-[#94A3B8]">Evaluation breakdown</span>
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedStudent(student)}
+                                  className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0F766E] hover:underline"
+                                >
+                                  View evaluations
+                                  <ArrowRight className="h-3 w-3" />
+                                </button>
+                              </div>
+                            </article>
+                          ))}
+                        </div>
+                      </section>
                     ))}
                   </div>
                 </Card>

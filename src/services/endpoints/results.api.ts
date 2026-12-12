@@ -32,6 +32,7 @@ export const resultsApi = {
     publicationType: 'EXAM_CLASS' | 'OVERALL_CLASS';
     academicYearId: string;
     classId?: string;
+    incompleteClassId?: string;
     examinationId?: string;
     page?: number;
     pageSize?: number;

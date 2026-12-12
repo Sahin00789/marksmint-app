@@ -723,8 +723,14 @@ function AddClassJobModal({
         ),
       ];
       if (missingClassIds.length > 0) {
-        examDetail = await examApi.addClasses(examId, missingClassIds);
-        for (const item of examDetail.classes) classConfigIdCache.set(item.classId, item.id);
+        // Keep each request under the server's 100-class batch cap.
+        for (let index = 0; index < missingClassIds.length; index += 100) {
+          examDetail = await examApi.addClasses(
+            examId,
+            missingClassIds.slice(index, index + 100),
+          );
+          for (const item of examDetail.classes) classConfigIdCache.set(item.classId, item.id);
+        }
       }
 
       const configs: Array<CreateSubjectConfigInput & { classConfigId: string }> = tasks.map(
@@ -743,7 +749,12 @@ function AddClassJobModal({
         },
       );
 
-      return examApi.createSubjects(examId, configs);
+      // Keep each request under the server's 500-config batch cap.
+      let result: ExaminationDetail = examDetail;
+      for (let index = 0; index < configs.length; index += 500) {
+        result = await examApi.createSubjects(examId, configs.slice(index, index + 500));
+      }
+      return result;
     },
     onSuccess: () => {
       setSelections({});

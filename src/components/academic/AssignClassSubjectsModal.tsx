@@ -4,6 +4,7 @@ import { BookOpen, Search } from 'lucide-react';
 import { Button } from '../ui/Button.js';
 import { TextInput } from '../ui/Form.js';
 import { Modal } from '../ui/Modal.js';
+import { ConfirmDialog } from '../ui/ConfirmDialog.js';
 import { ErrorBanner } from '../ui/Feedback.js';
 import { classApi } from '../../services/endpoints/academic.api.js';
 import type { ClassSubject, SchoolClass, Subject } from '../../types/domain.js';
@@ -49,8 +50,10 @@ export function AssignClassSubjectsModal({
           .map((item) => item.subjectId),
       ),
   );
+  const [confirmRemoval, setConfirmRemoval] = useState<ClassSubject[] | null>(null);
 
   const assignedIds = new Set(assigned.map((item) => item.subjectId));
+  const removedSubjects = assigned.filter((item) => !selected.has(item.subjectId));
   const visibleSubjects = subjects.filter((subject) => {
     if (subject.status !== 'ACTIVE' && !assignedIds.has(subject.id)) return false;
     const term = search.trim().toLowerCase();
@@ -132,33 +135,54 @@ export function AssignClassSubjectsModal({
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['class-subjects'] });
       void queryClient.invalidateQueries({ queryKey: ['classes'] });
+      // Removing a subject also clears its exam setup, marks and drafts.
+      void queryClient.invalidateQueries({ queryKey: ['examinations'] });
+      void queryClient.invalidateQueries({ queryKey: ['examination'] });
+      void queryClient.invalidateQueries({ queryKey: ['marksheets'] });
+      void queryClient.invalidateQueries({ queryKey: ['marksheet'] });
+      void queryClient.invalidateQueries({ queryKey: ['student-subjects'] });
+      void queryClient.invalidateQueries({ queryKey: ['teacher-subject-assignments'] });
       onClose();
     },
   });
 
+  const requestSave = () => {
+    if (removedSubjects.length > 0) {
+      mutation.reset();
+      setConfirmRemoval(removedSubjects);
+      return;
+    }
+    mutation.mutate();
+  };
+
+  const removedLabel = (confirmRemoval ?? [])
+    .map((item) => `${item.subjectName} (${item.subjectCode})`)
+    .join(', ');
+
   return (
-    <Modal
-      open={open}
-      icon={<BookOpen className="h-5 w-5" />}
-      title="Assign subjects"
-      description={`Choose academic subjects for ${classRow.name}. Co-curricular activities are assigned separately.`}
-      onClose={onClose}
-      size="md"
-      footer={
-        <>
-          <Button variant="outline" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button
-            loading={mutation.isPending}
-            disabled={!academicYearId}
-            onClick={() => mutation.mutate()}
-          >
-            Save assignments
-          </Button>
-        </>
-      }
-    >
+    <>
+      <Modal
+        open={open}
+        icon={<BookOpen className="h-5 w-5" />}
+        title="Assign subjects"
+        description={`Choose academic subjects for ${classRow.name}. Co-curricular activities are assigned separately.`}
+        onClose={onClose}
+        size="md"
+        footer={
+          <>
+            <Button variant="outline" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button
+              loading={mutation.isPending}
+              disabled={!academicYearId}
+              onClick={requestSave}
+            >
+              Save assignments
+            </Button>
+          </>
+        }
+      >
       <div className="space-y-4">
         {mutation.error && <ErrorBanner error={mutation.error} />}
         {!academicYearId && (
@@ -257,5 +281,29 @@ export function AssignClassSubjectsModal({
         </div>
       </div>
     </Modal>
+
+      <ConfirmDialog
+        open={confirmRemoval !== null}
+        title="Remove subjects and erase their records?"
+        message={
+          confirmRemoval
+            ? `Saving will remove ${removedLabel} from ${classRow.name} and permanently erase every draft mark, accepted mark, student subject choice, teacher assignment and exam setup linked to ${
+                confirmRemoval.length === 1 ? 'this subject' : 'these subjects'
+              }.`
+            : ''
+        }
+        note="This cannot be undone."
+        error={mutation.error ? mutation.error.message : null}
+        confirmLabel="Erase and save"
+        busy={mutation.isPending}
+        onCancel={() => {
+          mutation.reset();
+          setConfirmRemoval(null);
+        }}
+        onConfirm={() =>
+          mutation.mutate(undefined, { onSuccess: () => setConfirmRemoval(null) })
+        }
+      />
+    </>
   );
 }
