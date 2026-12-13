@@ -213,11 +213,18 @@ function CircularProgress({
 function SubjectPerformance({
   subjects,
   evaluationTypes,
+  scope,
 }: {
   subjects: PublicResultSubject[];
   evaluationTypes: string[];
+  scope: 'EXAM' | 'OVERALL';
   version?: number;
 }) {
+  // When a single exam is assessed through a single evaluation type there is no
+  // separate "subject total" to report: the one evaluation already is the mark.
+  // Overall results still aggregate across exams, so they keep the total.
+  const singleEvaluationExam = scope === 'EXAM' && evaluationTypes.length === 1;
+
   return (
     <div className="border-t border-[#E2E8F0] bg-[#FBFCFD] px-4 py-5 sm:px-7 sm:py-6">
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
@@ -259,75 +266,96 @@ function SubjectPerformance({
                 </div>
 
                 <div className="mt-3 rounded-xl border border-teal-100 bg-gradient-to-br from-teal-50/70 to-white p-3">
-                  <div className="flex items-baseline justify-between gap-3">
-                    <span className="text-[10px] font-bold uppercase tracking-wide text-[#0F766E]">
-                      Subject total
-                    </span>
-                    <span className="truncate text-lg font-bold tracking-tight text-[#0F172A] tabular-nums">
-                      {formatMark(subject.obtained, subject.fullMarks)}
-                    </span>
-                  </div>
-
-                  <div className="mt-2 flex items-center gap-2.5">
-                    <span className="block h-2.5 min-w-0 flex-1 overflow-hidden rounded-full bg-white ring-1 ring-inset ring-slate-200/80">
-                      <span
-                        className={`block h-full rounded-full ${subjectTotalFill}`}
-                        style={{ width: `${subjectPercent}%` }}
-                      />
-                    </span>
-                    <span className="w-9 shrink-0 text-right text-[11px] font-bold text-[#7C3AED] tabular-nums">
-                      {Math.round(subjectPercent)}%
-                    </span>
-                  </div>
-
-                  {singleEvaluation && !singleWrittenOnly ? (
-                    <span className="mt-1.5 flex w-fit max-w-full items-center gap-1 rounded-full border border-teal-200 bg-teal-50 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-[#0F766E]">
-                      <span className="truncate">{formatEvaluationLabel(singleEvaluation.type)}</span>
-                    </span>
-                  ) : !singleEvaluation ? (
-                    <p className="mt-1.5 text-[10px] font-medium text-[#64748B]">
-                      {subject.obtained === null || subject.obtained === undefined
-                        ? 'Awaiting marks'
-                        : `${Math.round(subjectPercent)}% of full marks`}
-                    </p>
-                  ) : null}
-
-                  {ordered.length > 1 && (
-                    <div className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-2 border-t border-teal-100 pt-2.5">
-                      {ordered.map((evaluation, index) => {
-                        const colour = evaluationRingColors[index % evaluationRingColors.length];
-                        const evaluationPercent = ratioPercent(
-                          evaluation.obtained,
-                          evaluation.fullMarks,
-                        );
-                        return (
-                          <div
-                            key={evaluation.type}
-                            className={`flex items-center gap-2.5 rounded-xl border border-[#E2E8F0] border-l-2 ${colour.border} bg-white px-2.5 py-2 shadow-[0_8px_18px_-16px_rgba(15,23,42,0.5)]`}
-                          >
-                            <CircularProgress
-                              percent={evaluationPercent}
-                              size={52}
-                              strokeWidth={6}
-                              trackColor="#EEF2F6"
-                              strokeFrom={colour.from}
-                              strokeTo={colour.to}
-                              valueClassName="text-[11px]"
-                              percentClassName="text-[7px]"
-                              label={`${formatEvaluationLabel(evaluation.type)} ${Math.round(evaluationPercent)} percent`}
-                            />
-                            <div className="min-w-0">
-                              <p className="truncate text-[9px] font-bold uppercase tracking-wide text-[#64748B]">
-                                {formatEvaluationLabel(evaluation.type)}
-                              </p>
-                              <p className="text-[11px] font-bold text-[#0F172A] tabular-nums">
-                                {formatMark(evaluation.obtained, evaluation.fullMarks)}
-                              </p>
-                            </div>
-                          </div>
-                        );
-                      })}
+                  {singleEvaluationExam ? (
+                    <div className="flex items-center gap-3">
+                      <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                        <span className="block h-2.5 min-w-0 flex-1 overflow-hidden rounded-full bg-white ring-1 ring-inset ring-slate-200/80">
+                          <span
+                            className={`block h-full rounded-full ${subjectTotalFill}`}
+                            style={{ width: `${subjectPercent}%` }}
+                          />
+                        </span>
+                        <span className="w-9 shrink-0 text-right text-[11px] font-bold text-[#7C3AED] tabular-nums">
+                          {Math.round(subjectPercent)}%
+                        </span>
+                      </div>
+                      <span className="shrink-0 text-lg font-bold tracking-tight text-[#0F172A] tabular-nums">
+                        {formatMark(subject.obtained, subject.fullMarks)}
+                      </span>
                     </div>
+                  ) : (
+                    <>
+                      <div className="flex items-baseline justify-between gap-3">
+                        <span className="text-[10px] font-bold uppercase tracking-wide text-[#0F766E]">
+                          Subject total
+                        </span>
+                        <span className="truncate text-lg font-bold tracking-tight text-[#0F172A] tabular-nums">
+                          {formatMark(subject.obtained, subject.fullMarks)}
+                        </span>
+                      </div>
+
+                      <div className="mt-2 flex items-center gap-2.5">
+                        <span className="block h-2.5 min-w-0 flex-1 overflow-hidden rounded-full bg-white ring-1 ring-inset ring-slate-200/80">
+                          <span
+                            className={`block h-full rounded-full ${subjectTotalFill}`}
+                            style={{ width: `${subjectPercent}%` }}
+                          />
+                        </span>
+                        <span className="w-9 shrink-0 text-right text-[11px] font-bold text-[#7C3AED] tabular-nums">
+                          {Math.round(subjectPercent)}%
+                        </span>
+                      </div>
+
+                      {singleEvaluation && !singleWrittenOnly ? (
+                        <span className="mt-1.5 flex w-fit max-w-full items-center gap-1 rounded-full border border-teal-200 bg-teal-50 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-[#0F766E]">
+                          <span className="truncate">{formatEvaluationLabel(singleEvaluation.type)}</span>
+                        </span>
+                      ) : !singleEvaluation ? (
+                        <p className="mt-1.5 text-[10px] font-medium text-[#64748B]">
+                          {subject.obtained === null || subject.obtained === undefined
+                            ? 'Awaiting marks'
+                            : `${Math.round(subjectPercent)}% of full marks`}
+                        </p>
+                      ) : null}
+
+                      {ordered.length > 1 && (
+                        <div className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-2 border-t border-teal-100 pt-2.5">
+                          {ordered.map((evaluation, index) => {
+                            const colour = evaluationRingColors[index % evaluationRingColors.length];
+                            const evaluationPercent = ratioPercent(
+                              evaluation.obtained,
+                              evaluation.fullMarks,
+                            );
+                            return (
+                              <div
+                                key={evaluation.type}
+                                className={`flex items-center gap-2.5 rounded-xl border border-[#E2E8F0] border-l-2 ${colour.border} bg-white px-2.5 py-2 shadow-[0_8px_18px_-16px_rgba(15,23,42,0.5)]`}
+                              >
+                                <CircularProgress
+                                  percent={evaluationPercent}
+                                  size={52}
+                                  strokeWidth={6}
+                                  trackColor="#EEF2F6"
+                                  strokeFrom={colour.from}
+                                  strokeTo={colour.to}
+                                  valueClassName="text-[11px]"
+                                  percentClassName="text-[7px]"
+                                  label={`${formatEvaluationLabel(evaluation.type)} ${Math.round(evaluationPercent)} percent`}
+                                />
+                                <div className="min-w-0">
+                                  <p className="truncate text-[9px] font-bold uppercase tracking-wide text-[#64748B]">
+                                    {formatEvaluationLabel(evaluation.type)}
+                                  </p>
+                                  <p className="text-[11px] font-bold text-[#0F172A] tabular-nums">
+                                    {formatMark(evaluation.obtained, evaluation.fullMarks)}
+                                  </p>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </>
                   )}
                 </div>
               </article>
@@ -563,6 +591,7 @@ export const PublicResultViewPage: React.FC = () => {
         <SubjectPerformance
           subjects={subjects}
           evaluationTypes={evaluationTypes}
+          scope={result.type ?? session.entry.type}
           version={result.version}
         />
 
