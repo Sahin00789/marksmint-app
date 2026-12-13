@@ -236,7 +236,7 @@ export function MarksheetsPage() {
     [marksheets],
   );
   const previewsReady =
-    Boolean(classId) &&
+    Boolean(classId && activeYear?.id) &&
     studentsQuery.data !== undefined &&
     (scope === 'EXAM' ? Boolean(examId) : true);
 
@@ -252,10 +252,28 @@ export function MarksheetsPage() {
       },
     ],
     queryFn: async () => {
+      const academicYearId = activeYear!.id;
       if (scope === 'EXAM') {
-        return [await marksheetsApi.printExam(examId, classId!, activeYear?.id)];
+        return [await marksheetsApi.printExam(examId, classId!, academicYearId)];
       }
-      return [await marksheetsApi.printOverall(classId!, activeYear?.id)];
+      // There is no separate overall snapshot to read: the annual report is the
+      // union of every published exam snapshot for the academic year.
+      const publications = await resultsApi.listPublications({
+        academicYearId,
+        publicationType: 'EXAM_CLASS',
+        status: 'PUBLISHED',
+      });
+      const examIds = Array.from(
+        new Set(
+          publications
+            .map((publication) => publication.examinationId)
+            .filter((id): id is string => Boolean(id)),
+        ),
+      );
+      const previews = await Promise.all(
+        examIds.map((id) => marksheetsApi.printExam(id, classId!, academicYearId)),
+      );
+      return previews.filter((preview) => preview.rows.length > 0);
     },
     enabled: previewsReady,
     staleTime: 15_000,
@@ -585,14 +603,15 @@ export function MarksheetsPage() {
             !marksheetsQuery.error &&
             !previewsQuery.error &&
             scope === 'OVERALL' &&
-            previewsQuery.data?.[0]?.rows.length === 0 && (
+            previewsQuery.data !== undefined &&
+            previewsQuery.data.length === 0 && (
               <EmptyState
                 compact
-                title="No published overall result"
+                title="No published exam results"
                 description={
                   <>
-                    Publish the overall class result first; printable marksheets are prepared from the
-                    published snapshot.{' '}
+                    Publish at least one exam result first; the overall marksheet is assembled from
+                    every published exam snapshot.{' '}
                     <Link
                       to="/schooladmin/results"
                       className="inline-flex items-center gap-0.5 font-semibold text-[#0F766E] underline-offset-2 hover:underline"
@@ -625,7 +644,8 @@ export function MarksheetsPage() {
             !marksheetsQuery.error &&
             !previewsQuery.error &&
             previewsQuery.data !== undefined &&
-            sheets.length > 0 && (
+            sheets.length > 0 &&
+            (scope !== 'OVERALL' || previewsQuery.data.length > 0) && (
               <MarksheetCardPreview
                 sheets={sheets}
                 scope={scope}
