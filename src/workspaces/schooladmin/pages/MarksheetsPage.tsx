@@ -607,11 +607,12 @@ export function MarksheetsPage() {
             previewsQuery.data.length === 0 && (
               <EmptyState
                 compact
-                title="No published exam results"
+                title="No published exam results for this class"
                 description={
                   <>
-                    Publish at least one exam result first; the overall marksheet is assembled from
-                    every published exam snapshot.{' '}
+                    The overall marksheet is assembled from published exam snapshots. Publish an
+                    exam result for this class, or select a class that already has published
+                    results.{' '}
                     <Link
                       to="/schooladmin/results"
                       className="inline-flex items-center gap-0.5 font-semibold text-[#0F766E] underline-offset-2 hover:underline"
