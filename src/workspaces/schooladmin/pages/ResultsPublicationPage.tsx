@@ -210,6 +210,10 @@ export const ResultsPublicationPage: React.FC = () => {
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: resultsKeys.all });
     void queryClient.invalidateQueries({ queryKey: ['examinations'] });
+    // Printable marksheets are rebuilt from the active publication snapshot,
+    // so publishing or unpublishing must invalidate those cached previews too.
+    void queryClient.invalidateQueries({ queryKey: ['student-marksheets'] });
+    void queryClient.invalidateQueries({ queryKey: ['marksheets'] });
   };
 
   const publishMutation = useMutation({
