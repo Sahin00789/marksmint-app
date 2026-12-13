@@ -238,7 +238,7 @@ export function MarksheetsPage() {
   const previewsReady =
     Boolean(classId && activeYear?.id) &&
     studentsQuery.data !== undefined &&
-    (scope === 'EXAM' ? Boolean(examId) : true);
+    (scope === 'EXAM' ? Boolean(examId) : examsQuery.data !== undefined);
 
   const previewsQuery = useQuery({
     queryKey: [
@@ -247,6 +247,7 @@ export function MarksheetsPage() {
       {
         scope,
         examId: scope === 'EXAM' ? examId : undefined,
+        examIds: scope === 'OVERALL' ? exams.map((exam) => exam.id) : undefined,
         classId,
         academicYearId: activeYear?.id,
       },
@@ -257,26 +258,19 @@ export function MarksheetsPage() {
         return [await marksheetsApi.printExam(examId, classId!, academicYearId)];
       }
       // There is no separate overall snapshot to read: the annual report is the
-      // union of every published exam snapshot for the academic year.
-      const publications = await resultsApi.listPublications({
-        academicYearId,
-        publicationType: 'EXAM_CLASS',
-        status: 'PUBLISHED',
-      });
-      const examIds = Array.from(
-        new Set(
-          publications
-            .map((publication) => publication.examinationId)
-            .filter((id): id is string => Boolean(id)),
-        ),
-      );
+      // union of the published snapshots for every exam in the academic year.
+      // Read the exam catalogue rather than the publications list so a missing
+      // or restricted publication query can never blank the annual sheet.
       const previews = await Promise.all(
-        examIds.map((id) => marksheetsApi.printExam(id, classId!, academicYearId)),
+        exams.map((exam) => marksheetsApi.printExam(exam.id, classId!, academicYearId)),
       );
       return previews.filter((preview) => preview.rows.length > 0);
     },
     enabled: previewsReady,
     staleTime: 15_000,
+    // Published results can change from another screen/tab; always re-read them
+    // when the marksheet page is opened instead of serving a stale empty sheet.
+    refetchOnMount: 'always',
   });
 
   const sheets = useMemo(

@@ -873,30 +873,10 @@ export function MarksheetPdfPreview({
 }) {
   const onReadyRef = useRef(onReady);
   onReadyRef.current = onReady;
-  const key = useMemo(
-    () =>
-      JSON.stringify([
-        data.sheet.studentId,
-        data.scope,
-        data.sheetTitle,
-        data.academicYear,
-        data.school.logoUrl ?? '',
-        data.sheet.photoUrl ?? '',
-        data.school.name,
-        data.school.branchName ?? '',
-        data.publishedDate ?? '',
-        data.showSignatures !== false,
-        data.coScholastic.length,
-        data.sheet.totalObtained,
-        data.sheet.totalFull,
-        data.sheet.percentage,
-        data.sheet.grade ?? '',
-        data.sheet.rank ?? '',
-        data.sheet.status,
-        data.sheet.outcome,
-      ]),
-    [data],
-  );
+  // Include the whole document payload: aggregate totals can stay the same
+  // while exam/subject marks change (e.g. an overall sheet rebuilt from a
+  // newly published exam).
+  const key = useMemo(() => JSON.stringify(data), [data]);
   const dataRef = useRef(data);
   dataRef.current = data;
 
@@ -1059,19 +1039,9 @@ export function AllMarksheetsPdfPreview({
   itemsRef.current = items;
   const onReadyRef = useRef(onReady);
   onReadyRef.current = onReady;
-  const assetKey = useMemo(
-    () =>
-      JSON.stringify(
-        items.map((item) => [
-          item.sheet.studentId,
-          item.school.logoUrl ?? '',
-          item.sheet.photoUrl ?? '',
-          qrPayload(item),
-          item.scope,
-        ]),
-      ),
-    [items],
-  );
+  // Cover marks/subjects too, not just identity/assets: a republished exam can
+  // change the printable content without changing the student or photo.
+  const assetKey = useMemo(() => JSON.stringify(items), [items]);
   const previewItems = useMemo(() => itemsRef.current, [assetKey]);
   const [pages, setPages] = useState<string[]>([]);
   const [error, setError] = useState<unknown>(null);
