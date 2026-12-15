@@ -484,10 +484,35 @@ export function MarksheetsPage() {
         }
       }
       const filteredSubjects = serverSubjects.filter((subject) => usedSubjectIds.has(subject.id));
+
+      // Recompute display rank by percentage for a consistent notice-board ranking.
+      const rankOrder = [...sortedRows].sort((a, b) => {
+        const pct = Number(b.percentage ?? 0) - Number(a.percentage ?? 0);
+        if (pct !== 0) return pct;
+        const obtained = Number(b.totalObtained ?? 0) - Number(a.totalObtained ?? 0);
+        if (obtained !== 0) return obtained;
+        return String(a.studentName ?? '').localeCompare(String(b.studentName ?? ''), undefined, { sensitivity: 'base' });
+      });
+      const rankByStudentId = new Map<string, number>();
+      let currentRank = 0;
+      let lastKey = '';
+      rankOrder.forEach((row, index) => {
+        const key = `${Number(row.percentage ?? 0).toFixed(4)}|${Number(row.totalObtained ?? 0).toFixed(4)}|${Number(row.totalFull ?? 0).toFixed(4)}`;
+        if (index === 0 || key !== lastKey) {
+          currentRank = index + 1;
+          lastKey = key;
+        }
+        rankByStudentId.set(row.studentId, currentRank);
+      });
+      const rankedRows = sortedRows.map((row) => ({
+        ...row,
+        rank: rankByStudentId.get(row.studentId) ?? row.rank ?? null,
+      }));
+
       const normalizedTabulation = {
         ...tabulation,
         subjects: filteredSubjects.length > 0 ? filteredSubjects : serverSubjects,
-        rows: sortedRows,
+        rows: rankedRows,
       };
       setNoticeData({
         school: {
