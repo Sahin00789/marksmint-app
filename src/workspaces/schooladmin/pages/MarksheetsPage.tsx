@@ -470,9 +470,23 @@ export function MarksheetsPage() {
           sensitivity: 'base',
         });
       });
+      // Show only subjects that have at least one recorded mark/outcome in this class sheet.
+      const usedSubjectIds = new Set<string>();
+      for (const row of sortedRows) {
+        for (const [subjectId, mark] of Object.entries(row.subjects ?? {})) {
+          const m = mark as { obtained?: number | string | null; outcome?: string | null } | undefined;
+          if (!m) continue;
+          if (m.obtained !== null && m.obtained !== undefined && m.outcome !== 'NOT_ENTERED') {
+            usedSubjectIds.add(subjectId);
+            continue;
+          }
+          if (m.outcome === 'ABSENT' || m.outcome === 'EXEMPT') usedSubjectIds.add(subjectId);
+        }
+      }
+      const filteredSubjects = serverSubjects.filter((subject) => usedSubjectIds.has(subject.id));
       const normalizedTabulation = {
         ...tabulation,
-        subjects: serverSubjects,
+        subjects: filteredSubjects.length > 0 ? filteredSubjects : serverSubjects,
         rows: sortedRows,
       };
       setNoticeData({
