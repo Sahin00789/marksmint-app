@@ -25,6 +25,8 @@ export interface TabulationSubject {
   id: string;
   name: string;
   code?: string | null;
+  isOptional?: boolean;
+  displayOrder?: number;
 }
 
 export interface TabulationMark {
@@ -35,6 +37,8 @@ export interface TabulationMark {
 }
 
 export interface TabulationRow {
+  classId?: string;
+  className?: string;
   studentId: string;
   studentName: string;
   rollNumber: string;

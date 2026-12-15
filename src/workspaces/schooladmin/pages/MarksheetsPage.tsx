@@ -460,16 +460,20 @@ export function MarksheetsPage() {
       // Trust server subject order (exam schedule / created-at). Refresh the local cache.
       const serverSubjects = tabulation.subjects;
       cacheExamSubjectSequence(sequenceScope, serverSubjects);
-      const sortedRows = [...tabulation.rows].sort((a, b) => {
-        const rollCompare = String(a.rollNumber ?? '').localeCompare(String(b.rollNumber ?? ''), undefined, {
-          numeric: true,
-          sensitivity: 'base',
+      const allowedStudentIds = new Set(sheets.map((sheet) => sheet.studentId));
+      const sortedRows = [...tabulation.rows]
+        .filter((row) => !classId || !row.classId || row.classId === classId)
+        .filter((row) => allowedStudentIds.size === 0 || allowedStudentIds.has(row.studentId))
+        .sort((a, b) => {
+          const rollCompare = String(a.rollNumber ?? '').localeCompare(String(b.rollNumber ?? ''), undefined, {
+            numeric: true,
+            sensitivity: 'base',
+          });
+          if (rollCompare !== 0) return rollCompare;
+          return String(a.studentName ?? '').localeCompare(String(b.studentName ?? ''), undefined, {
+            sensitivity: 'base',
+          });
         });
-        if (rollCompare !== 0) return rollCompare;
-        return String(a.studentName ?? '').localeCompare(String(b.studentName ?? ''), undefined, {
-          sensitivity: 'base',
-        });
-      });
       // Show only subjects that have at least one recorded mark/outcome in this class sheet.
       const usedSubjectIds = new Set<string>();
       for (const row of sortedRows) {
