@@ -21,12 +21,26 @@ export interface PublicationSummary {
 }
 
 /** Frozen tabulation rows returned by the published-result tabulation endpoint. */
+export interface TabulationSubjectEvaluationType {
+  type: string;
+  label: string;
+  fullMarks: number | string;
+}
+
 export interface TabulationSubject {
   id: string;
   name: string;
   code?: string | null;
   isOptional?: boolean;
   displayOrder?: number;
+  fullMarks?: number | string;
+  evaluationTypes?: TabulationSubjectEvaluationType[];
+}
+
+export interface TabulationMarkEvaluation {
+  type: string;
+  fullMarks: number | string;
+  obtained: number | string | null;
 }
 
 export interface TabulationMark {
@@ -34,6 +48,8 @@ export interface TabulationMark {
   grade: string | null;
   outcome: string;
   includedInAggregate: boolean;
+  fullMarks?: number | string;
+  evaluations?: TabulationMarkEvaluation[];
 }
 
 export interface TabulationRow {
