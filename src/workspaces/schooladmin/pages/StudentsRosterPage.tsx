@@ -85,6 +85,9 @@ export function StudentsRosterPage() {
   const studentsQuery = useQuery({
     queryKey: ['students', query],
     queryFn: () => studentApi.list(query),
+    // Without an academic year the roster would fetch an unfiltered page and
+    // then immediately refetch; wait until the active year is known.
+    enabled: Boolean(activeYear),
   });
 
   // School-level ID cards need every active student in the year, not just the current page/class.
@@ -571,16 +574,26 @@ function StudentCard({
                   {mobile.display}
                 </a>
               </div>
-              <a
-                href={mobile.whatsapp}
-                target="_blank"
-                rel="noopener noreferrer"
-                title="Message on WhatsApp"
-                aria-label={`Message ${student.fullName} on WhatsApp`}
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-600 transition-colors hover:bg-emerald-200"
-              >
-                <WhatsAppIcon />
-              </a>
+              <div className="flex items-center gap-2">
+                <a
+                  href={mobile.tel}
+                  title="Call"
+                  aria-label={`Call ${student.fullName}`}
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sky-100 text-sky-700 transition-colors hover:bg-sky-200"
+                >
+                  <Phone className="h-4 w-4" />
+                </a>
+                <a
+                  href={mobile.whatsapp}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title="Message on WhatsApp"
+                  aria-label={`Message ${student.fullName} on WhatsApp`}
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-600 transition-colors hover:bg-emerald-200"
+                >
+                  <WhatsAppIcon />
+                </a>
+              </div>
             </div>
           </div>
         )}
