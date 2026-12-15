@@ -3,6 +3,7 @@ import { Suspense, lazy } from 'react';
 import { Button } from '../../../components/ui/Button.js';
 import { ErrorBanner, LoadingState, Pill } from '../../../components/ui/Feedback.js';
 import { Modal } from '../../../components/ui/Modal.js';
+import { noticeBoardRowsPerPage } from '../../../services/pdf/notice-board-layout.js';
 import type { NoticeBoardPdfData } from '../../../services/notice-board-pdf.service.js';
 
 const NoticeBoardPdfPreview = lazy(async () => {
@@ -47,6 +48,8 @@ export function NoticeBoardResultModal({
 }: NoticeBoardResultModalProps) {
   const rows = data?.tabulation.rows ?? [];
   const subjects = data?.tabulation.subjects ?? [];
+  const studentsPerPage = noticeBoardRowsPerPage(subjects.length);
+  const pageCount = rows.length > 0 ? Math.ceil(rows.length / studentsPerPage) : 1;
 
   return (
     <Modal
@@ -97,6 +100,8 @@ export function NoticeBoardResultModal({
             <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5">
               <Pill tone="info">{rows.length} students</Pill>
               <Pill tone="neutral">{subjects.length} subjects</Pill>
+              <Pill tone="neutral">{studentsPerPage} students/page</Pill>
+              <Pill tone="neutral">{pageCount} pages</Pill>
               <span className="text-[11px] font-medium text-[#64748B]">
                 A4 landscape · same layout as printed pages
               </span>

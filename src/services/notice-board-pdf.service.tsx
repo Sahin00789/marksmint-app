@@ -14,7 +14,7 @@ import type { SchoolProfile } from '../types/profile.js';
 import type { TabulationRow, TabulationSheet } from '../types/results.js';
 import { PRINT_THEMES } from '../constants/print-themes.js';
 import { PDF_FONT, PDF_FONT_BOLD } from './pdf/print-fonts.js';
-import { layoutScale, printDensity } from './pdf/print-density.js';
+import { noticeBoardRowScale, noticeBoardRowsPerPage } from './pdf/notice-board-layout.js';
 import {
   SINGLE_DOC_ASSET_PERCENT,
   scalePercent,
@@ -53,23 +53,6 @@ const SOFT = THEME.soft;
 const CONTENT_WIDTH = 841.89 - 56; // A4 landscape minus 28pt margins
 const PAGE_PADDING_BOTTOM = 80;
 const FOOTER_BOTTOM = 32;
-// A4 landscape height minus the page padding. The footer card sits inside the
-// reserved bottom band and spans the same content width as the table.
-const CONTENT_HEIGHT = 595.28 - 24 - PAGE_PADDING_BOTTOM;
-// Brand header + title band + table heading. The brand band grows when the
-// school has a motto, address and badges, so budget for the taller variant.
-// A too-small allowance lets @react-pdf push the final row onto an overflow
-// page that does not repeat the table heading - the "last student spilled off
-// the list" bug. Grouped subject/evaluation and FM/OM headers add extra rows.
-const HEADER_ALLOWANCE = 210;
-const BASE_ROW_HEIGHT = 27;
-
-/** Taller main-table rows mean fewer students fit on one sheet. */
-function rowsPerPageFor(rowScale: number): number {
-  const rowHeight = BASE_ROW_HEIGHT * rowScale;
-  const available = CONTENT_HEIGHT - HEADER_ALLOWANCE;
-  return Math.max(6, Math.min(10, Math.floor(available / rowHeight)));
-}
 
 type NoticeStyles = typeof styles;
 
@@ -110,7 +93,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 28,
     backgroundColor: '#FFFFFF',
     fontFamily: PDF_FONT,
-    fontSize: 9,
+    fontSize: 10,
     color: '#0F172A',
   },
   tableHeader: {
@@ -125,7 +108,7 @@ const styles = StyleSheet.create({
   },
   row: {
     flexDirection: 'row',
-    minHeight: 26,
+    minHeight: 30,
     alignItems: 'center',
     borderBottomColor: '#CBD5E1',
     borderBottomWidth: 0.6,
@@ -139,7 +122,7 @@ const styles = StyleSheet.create({
   },
   cell: {
     paddingHorizontal: 5,
-    paddingVertical: 4,
+    paddingVertical: 5,
     justifyContent: 'center',
     borderRightColor: '#CBD5E1',
     borderRightWidth: 0.5,
@@ -149,40 +132,45 @@ const styles = StyleSheet.create({
     borderRightWidth: 0.5,
   },
   cellText: {
-    fontSize: 9,
+    fontSize: 10,
     color: '#0F172A',
   },
   headerText: {
     fontFamily: PDF_FONT_BOLD,
-    fontSize: 8.5,
+    fontSize: 9.5,
     color: '#FFFFFF',
   },
   headerTextCompact: {
     fontFamily: PDF_FONT_BOLD,
-    fontSize: 7.5,
+    fontSize: 8.5,
     color: '#FFFFFF',
   },
   nameText: {
     fontFamily: PDF_FONT_BOLD,
+    fontSize: 10.5,
   },
   rankText: {
     fontFamily: PDF_FONT_BOLD,
+    fontSize: 10.5,
     color: ACCENT,
   },
   obtainedText: {
     fontFamily: PDF_FONT_BOLD,
+    fontSize: 10.5,
     color: '#0F172A',
   },
   fullMarksText: {
     color: '#94A3B8',
     fontFamily: PDF_FONT,
+    fontSize: 9.5,
   },
   absentText: {
     color: '#B45309',
     fontFamily: PDF_FONT_BOLD,
+    fontSize: 10.5,
   },
   emptyText: {
-    fontSize: 10,
+    fontSize: 11,
     color: '#64748B',
     paddingVertical: 16,
     textAlign: 'center',
@@ -205,7 +193,7 @@ const styles = StyleSheet.create({
     paddingRight: 16,
   },
   footerLeft: {
-    fontSize: 7.5,
+    fontSize: 8,
     color: '#64748B',
     lineHeight: 1.5,
   },
@@ -219,7 +207,7 @@ const styles = StyleSheet.create({
   },
   signatureLabel: {
     fontFamily: PDF_FONT_BOLD,
-    fontSize: 8.5,
+    fontSize: 9,
     color: '#334155',
     marginBottom: 4,
   },
@@ -230,7 +218,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   footerNote: {
-    fontSize: 7,
+    fontSize: 7.5,
     color: '#64748B',
     textAlign: 'right',
   },
@@ -471,7 +459,7 @@ function cellContent(row: TabulationRow, column: Column, s: NoticeStyles): React
     case 'roll':
       return <Text style={s.obtainedText}>{clip(row.rollNumber, 10)}</Text>;
     case 'name':
-      return <Text style={[s.cellText, s.nameText]}>{clip(row.studentName, Math.floor(column.width / 5.2))}</Text>;
+      return <Text style={[s.cellText, s.nameText]}>{clip(row.studentName, Math.floor(column.width / 5.9))}</Text>;
     case 'total':
       return (
         <Text>
@@ -679,7 +667,7 @@ function NoticeBoardPage({
                 ]}
               >
                 <Text style={column.compact ? s.headerTextCompact : s.headerText}>
-                  {clip(column.label, Math.max(4, Math.floor(column.width / (column.compact ? 4.2 : 5.2))))}
+                  {clip(column.label, Math.max(4, Math.floor(column.width / (column.compact ? 4.7 : 5.6))))}
                 </Text>
               </View>
             );
@@ -708,7 +696,7 @@ function NoticeBoardPage({
                 <Text style={s.headerTextCompact}>
                   {clip(
                     group.label,
-                    Math.max(4, Math.floor(group.width / (group.evaluations.length > 2 ? 3.2 : 4.2))),
+                    Math.max(4, Math.floor(group.width / (group.evaluations.length > 2 ? 3.6 : 4.7))),
                   )}
                 </Text>
               </View>
@@ -738,7 +726,7 @@ function NoticeBoardPage({
                       <Text style={s.headerTextCompact}>
                         {clip(
                           evaluation.label,
-                          Math.max(3, Math.floor(evaluation.width / (evaluation.columns[0]?.compact ? 3.2 : 4))),
+                          Math.max(3, Math.floor(evaluation.width / (evaluation.columns[0]?.compact ? 3.6 : 4.5))),
                         )}
                       </Text>
                     </View>
@@ -824,9 +812,8 @@ function NoticeBoardDocument({
   fullBrandLogoDataUrl?: string;
 }) {
   const columns = buildColumns(data.tabulation.subjects, data.tabulation.rows);
-  const { scale } = printDensity(data.tabulation.subjects.length, 0, 1);
-  const rowScale = layoutScale(scale, data.tabulation.subjects.length, 8);
-  const rowsPerPage = rowsPerPageFor(rowScale);
+  const rowScale = noticeBoardRowScale(data.tabulation.subjects.length);
+  const rowsPerPage = noticeBoardRowsPerPage(data.tabulation.subjects.length);
   const pages = chunkRows(data.tabulation.rows, rowsPerPage);
 
   return (
