@@ -8,6 +8,7 @@
  */
 
 import { Document, Page, StyleSheet, Text, View, pdf } from '@react-pdf/renderer';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { SchoolProfile } from '../types/profile.js';
 import type { TabulationRow, TabulationSheet } from '../types/results.js';
@@ -20,6 +21,7 @@ import {
   yieldToUi,
   type PdfProgressCallback,
 } from './pdf/pdf-progress.js';
+import { pdfBlobToPageDataUrls } from './pdf/pdf-page-images.js';
 import {
   BrandHeader,
   FooterBrandMark,
@@ -54,14 +56,19 @@ const FOOTER_BOTTOM = 32;
 // A4 landscape height minus the page padding. The footer card sits inside the
 // reserved bottom band and spans the same content width as the table.
 const CONTENT_HEIGHT = 595.28 - 24 - PAGE_PADDING_BOTTOM;
-const HEADER_ALLOWANCE = 125; // brand band + title band + table heading + gaps
+// Brand header + title band + table heading. The brand band grows when the
+// school has a motto, address and badges, so budget for the taller variant.
+// A too-small allowance lets @react-pdf push the final row onto an overflow
+// page that does not repeat the table heading — the "last student spilled off
+// the list" bug.
+const HEADER_ALLOWANCE = 182;
 const BASE_ROW_HEIGHT = 27;
 
 /** Taller main-table rows mean fewer students fit on one sheet. */
 function rowsPerPageFor(rowScale: number): number {
   const rowHeight = BASE_ROW_HEIGHT * rowScale;
   const available = CONTENT_HEIGHT - HEADER_ALLOWANCE;
-  return Math.max(6, Math.min(14, Math.floor(available / rowHeight)));
+  return Math.max(6, Math.min(10, Math.floor(available / rowHeight)));
 }
 
 type NoticeStyles = typeof styles;
@@ -383,9 +390,13 @@ function TableCell({
 
 function chunkRows(rows: TabulationRow[], size: number): TabulationRow[][] {
   if (rows.length === 0) return [[]];
+  // Spread the rows evenly across the pages instead of filling every page and
+  // leaving a single student on the final one. Every chunk stays within `size`.
+  const pageCount = Math.ceil(rows.length / size);
+  const balancedSize = Math.ceil(rows.length / pageCount);
   const chunks: TabulationRow[][] = [];
-  for (let index = 0; index < rows.length; index += size) {
-    chunks.push(rows.slice(index, index + size));
+  for (let index = 0; index < rows.length; index += balancedSize) {
+    chunks.push(rows.slice(index, index + balancedSize));
   }
   return chunks;
 }
@@ -597,4 +608,104 @@ export async function openNoticeBoardPdf(
   const printWindow = window.open(url, '_blank');
   if (!printWindow) URL.revokeObjectURL(url);
   else window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+export function NoticeBoardPdfPreview({
+  data,
+  onReady,
+}: {
+  data: NoticeBoardPdfData;
+  onReady?: (blob: Blob) => void;
+}) {
+  const onReadyRef = useRef(onReady);
+  onReadyRef.current = onReady;
+  const key = useMemo(() => JSON.stringify({
+    className: data.className,
+    examinationName: data.examinationName,
+    academicYearName: data.academicYearName,
+    publicationVersion: data.publicationVersion,
+    publishedDate: data.publishedDate,
+    subjects: data.tabulation.subjects.map((s) => s.id),
+    rows: data.tabulation.rows.map((r) => [r.studentId, r.rollNumber, r.totalObtained, r.totalFull, r.percentage, r.rank]),
+  }), [data]);
+  const dataRef = useRef(data);
+  dataRef.current = data;
+
+  const [pages, setPages] = useState<string[]>([]);
+  const [error, setError] = useState<unknown>(null);
+  const [progress, setProgress] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    setPages([]);
+    setError(null);
+    setProgress(0);
+
+    void (async () => {
+      const blob = await generateNoticeBoardPdfBlob(dataRef.current, (percent) => {
+        if (active) setProgress(Math.round(percent * 0.7));
+      });
+      if (!active) return;
+      onReadyRef.current?.(blob);
+      const images = await pdfBlobToPageDataUrls(blob, 1.4, (percent: number) => {
+        if (active) setProgress(70 + Math.round(percent * 0.3));
+      });
+      if (active) {
+        setPages(images);
+        setProgress(100);
+      }
+    })().catch((cause) => {
+      if (active) setError(cause);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [key]);
+
+  if (error) {
+    return (
+      <div className="pdf-canvas">
+        <div className="flex h-full flex-col items-center justify-center gap-2 px-6 text-center">
+          <p className="text-sm font-semibold text-[#B91C1C]">Could not prepare the preview</p>
+          <p className="max-w-sm text-xs leading-relaxed text-[#64748B]">
+            {error instanceof Error ? error.message : 'Close the dialog and try again.'}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (pages.length === 0) {
+    return (
+      <div className="pdf-canvas">
+        <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
+          <span className="h-9 w-9 animate-spin rounded-full border-2 border-[#CBD5E1] border-t-[#0F766E]" />
+          <p className="text-sm font-semibold text-[#0F766E]">Preparing A4 preview.</p>
+          <div className="h-1.5 w-48 overflow-hidden rounded-full bg-[#E2E8F0]">
+            <div className="h-full rounded-full bg-[#0F766E] transition-all" style={{ width: `${progress}%` }} />
+          </div>
+          <p className="max-w-xs text-xs leading-relaxed text-[#64748B]">
+            Generating the notice board PDF preview. Print and download will reuse this same document.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="pdf-canvas bg-[#EEF2F7] p-3 sm:p-5" style={{ overflowY: 'auto', overflowX: 'hidden' }}>
+      <div className="mx-auto flex w-full max-w-[1122px] flex-col gap-4">
+        {pages.map((src, index) => (
+          <img
+            key={index}
+            src={src}
+            alt={`Notice board page ${index + 1}`}
+            className="w-full rounded-sm bg-white shadow-[0_2px_12px_rgba(15,23,42,0.12)]"
+            style={{ display: 'block' }}
+          />
+        ))}
+      </div>
+    </div>
+  );
 }
