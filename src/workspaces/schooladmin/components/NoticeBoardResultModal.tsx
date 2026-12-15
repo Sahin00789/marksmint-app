@@ -19,10 +19,26 @@ interface NoticeBoardResultModalProps {
   onOpenPdf: () => void;
 }
 
+const ACCENT = '#0F766E';
+const SOFT = '#ECFDF5';
+
 const numberValue = (value: number | string | null | undefined): number => {
   const parsed = typeof value === 'number' ? value : Number(value);
   return Number.isFinite(parsed) ? parsed : 0;
 };
+
+function subjectHeader(subject: { name: string; code?: string | null }, compact: boolean): string {
+  const code = typeof subject.code === 'string' ? subject.code.trim() : '';
+  if (compact && code) return code.toUpperCase();
+  if (!compact) return subject.name;
+  if (code) return code.toUpperCase();
+  const words = subject.name.trim().split(/\s+/).filter(Boolean);
+  if (words.length > 1) {
+    const initials = words.map((w) => w[0]).join('').toUpperCase();
+    if (initials.length >= 2 && initials.length <= 5) return initials;
+  }
+  return subject.name.slice(0, 4).toUpperCase();
+}
 
 function formatMark(row: TabulationRow, subjectId: string): { text: string; muted?: boolean; absent?: boolean } {
   const mark = row.subjects[subjectId];
@@ -33,13 +49,195 @@ function formatMark(row: TabulationRow, subjectId: string): { text: string; mute
   return { text: String(numberValue(mark.obtained)) };
 }
 
-function ContextTile({ label, value }: { label: string; value: string }) {
+function sortRows(rows: TabulationRow[]): TabulationRow[] {
+  return [...rows].sort((a, b) => {
+    const rollCompare = String(a.rollNumber ?? '').localeCompare(String(b.rollNumber ?? ''), undefined, {
+      numeric: true,
+      sensitivity: 'base',
+    });
+    if (rollCompare !== 0) return rollCompare;
+    return String(a.studentName ?? '').localeCompare(String(b.studentName ?? ''), undefined, { sensitivity: 'base' });
+  });
+}
+
+function chunkRows(rows: TabulationRow[], size: number): TabulationRow[][] {
+  if (rows.length === 0) return [[]];
+  const pageCount = Math.ceil(rows.length / size);
+  const balancedSize = Math.ceil(rows.length / pageCount);
+  const chunks: TabulationRow[][] = [];
+  for (let index = 0; index < rows.length; index += balancedSize) {
+    chunks.push(rows.slice(index, index + balancedSize));
+  }
+  return chunks;
+}
+
+function rowsPerPage(subjectCount: number): number {
+  // Mirrors the PDF's density: more subjects => slightly tighter rows.
+  if (subjectCount >= 10) return 10;
+  if (subjectCount >= 7) return 9;
+  return 10;
+}
+
+function schoolAddress(data: NoticeBoardPdfData): string {
+  const school = data.school;
+  return [school.addressLine1, school.addressLine2, school.block, school.city, school.district, school.state, school.postalCode, school.country]
+    .filter(Boolean)
+    .join(', ');
+}
+
+function Badge({ label, value }: { label: string; value?: string | null }) {
+  if (!value || !value.trim() || value.trim() === '-') return null;
   return (
-    <div className="rounded-xl border border-[#E2E8F0] bg-gradient-to-b from-white to-[#F8FAFC] px-3 py-2.5 shadow-xs">
-      <p className="text-[10px] font-bold uppercase tracking-wider text-[#94A3B8]">{label}</p>
-      <p className="mt-1 truncate text-xs font-bold text-[#0F172A]" title={value}>
-        {value}
-      </p>
+    <span className="inline-flex items-center gap-1 rounded-full border border-[#A7F3D0] bg-white px-2 py-0.5 text-[10px] text-[#0F172A]">
+      <span className="font-semibold text-[#0F766E]">{label}:</span>
+      <span className="font-medium">{value}</span>
+    </span>
+  );
+}
+
+function PreviewPage({
+  data,
+  rows,
+  pageNumber,
+  pageCount,
+}: {
+  data: NoticeBoardPdfData;
+  rows: TabulationRow[];
+  pageNumber: number;
+  pageCount: number;
+}) {
+  const subjects = data.tabulation.subjects;
+  const compact = subjects.length > 7;
+  const published = data.publishedDate ? String(data.publishedDate).slice(0, 10) : '-';
+  const address = schoolAddress(data);
+
+  return (
+    <div className="mx-auto w-full max-w-[1120px] overflow-hidden rounded-sm border border-[#CBD5E1] bg-white shadow-sm">
+      {/* Brand header */}
+      <div className="border-b-[3px] px-5 py-4" style={{ borderColor: ACCENT, background: `linear-gradient(180deg, ${SOFT} 0%, #FFFFFF 100%)` }}>
+        <div className="flex items-start justify-between gap-4">
+          <div className="flex min-w-0 items-start gap-3">
+            {data.school.logoUrl ? (
+              <img src={data.school.logoUrl} alt="" className="h-14 w-14 shrink-0 rounded-md border border-[#D1FAE5] bg-white object-contain p-1" />
+            ) : (
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-md border border-[#A7F3D0] text-lg font-black" style={{ color: ACCENT, backgroundColor: SOFT }}>
+                {(data.school.name || 'S').slice(0, 1).toUpperCase()}
+              </div>
+            )}
+            <div className="min-w-0">
+              <p className="text-[10px] font-bold uppercase tracking-[0.18em]" style={{ color: ACCENT }}>
+                {data.school.branchName || 'School'}
+              </p>
+              <h3 className="mt-0.5 text-xl font-black uppercase leading-tight tracking-wide text-[#0F172A]">
+                {data.school.name}
+              </h3>
+              {data.school.motto ? <p className="mt-1 text-[11px] italic text-[#475569]">{data.school.motto}</p> : null}
+              {address ? <p className="mt-1 text-[10px] leading-relaxed text-[#64748B]">{address}</p> : null}
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                <Badge label="Run by" value={data.school.trustName} />
+                <Badge label="Board" value={data.school.affiliatedBoard} />
+                <Badge label="Reg. no." value={data.school.registrationNumber} />
+                <Badge label="UDISE" value={data.school.udiseCode} />
+              </div>
+            </div>
+          </div>
+          <div className="hidden shrink-0 text-right sm:block">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">Published result</p>
+            <p className="mt-1 text-xs font-bold text-[#0F172A]">Version {data.publicationVersion}</p>
+            <p className="mt-0.5 text-[10px] text-[#64748B]">Issued {published}</p>
+          </div>
+        </div>
+      </div>
+
+      {/* Title band */}
+      <div className="mx-5 mt-4 rounded-md px-4 py-3 text-center" style={{ backgroundColor: SOFT, border: `1px solid #A7F3D0` }}>
+        <p className="text-base font-black uppercase tracking-wide" style={{ color: ACCENT }}>
+          {data.examinationName} - {data.className}
+        </p>
+        <p className="mt-1 inline-block rounded-full px-3 py-0.5 text-[10px] font-semibold text-[#334155]" style={{ backgroundColor: '#FFFFFF', border: '1px solid #D1FAE5' }}>
+          Academic Year {data.academicYearName || '-'} &bull; Published Result Notice Board
+        </p>
+      </div>
+
+      {/* Table */}
+      <div className="overflow-x-auto px-5 pb-4 pt-3">
+        <table className="w-full border-collapse text-left" style={{ fontSize: compact ? 10 : 11 }}>
+          <thead>
+            <tr style={{ backgroundColor: ACCENT, color: '#FFFFFF' }}>
+              <th className="whitespace-nowrap border border-[#0B5F56] px-2 py-2 text-center font-bold">ROLL</th>
+              <th className="whitespace-nowrap border border-[#0B5F56] px-2 py-2 text-left font-bold">STUDENT NAME</th>
+              {subjects.map((subject) => (
+                <th key={subject.id} className="whitespace-nowrap border border-[#0B5F56] px-1.5 py-2 text-center font-bold" title={subject.name}>
+                  {subjectHeader(subject, compact)}
+                </th>
+              ))}
+              <th className="whitespace-nowrap border border-[#0B5F56] px-2 py-2 text-center font-bold">TOTAL</th>
+              <th className="whitespace-nowrap border border-[#0B5F56] px-2 py-2 text-center font-bold">%</th>
+              <th className="whitespace-nowrap border border-[#0B5F56] px-2 py-2 text-center font-bold">RANK</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.length === 0 ? (
+              <tr>
+                <td colSpan={subjects.length + 5} className="border border-[#CBD5E1] px-3 py-8 text-center text-sm text-[#64748B]">
+                  No students in the published result for this class.
+                </td>
+              </tr>
+            ) : (
+              rows.map((row, index) => (
+                <tr key={row.studentId} style={{ backgroundColor: index % 2 === 1 ? '#F8FAFC' : '#FFFFFF' }}>
+                  <td className="whitespace-nowrap border border-[#CBD5E1] px-2 py-1.5 text-center font-mono font-bold text-[#0F172A]">
+                    {row.rollNumber}
+                  </td>
+                  <td className="whitespace-nowrap border border-[#CBD5E1] px-2 py-1.5 font-semibold text-[#0F172A]">
+                    {row.studentName}
+                  </td>
+                  {subjects.map((subject) => {
+                    const mark = formatMark(row, subject.id);
+                    return (
+                      <td
+                        key={subject.id}
+                        className={`whitespace-nowrap border border-[#CBD5E1] px-1.5 py-1.5 text-center font-mono ${
+                          mark.absent ? 'font-bold text-[#B45309]' : mark.muted ? 'text-[#94A3B8]' : 'font-bold text-[#0F172A]'
+                        }`}
+                      >
+                        {mark.text}
+                      </td>
+                    );
+                  })}
+                  <td className="whitespace-nowrap border border-[#CBD5E1] px-2 py-1.5 text-center font-mono">
+                    <span className="font-bold text-[#0F172A]">{numberValue(row.totalObtained)}</span>
+                    <span className="text-[#94A3B8]">/{numberValue(row.totalFull)}</span>
+                  </td>
+                  <td className="whitespace-nowrap border border-[#CBD5E1] px-2 py-1.5 text-center font-mono font-bold" style={{ color: ACCENT }}>
+                    {numberValue(row.percentage).toFixed(2)}%
+                  </td>
+                  <td className="whitespace-nowrap border border-[#CBD5E1] px-2 py-1.5 text-center font-mono font-bold" style={{ color: ACCENT }}>
+                    {row.rank ? `#${row.rank}` : '-'}
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Footer */}
+      <div className="border-t border-[#CBD5E1] px-5 py-3">
+        <div className="flex items-end justify-between gap-4">
+          <div className="min-w-0 text-[10px] leading-relaxed text-[#64748B]">
+            <p>Published snapshot &bull; Version {data.publicationVersion} &bull; Issued {published}</p>
+            <p>
+              Notice board display: {data.className} &bull; {data.examinationName} &bull; {data.academicYearName} &nbsp;|&nbsp; Page {pageNumber} of {pageCount}
+            </p>
+          </div>
+          <div className="shrink-0 text-right">
+            <p className="mb-2 text-[10px] font-bold text-[#334155]">Principal / Authorised Officer</p>
+            <div className="ml-auto mb-1 h-px w-40 bg-[#64748B]" />
+            <p className="text-[9px] text-[#64748B]">Verify against the published result before display.</p>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
@@ -57,19 +255,8 @@ export function NoticeBoardResultModal({
   onOpenPdf,
 }: NoticeBoardResultModalProps) {
   const subjects = data?.tabulation.subjects ?? [];
-  const rows = data?.tabulation.rows ?? [];
-  const compact = subjects.length > 7;
-  const subjectLabel = (subject: { name: string; code?: string | null }) => {
-    const code = typeof subject.code === 'string' ? subject.code.trim() : '';
-    if (compact && code) return code.toUpperCase();
-    if (!compact) return subject.name;
-    const words = subject.name.trim().split(/\s+/).filter(Boolean);
-    if (words.length > 1) {
-      const initials = words.map((w) => w[0]).join('').toUpperCase();
-      if (initials.length >= 2 && initials.length <= 5) return initials;
-    }
-    return subject.name.slice(0, 4).toUpperCase();
-  };
+  const rows = sortRows(data?.tabulation.rows ?? []);
+  const pages = chunkRows(rows, rowsPerPage(subjects.length));
 
   return (
     <Modal
@@ -77,7 +264,7 @@ export function NoticeBoardResultModal({
       onClose={onClose}
       icon={<FileText className="h-5 w-5" />}
       title="Notice board result sheet"
-      description="A4 landscape pages generated from the published snapshot, with the school header repeated on every page."
+      description="A4 landscape layout preview, matching the generated PDF pages."
       size="xl"
       footer={
         <>
@@ -99,14 +286,14 @@ export function NoticeBoardResultModal({
       }
     >
       <div className="space-y-4">
-        {loading && <LoadingState label="Loading published result…" />}
+        {loading && <LoadingState label="Loading published result." />}
         {pdfBusy ? (
           <InlineProgress
             percent={pdfProgress}
             label={
               pdfProgress < 40
-                ? 'Preparing the school header and verification QR…'
-                : 'Building the A4 landscape pages…'
+                ? 'Preparing the school header and verification QR.'
+                : 'Building the A4 landscape pages.'
             }
           />
         ) : null}
@@ -120,93 +307,25 @@ export function NoticeBoardResultModal({
 
         {!loading && !error && data && (
           <>
-            <div className="grid gap-3 sm:grid-cols-4">
-              <ContextTile label="Selected class" value={data.className} />
-              <ContextTile label="Examination" value={data.examinationName} />
-              <ContextTile label="Academic year" value={data.academicYearName} />
-              <ContextTile label="Published version" value={`v${data.publicationVersion}`} />
-            </div>
-
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-bold text-[#0F172A]">Published snapshot</span>
               <Pill tone="info">{rows.length} students</Pill>
               <Pill tone="neutral">{subjects.length} subjects</Pill>
+              <Pill tone="neutral">{pages.length} page{pages.length === 1 ? '' : 's'}</Pill>
               <span className="text-[11px] text-[#64748B]">
                 Published {data.publishedDate?.slice(0, 10) ?? 'date not recorded'}
               </span>
             </div>
 
-            <div className="overflow-x-auto rounded-xl border border-[#E2E8F0] bg-white">
-              <table className="min-w-full border-collapse text-left text-xs">
-                <thead className="bg-[#0F766E] text-white">
-                  <tr>
-                    <th className="whitespace-nowrap px-3 py-2.5 font-bold">Roll</th>
-                    <th className="whitespace-nowrap px-3 py-2.5 font-bold">Student</th>
-                    {subjects.map((subject) => (
-                      <th
-                        key={subject.id}
-                        className={`whitespace-nowrap ${compact ? 'px-2 py-2 text-[11px]' : 'px-3 py-2.5'} text-center font-bold`}
-                        title={subject.name}
-                      >
-                        {subjectLabel(subject)}
-                      </th>
-                    ))}
-                    <th className="whitespace-nowrap px-3 py-2.5 text-center font-bold">Total</th>
-                    <th className="whitespace-nowrap px-3 py-2.5 text-center font-bold">%</th>
-                    <th className="whitespace-nowrap px-3 py-2.5 text-center font-bold">Rank</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#EEF2F6]">
-                  {rows.length === 0 ? (
-                    <tr>
-                      <td
-                        colSpan={subjects.length + 5}
-                        className="px-3 py-6 text-center text-sm text-[#64748B]"
-                      >
-                        No students in this published result.
-                      </td>
-                    </tr>
-                  ) : (
-                    rows.map((row) => (
-                      <tr key={row.studentId} className="hover:bg-[#F8FAFC]">
-                        <td className="whitespace-nowrap px-3 py-2.5 font-mono font-bold text-[#0F172A]">
-                          {row.rollNumber}
-                        </td>
-                        <td className="whitespace-nowrap px-3 py-2.5 font-semibold text-[#0F172A]">
-                          {row.studentName}
-                        </td>
-                        {subjects.map((subject) => {
-                          const mark = formatMark(row, subject.id);
-                          return (
-                            <td
-                              key={subject.id}
-                              className={`whitespace-nowrap ${compact ? 'px-2 py-2' : 'px-3 py-2.5'} text-center font-mono ${
-                                mark.absent
-                                  ? 'font-bold text-[#B91C1C]'
-                                  : mark.muted
-                                    ? 'text-[#94A3B8]'
-                                    : 'font-bold text-[#0F172A]'
-                              }`}
-                            >
-                              {mark.text}
-                            </td>
-                          );
-                        })}
-                        <td className="whitespace-nowrap px-3 py-2.5 text-center font-mono">
-                          <span className="font-bold text-[#0F172A]">{numberValue(row.totalObtained)}</span>
-                          <span className="text-[#94A3B8]">/{numberValue(row.totalFull)}</span>
-                        </td>
-                        <td className="whitespace-nowrap px-3 py-2.5 text-center font-mono font-bold text-[#0F766E]">
-                          {numberValue(row.percentage).toFixed(2)}%
-                        </td>
-                        <td className="whitespace-nowrap px-3 py-2.5 text-center font-mono font-bold text-[#0F766E]">
-                          {row.rank ? `#${row.rank}` : '-'}
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
+            <div className="space-y-4">
+              {pages.map((pageRows, index) => (
+                <PreviewPage
+                  key={`page-${index}`}
+                  data={data}
+                  rows={pageRows}
+                  pageNumber={index + 1}
+                  pageCount={pages.length}
+                />
+              ))}
             </div>
 
             <p className="text-[11px] leading-relaxed text-[#64748B]">

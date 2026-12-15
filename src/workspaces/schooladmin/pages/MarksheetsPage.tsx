@@ -13,6 +13,7 @@ import { TaskProgressLoader } from '../../../components/ui/TaskProgressLoader.js
 import { SCREEN_ACCENTS } from '../../../constants/nav.js';
 import { useActiveAcademicYear } from '../../../hooks/useAcademicYears.js';
 import type { NoticeBoardPdfData } from '../../../services/notice-board-pdf.service.js';
+import { cacheExamSubjectSequence } from '../../../utils/subject-sequence-cache.js';
 import type { MarksheetPdfData } from '../../../services/pdf/marksheet-pdf.service.js';
 import { classApi } from '../../../services/endpoints/academic.api.js';
 import { coScholasticApi } from '../../../services/endpoints/co-scholastic.api.js';
@@ -452,8 +453,28 @@ export function MarksheetsPage() {
           'No published result is available for this examination and class. Publish the result first.',
         );
       }
-      const tabulation = await resultsApi.tabulation(publication.id);
+      const tabulation = await resultsApi.tabulation(publication.id, undefined, classId);
       const schoolProfile = schoolProfileQuery.data ?? (await schoolApi.getProfile());
+      const schoolId = school?.id ?? (schoolProfile as { id?: string }).id ?? null;
+      const sequenceScope = { schoolId, examinationId: examId, classId };
+      // Trust server subject order (exam schedule / created-at). Refresh the local cache.
+      const serverSubjects = tabulation.subjects;
+      cacheExamSubjectSequence(sequenceScope, serverSubjects);
+      const sortedRows = [...tabulation.rows].sort((a, b) => {
+        const rollCompare = String(a.rollNumber ?? '').localeCompare(String(b.rollNumber ?? ''), undefined, {
+          numeric: true,
+          sensitivity: 'base',
+        });
+        if (rollCompare !== 0) return rollCompare;
+        return String(a.studentName ?? '').localeCompare(String(b.studentName ?? ''), undefined, {
+          sensitivity: 'base',
+        });
+      });
+      const normalizedTabulation = {
+        ...tabulation,
+        subjects: serverSubjects,
+        rows: sortedRows,
+      };
       setNoticeData({
         school: {
           ...schoolProfile,
@@ -464,7 +485,7 @@ export function MarksheetsPage() {
         className: publication.className ?? selectedClass?.name ?? '',
         publishedDate: publication.lastPublishedAt ?? publication.publishedAt ?? null,
         publicationVersion: tabulation.version || publication.currentVersion,
-        tabulation,
+        tabulation: normalizedTabulation,
       });
     } catch (error) {
       setNoticeError(error);
