@@ -460,10 +460,14 @@ export function MarksheetsPage() {
       // Trust server subject order (exam schedule / created-at). Refresh the local cache.
       const serverSubjects = tabulation.subjects;
       cacheExamSubjectSequence(sequenceScope, serverSubjects);
-      const allowedStudentIds = new Set(sheets.map((sheet) => sheet.studentId));
+      const rosterIds = (studentsQuery.data ?? []).map((student: any) => String(student.id ?? student.studentId ?? '')).filter(Boolean);
+      const panelStudentIds = new Set([
+        ...sheets.map((sheet) => sheet.studentId),
+        ...rosterIds,
+      ].filter(Boolean));
       const sortedRows = [...tabulation.rows]
         .filter((row) => !classId || !row.classId || row.classId === classId)
-        .filter((row) => allowedStudentIds.size === 0 || allowedStudentIds.has(row.studentId))
+        .filter((row) => panelStudentIds.size === 0 || panelStudentIds.has(row.studentId))
         .sort((a, b) => {
           const rollCompare = String(a.rollNumber ?? '').localeCompare(String(b.rollNumber ?? ''), undefined, {
             numeric: true,
