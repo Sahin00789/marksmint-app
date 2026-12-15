@@ -1,8 +1,11 @@
 // MarksMint installable-shell service worker.
-// Caches only public app-shell assets. API responses, tenant data and writes are
+// Caches only the public app shell. API responses, tenant data and writes are
 // never cached; they always go to the network.
 
-const CACHE_NAME = 'marksmint-shell-v1';
+// Hashed Vite assets are deliberately NOT cached. A cached index.html can
+// reference an old chunk hash, and serving a stale or missing chunk caused
+// "Failed to fetch dynamically imported module" after deploys.
+const CACHE_NAME = 'marksmint-shell-v2';
 const SHELL_ASSETS = [
   '/',
   '/index.html',
@@ -13,6 +16,12 @@ const SHELL_ASSETS = [
   '/icons/maskable-512.png',
   '/icons/apple-touch-icon.png',
 ];
+
+const HASHED_ASSET = /\.[0-9a-zA-Z_-]{8,}\.(js|mjs|css)$/;
+
+function isHashedAsset(url) {
+  return url.pathname.startsWith('/assets/') || HASHED_ASSET.test(url.pathname);
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -45,6 +54,13 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/')) return;
+
+  // Vite chunk names are content-hashed. Always go to the network so a new
+  // deploy can never serve a stale JS/CSS chunk to a freshly loaded page.
+  if (isHashedAsset(url)) {
+    event.respondWith(fetch(request));
+    return;
+  }
 
   if (request.mode === 'navigate') {
     event.respondWith(
