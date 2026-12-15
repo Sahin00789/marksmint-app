@@ -239,7 +239,7 @@ function SubjectPerformance({
       </div>
 
       {subjects.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-[#CBD5E1] bg-white px-4 py-5 text-center text-xs text-[#64748B]">
+        <div className="rounded-xl border border-solid border-[#CBD5E1] bg-white px-4 py-5 text-center text-xs text-[#64748B]">
           Subject-wise marks are not part of this publication.
         </div>
       ) : (

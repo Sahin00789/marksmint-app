@@ -1450,7 +1450,7 @@ const styles = StyleSheet.create({
   computerGeneratedNotice: {
     marginTop: 4,
     borderWidth: 0.8,
-    borderStyle: 'dashed',
+    borderStyle: 'solid',
     borderColor: '#94A3B8',
     borderRadius: 8,
     backgroundColor: '#F8FAFC',
