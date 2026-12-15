@@ -60,8 +60,8 @@ const CONTENT_HEIGHT = 595.28 - 24 - PAGE_PADDING_BOTTOM;
 // school has a motto, address and badges, so budget for the taller variant.
 // A too-small allowance lets @react-pdf push the final row onto an overflow
 // page that does not repeat the table heading - the "last student spilled off
-// the list" bug. Grouped FM/OM headers add an extra sub-row.
-const HEADER_ALLOWANCE = 196;
+// the list" bug. Grouped subject/evaluation and FM/OM headers add extra rows.
+const HEADER_ALLOWANCE = 210;
 const BASE_ROW_HEIGHT = 27;
 
 /** Taller main-table rows mean fewer students fit on one sheet. */
@@ -99,7 +99,8 @@ interface Column {
   compact?: boolean;
   kind?: 'group-fm' | 'group-om' | 'plain';
   groupKey?: string;
-  groupLabel?: string;
+  subjectKey?: string;
+  subjectLabel?: string;
 }
 
 const styles = StyleSheet.create({
@@ -292,49 +293,78 @@ function subjectHeader(subject: TabulationSheet['subjects'][number], compact: bo
   return subject.name.toUpperCase().slice(0, 4);
 }
 
-function evalShortLabel(type: string, label: string): string {
-  const upper = type.toUpperCase();
-  if (upper === 'WRITTEN') return 'WR';
-  if (upper === 'ORAL') return 'OR';
-  if (upper === 'THEORY') return 'TH';
-  if (upper === 'PRACTICAL') return 'PR';
-  if (upper === 'INTERNAL') return 'IN';
-  if (upper === 'TOTAL') return 'TOT';
-  if (upper === 'OTHER') return 'OT';
-  const clean = (label || type).trim();
-  return clean.length <= 4 ? clean.toUpperCase() : clean.slice(0, 3).toUpperCase();
-}
+const EVALUATION_LABELS: Record<string, string> = {
+  WRITTEN: 'Written',
+  ORAL: 'Oral',
+  THEORY: 'Theory',
+  PRACTICAL: 'Practical',
+  INTERNAL: 'Internal',
+  TOTAL: 'Total',
+  OTHER: 'Other',
+};
 
-function buildColumns(subjects: TabulationSheet['subjects']): Column[] {
+function buildColumns(
+  subjects: TabulationSheet['subjects'],
+  rows: TabulationRow[],
+): Column[] {
   const expanded: Array<{
     groupKey: string;
     groupLabel: string;
     subjectId: string;
+    subjectKey: string;
+    subjectLabel: string;
     evaluationType?: string;
   }> = [];
 
   for (const subject of subjects) {
-    const evalTypes = Array.isArray(subject.evaluationTypes) ? subject.evaluationTypes : [];
+    const subjectKey = `subject:${subject.id}`;
+    const subjectLabel = subjectHeader(subject, subjects.length > 7);
+    let evalTypes = Array.isArray(subject.evaluationTypes) ? subject.evaluationTypes : [];
+
+    // Older snapshots can have evaluation marks on the rows but no metadata on
+    // the subject. Recover the types from the rows so the sheet still shows the
+    // evaluation sub-columns.
+    if (evalTypes.length === 0) {
+      const seen = new Set<string>();
+      for (const row of rows) {
+        for (const evaluation of row.subjects[subject.id]?.evaluations ?? []) {
+          const type = String(evaluation.type ?? '').toUpperCase();
+          if (!type || seen.has(type)) continue;
+          seen.add(type);
+          evalTypes.push({
+            type,
+            label: EVALUATION_LABELS[type] ?? type,
+            fullMarks: evaluation.fullMarks,
+          });
+        }
+      }
+    }
+
     if (evalTypes.length > 0) {
       for (const evaluation of evalTypes) {
-        const evalLabel = evaluation.label || evaluation.type;
+        const type = String(evaluation.type ?? '').toUpperCase() || 'OTHER';
+        const evalLabel = evaluation.label || EVALUATION_LABELS[type] || type;
         expanded.push({
-          groupKey: `subject:${subject.id}:${evaluation.type}`,
-          groupLabel: `${subjectHeader(subject, true)} ${evalShortLabel(evaluation.type, evalLabel)}`,
+          groupKey: `${subjectKey}:${type}`,
+          groupLabel: evalLabel,
           subjectId: subject.id,
-          evaluationType: evaluation.type,
+          subjectKey,
+          subjectLabel,
+          evaluationType: type,
         });
       }
     } else {
       expanded.push({
-        groupKey: `subject:${subject.id}`,
-        groupLabel: subjectHeader(subject, subjects.length > 7),
+        groupKey: `${subjectKey}:TOTAL`,
+        groupLabel: 'TOTAL',
         subjectId: subject.id,
+        subjectKey,
+        subjectLabel,
       });
     }
   }
 
-  // Each subject/evaluation group renders as two sub-columns: FM and OM.
+  // Each evaluation renders as two sub-columns: F.M. and O.M.
   const groupCount = expanded.length;
   const compact = groupCount > 6;
   const roomy = groupCount <= 3;
@@ -358,7 +388,8 @@ function buildColumns(subjects: TabulationSheet['subjects']): Column[] {
       compact,
       kind: 'group-fm' as const,
       groupKey: group.groupKey,
-      groupLabel: group.groupLabel,
+      subjectKey: group.subjectKey,
+      subjectLabel: group.subjectLabel,
     },
     {
       key: `${group.groupKey}:om`,
@@ -370,7 +401,8 @@ function buildColumns(subjects: TabulationSheet['subjects']): Column[] {
       compact,
       kind: 'group-om' as const,
       groupKey: group.groupKey,
-      groupLabel: group.groupLabel,
+      subjectKey: group.subjectKey,
+      subjectLabel: group.subjectLabel,
     },
   ]);
 
@@ -514,27 +546,57 @@ function chunkRows(rows: TabulationRow[], size: number): TabulationRow[][] {
   return chunks;
 }
 
+interface EvaluationHeaderGroup {
+  key: string;
+  label: string;
+  columns: Column[];
+  width: number;
+}
+
+function evaluationLabelFromKey(groupKey: string): string {
+  const type = groupKey.split(':').pop()?.toUpperCase() ?? '';
+  return EVALUATION_LABELS[type] ?? (type || 'TOTAL');
+}
+
 type HeaderGroup =
   | { kind: 'plain'; column: Column }
-  | { kind: 'group'; key: string; label: string; columns: Column[]; width: number };
+  | {
+      kind: 'subject';
+      key: string;
+      label: string;
+      evaluations: EvaluationHeaderGroup[];
+      width: number;
+    };
 
 function buildHeaderGroups(columns: Column[]): HeaderGroup[] {
   const groups: HeaderGroup[] = [];
   for (const column of columns) {
-    if (column.groupKey && column.groupLabel) {
-      const last = groups[groups.length - 1];
-      if (last?.kind === 'group' && last.key === column.groupKey) {
-        last.columns.push(column);
-        last.width += column.width;
-      } else {
-        groups.push({
-          kind: 'group',
-          key: column.groupKey,
-          label: column.groupLabel,
-          columns: [column],
-          width: column.width,
-        });
+    if (column.subjectKey && column.subjectLabel && column.groupKey) {
+      let subjectGroup = groups[groups.length - 1];
+      if (subjectGroup?.kind !== 'subject' || subjectGroup.key !== column.subjectKey) {
+        subjectGroup = {
+          kind: 'subject',
+          key: column.subjectKey,
+          label: column.subjectLabel,
+          evaluations: [],
+          width: 0,
+        };
+        groups.push(subjectGroup);
       }
+
+      let evaluationGroup = subjectGroup.evaluations[subjectGroup.evaluations.length - 1];
+      if (!evaluationGroup || evaluationGroup.key !== column.groupKey) {
+        evaluationGroup = {
+          key: column.groupKey,
+          label: evaluationLabelFromKey(column.groupKey),
+          columns: [],
+          width: 0,
+        };
+        subjectGroup.evaluations.push(evaluationGroup);
+      }
+      evaluationGroup.columns.push(column);
+      evaluationGroup.width += column.width;
+      subjectGroup.width += column.width;
     } else {
       groups.push({ kind: 'plain', column });
     }
@@ -567,7 +629,7 @@ function NoticeBoardPage({
   const published = data.publishedDate ? String(data.publishedDate).slice(0, 10) : '-';
   const s = sheetStyles(rowScale);
   const headerGroups = buildHeaderGroups(columns);
-  const hasGroupedColumns = headerGroups.some((group) => group.kind === 'group');
+  const hasGroupedColumns = headerGroups.some((group) => group.kind === 'subject');
 
   return (
     <Page size="A4" orientation="landscape" style={s.page}>
@@ -593,7 +655,7 @@ function NoticeBoardPage({
         subtitleAsPill
       />
 
-      <View style={[s.tableHeader, hasGroupedColumns ? { minHeight: 40, alignItems: 'stretch' } : undefined]}>
+      <View style={[s.tableHeader, hasGroupedColumns ? { minHeight: 54, alignItems: 'stretch' } : undefined]}>
         {headerGroups.map((group) => {
           if (group.kind === 'plain') {
             const column = group.column;
@@ -634,33 +696,71 @@ function NoticeBoardPage({
             >
               <View
                 style={{
-                  minHeight: 20,
+                  minHeight: 18,
                   justifyContent: 'center',
                   alignItems: 'center',
                   paddingHorizontal: 2,
-                  paddingVertical: 2,
+                  paddingVertical: 1,
                   borderBottomColor: '#0B5F56',
-                  borderBottomWidth: 0.5,
+                  borderBottomWidth: 0.6,
                 }}
               >
-                <Text style={group.columns[0]?.compact ? s.headerTextCompact : s.headerText}>
-                  {clip(group.label, Math.max(4, Math.floor(group.width / (group.columns[0]?.compact ? 4 : 4.8))))}
+                <Text style={s.headerTextCompact}>
+                  {clip(
+                    group.label,
+                    Math.max(4, Math.floor(group.width / (group.evaluations.length > 2 ? 3.2 : 4.2))),
+                  )}
                 </Text>
               </View>
-              <View style={{ flexDirection: 'row', minHeight: 18 }}>
-                {group.columns.map((column, index) => (
+              <View style={{ flexDirection: 'row' }}>
+                {group.evaluations.map((evaluation, evaluationIndex) => (
                   <View
-                    key={column.key}
+                    key={evaluation.key}
                     style={{
-                      width: column.width,
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      paddingVertical: 2,
-                      borderRightColor: index < group.columns.length - 1 ? '#5FA8A0' : undefined,
-                      borderRightWidth: index < group.columns.length - 1 ? 0.4 : 0,
+                      width: evaluation.width,
+                      borderRightColor:
+                        evaluationIndex < group.evaluations.length - 1 ? '#5FA8A0' : undefined,
+                      borderRightWidth:
+                        evaluationIndex < group.evaluations.length - 1 ? 0.5 : 0,
                     }}
                   >
-                    <Text style={s.headerTextCompact}>{column.label}</Text>
+                    <View
+                      style={{
+                        minHeight: 18,
+                        justifyContent: 'center',
+                        alignItems: 'center',
+                        paddingHorizontal: 1,
+                        paddingVertical: 1,
+                        borderBottomColor: '#5FA8A0',
+                        borderBottomWidth: 0.4,
+                      }}
+                    >
+                      <Text style={s.headerTextCompact}>
+                        {clip(
+                          evaluation.label,
+                          Math.max(3, Math.floor(evaluation.width / (evaluation.columns[0]?.compact ? 3.2 : 4))),
+                        )}
+                      </Text>
+                    </View>
+                    <View style={{ flexDirection: 'row', minHeight: 18 }}>
+                      {evaluation.columns.map((column, index) => (
+                        <View
+                          key={column.key}
+                          style={{
+                            width: column.width,
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            paddingVertical: 1,
+                            borderRightColor:
+                              index < evaluation.columns.length - 1 ? '#5FA8A0' : undefined,
+                            borderRightWidth:
+                              index < evaluation.columns.length - 1 ? 0.4 : 0,
+                          }}
+                        >
+                          <Text style={s.headerTextCompact}>{column.label}</Text>
+                        </View>
+                      ))}
+                    </View>
                   </View>
                 ))}
               </View>
@@ -723,8 +823,7 @@ function NoticeBoardDocument({
   qrDataUrl?: string;
   fullBrandLogoDataUrl?: string;
 }) {
-  const columns = buildColumns(data.tabulation.subjects);
-  // One examination, no per-subject evaluation columns on a notice board.
+  const columns = buildColumns(data.tabulation.subjects, data.tabulation.rows);
   const { scale } = printDensity(data.tabulation.subjects.length, 0, 1);
   const rowScale = layoutScale(scale, data.tabulation.subjects.length, 8);
   const rowsPerPage = rowsPerPageFor(rowScale);
