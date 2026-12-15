@@ -59,9 +59,9 @@ const CONTENT_HEIGHT = 595.28 - 24 - PAGE_PADDING_BOTTOM;
 // Brand header + title band + table heading. The brand band grows when the
 // school has a motto, address and badges, so budget for the taller variant.
 // A too-small allowance lets @react-pdf push the final row onto an overflow
-// page that does not repeat the table heading — the "last student spilled off
-// the list" bug.
-const HEADER_ALLOWANCE = 182;
+// page that does not repeat the table heading - the "last student spilled off
+// the list" bug. Grouped FM/OM headers add an extra sub-row.
+const HEADER_ALLOWANCE = 196;
 const BASE_ROW_HEIGHT = 27;
 
 /** Taller main-table rows mean fewer students fit on one sheet. */
@@ -97,6 +97,9 @@ interface Column {
   subjectId?: string;
   evaluationType?: string;
   compact?: boolean;
+  kind?: 'group-fm' | 'group-om' | 'plain';
+  groupKey?: string;
+  groupLabel?: string;
 }
 
 const styles = StyleSheet.create({
@@ -304,66 +307,80 @@ function evalShortLabel(type: string, label: string): string {
 
 function buildColumns(subjects: TabulationSheet['subjects']): Column[] {
   const expanded: Array<{
-    key: string;
-    label: string;
-    subLabel?: string;
+    groupKey: string;
+    groupLabel: string;
     subjectId: string;
     evaluationType?: string;
   }> = [];
 
   for (const subject of subjects) {
     const evalTypes = Array.isArray(subject.evaluationTypes) ? subject.evaluationTypes : [];
-    const fullMarks = toNumber(subject.fullMarks);
-    if (evalTypes.length > 1) {
+    if (evalTypes.length > 0) {
       for (const evaluation of evalTypes) {
         const evalLabel = evaluation.label || evaluation.type;
         expanded.push({
-          key: `subject:${subject.id}:${evaluation.type}`,
-          label: `${subjectHeader(subject, true)} ${evalShortLabel(evaluation.type, evalLabel)}`,
-          subLabel: `FM ${toNumber(evaluation.fullMarks)}`,
+          groupKey: `subject:${subject.id}:${evaluation.type}`,
+          groupLabel: `${subjectHeader(subject, true)} ${evalShortLabel(evaluation.type, evalLabel)}`,
           subjectId: subject.id,
           evaluationType: evaluation.type,
         });
       }
     } else {
       expanded.push({
-        key: `subject:${subject.id}`,
-        label: subjectHeader(subject, subjects.length > 7),
-        subLabel: fullMarks > 0 ? `FM ${fullMarks}` : undefined,
+        groupKey: `subject:${subject.id}`,
+        groupLabel: subjectHeader(subject, subjects.length > 7),
         subjectId: subject.id,
       });
     }
   }
 
-  const compact = expanded.length > 7;
-  const roomy = expanded.length <= 4;
-  const rollWidth = compact ? 48 : roomy ? 62 : 56;
-  // With few subjects the freed horizontal space belongs to the student name
-  // and the subject columns, not to empty margins.
-  const nameWidth = compact ? 132 : roomy ? 178 : 150;
-  const totalWidth = compact ? 68 : 76;
-  const percentWidth = compact ? 58 : 64;
-  const rankWidth = compact ? 46 : 52;
+  // Each subject/evaluation group renders as two sub-columns: FM and OM.
+  const groupCount = expanded.length;
+  const compact = groupCount > 6;
+  const roomy = groupCount <= 3;
+  const rollWidth = compact ? 44 : roomy ? 60 : 52;
+  const nameWidth = compact ? 120 : roomy ? 170 : 140;
+  const totalWidth = compact ? 62 : 72;
+  const percentWidth = compact ? 52 : 60;
+  const rankWidth = compact ? 42 : 48;
   const fixedWidth = rollWidth + nameWidth + totalWidth + percentWidth + rankWidth;
-  const subjectWidth =
-    expanded.length > 0 ? (CONTENT_WIDTH - fixedWidth) / expanded.length : 0;
+  const groupWidth = groupCount > 0 ? (CONTENT_WIDTH - fixedWidth) / groupCount : 0;
+  const subWidth = groupWidth / 2;
+
+  const subjectColumns: Column[] = expanded.flatMap((group) => [
+    {
+      key: `${group.groupKey}:fm`,
+      label: 'F.M.',
+      width: subWidth,
+      align: 'center' as const,
+      subjectId: group.subjectId,
+      evaluationType: group.evaluationType,
+      compact,
+      kind: 'group-fm' as const,
+      groupKey: group.groupKey,
+      groupLabel: group.groupLabel,
+    },
+    {
+      key: `${group.groupKey}:om`,
+      label: 'O.M.',
+      width: subWidth,
+      align: 'center' as const,
+      subjectId: group.subjectId,
+      evaluationType: group.evaluationType,
+      compact,
+      kind: 'group-om' as const,
+      groupKey: group.groupKey,
+      groupLabel: group.groupLabel,
+    },
+  ]);
 
   return [
-    { key: 'roll', label: 'ROLL', width: rollWidth, align: 'center', compact },
-    { key: 'name', label: 'STUDENT NAME', width: nameWidth, align: 'left', compact },
-    ...expanded.map((column) => ({
-      key: column.key,
-      label: column.label,
-      subLabel: column.subLabel,
-      width: subjectWidth,
-      align: 'center' as const,
-      subjectId: column.subjectId,
-      evaluationType: column.evaluationType,
-      compact,
-    })),
-    { key: 'total', label: 'TOTAL', width: totalWidth, align: 'center', compact },
-    { key: 'percent', label: '%', width: percentWidth, align: 'center', compact },
-    { key: 'rank', label: 'RANK', width: rankWidth, align: 'center', compact },
+    { key: 'roll', label: 'ROLL', width: rollWidth, align: 'center', compact, kind: 'plain' },
+    { key: 'name', label: 'STUDENT NAME', width: nameWidth, align: 'left', compact, kind: 'plain' },
+    ...subjectColumns,
+    { key: 'total', label: 'TOTAL', width: totalWidth, align: 'center', compact, kind: 'plain' },
+    { key: 'percent', label: '%', width: percentWidth, align: 'center', compact, kind: 'plain' },
+    { key: 'rank', label: 'RANK', width: rankWidth, align: 'center', compact, kind: 'plain' },
   ];
 }
 
@@ -394,12 +411,28 @@ function formatEvaluationMark(
 
 function cellContent(row: TabulationRow, column: Column, s: NoticeStyles): ReactNode {
   if (column.subjectId) {
-    const mark = column.evaluationType
+    const mark = row.subjects[column.subjectId];
+    if (column.kind === 'group-fm') {
+      if (!mark) return <Text style={s.fullMarksText}>-</Text>;
+      if (column.evaluationType) {
+        const evaluation = (mark.evaluations ?? []).find(
+          (entry) => entry.type === column.evaluationType,
+        );
+        return (
+          <Text style={s.fullMarksText}>
+            {evaluation ? String(toNumber(evaluation.fullMarks)) : '-'}
+          </Text>
+        );
+      }
+      return <Text style={s.fullMarksText}>{String(toNumber(mark.fullMarks))}</Text>;
+    }
+
+    const om = column.evaluationType
       ? formatEvaluationMark(row, column.subjectId, column.evaluationType)
       : formatMark(row, column.subjectId);
-    if (mark.absent) return <Text style={s.absentText}>{mark.text}</Text>;
-    if (mark.muted) return <Text style={s.fullMarksText}>{mark.text}</Text>;
-    return <Text style={s.obtainedText}>{mark.text}</Text>;
+    if (om.absent) return <Text style={s.absentText}>{om.text}</Text>;
+    if (om.muted) return <Text style={s.fullMarksText}>{om.text}</Text>;
+    return <Text style={s.obtainedText}>{om.text}</Text>;
   }
 
   switch (column.key) {
@@ -473,6 +506,34 @@ function chunkRows(rows: TabulationRow[], size: number): TabulationRow[][] {
   return chunks;
 }
 
+type HeaderGroup =
+  | { kind: 'plain'; column: Column }
+  | { kind: 'group'; key: string; label: string; columns: Column[]; width: number };
+
+function buildHeaderGroups(columns: Column[]): HeaderGroup[] {
+  const groups: HeaderGroup[] = [];
+  for (const column of columns) {
+    if (column.groupKey && column.groupLabel) {
+      const last = groups[groups.length - 1];
+      if (last?.kind === 'group' && last.key === column.groupKey) {
+        last.columns.push(column);
+        last.width += column.width;
+      } else {
+        groups.push({
+          kind: 'group',
+          key: column.groupKey,
+          label: column.groupLabel,
+          columns: [column],
+          width: column.width,
+        });
+      }
+    } else {
+      groups.push({ kind: 'plain', column });
+    }
+  }
+  return groups;
+}
+
 function NoticeBoardPage({
   data,
   columns,
@@ -497,6 +558,8 @@ function NoticeBoardPage({
   const school = toDocumentSchool(data.school);
   const published = data.publishedDate ? String(data.publishedDate).slice(0, 10) : '-';
   const s = sheetStyles(rowScale);
+  const headerGroups = buildHeaderGroups(columns);
+  const hasGroupedColumns = headerGroups.some((group) => group.kind === 'group');
 
   return (
     <Page size="A4" orientation="landscape" style={s.page}>
@@ -522,12 +585,79 @@ function NoticeBoardPage({
         subtitleAsPill
       />
 
-      <View style={s.tableHeader}>
-        {columns.map((column) => (
-          <TableCell key={column.key} column={column} header s={s}>
-            {clip(column.label, Math.max(4, Math.floor(column.width / (column.compact ? 4.2 : 5.2))))}
-          </TableCell>
-        ))}
+      <View style={[s.tableHeader, hasGroupedColumns ? { minHeight: 40, alignItems: 'stretch' } : undefined]}>
+        {headerGroups.map((group) => {
+          if (group.kind === 'plain') {
+            const column = group.column;
+            return (
+              <View
+                key={column.key}
+                style={[
+                  s.cell,
+                  s.headerCell,
+                  {
+                    width: column.width,
+                    alignItems:
+                      column.align === 'left'
+                        ? 'flex-start'
+                        : column.align === 'right'
+                          ? 'flex-end'
+                          : 'center',
+                    justifyContent: 'center',
+                    paddingHorizontal: column.compact ? 3 : 5,
+                  },
+                ]}
+              >
+                <Text style={column.compact ? s.headerTextCompact : s.headerText}>
+                  {clip(column.label, Math.max(4, Math.floor(column.width / (column.compact ? 4.2 : 5.2))))}
+                </Text>
+              </View>
+            );
+          }
+
+          return (
+            <View
+              key={group.key}
+              style={[
+                s.headerCell,
+                { width: group.width, borderRightColor: ACCENT, borderRightWidth: 0.5 },
+              ]}
+            >
+              <View
+                style={{
+                  minHeight: 20,
+                  justifyContent: 'center',
+                  alignItems: 'center',
+                  paddingHorizontal: 2,
+                  paddingVertical: 2,
+                  borderBottomColor: '#0B5F56',
+                  borderBottomWidth: 0.5,
+                }}
+              >
+                <Text style={group.columns[0]?.compact ? s.headerTextCompact : s.headerText}>
+                  {clip(group.label, Math.max(4, Math.floor(group.width / (group.columns[0]?.compact ? 4 : 4.8))))}
+                </Text>
+              </View>
+              <View style={{ flexDirection: 'row', minHeight: 18 }}>
+                {group.columns.map((column, index) => (
+                  <View
+                    key={column.key}
+                    style={{
+                      width: column.width,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      paddingVertical: 2,
+                      borderRightColor: index < group.columns.length - 1 ? '#0B5F56' : undefined,
+                      borderRightWidth: index < group.columns.length - 1 ? 0.5 : 0,
+                    }}
+                  >
+                    <Text style={s.headerTextCompact}>{column.label}</Text>
+                  </View>
+                ))}
+              </View>
+            </View>
+          );
+        })}
       </View>
 
       {rows.length === 0 ? (

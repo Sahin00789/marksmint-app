@@ -249,12 +249,9 @@ function MarksheetPage({ data, assets }: { data: MarksheetPdfData; assets: Docum
     };
   });
 
-  // When every exam has only WRITTEN evaluation, the label and FM/OM sub-columns
-  // add no information — show a single mark column per exam instead.
-  const singleWrittenOnly =
-    data.scope === 'OVERALL' &&
-    examGroups.length > 0 &&
-    examGroups.every((group) => group.evaluations.length === 1 && group.evaluations[0] === 'WRITTEN');
+  // Always show evaluation type + FM/OM sub-columns for overall marksheets so
+  // each evaluation's full marks and obtained marks are explicit.
+  const singleWrittenOnly = false;
 
   // Short records (few subjects / evaluations / exams) get larger type and
   // roomier rows so the A4 sheet is used well instead of leaving large gaps.
