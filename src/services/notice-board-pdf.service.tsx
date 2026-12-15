@@ -289,9 +289,54 @@ function subjectHeader(subject: TabulationSheet['subjects'][number], compact: bo
   return subject.name.toUpperCase().slice(0, 4);
 }
 
+function evalShortLabel(type: string, label: string): string {
+  const upper = type.toUpperCase();
+  if (upper === 'WRITTEN') return 'WR';
+  if (upper === 'ORAL') return 'OR';
+  if (upper === 'THEORY') return 'TH';
+  if (upper === 'PRACTICAL') return 'PR';
+  if (upper === 'INTERNAL') return 'IN';
+  if (upper === 'TOTAL') return 'TOT';
+  if (upper === 'OTHER') return 'OT';
+  const clean = (label || type).trim();
+  return clean.length <= 4 ? clean.toUpperCase() : clean.slice(0, 3).toUpperCase();
+}
+
 function buildColumns(subjects: TabulationSheet['subjects']): Column[] {
-  const compact = subjects.length > 7;
-  const roomy = subjects.length <= 4;
+  const expanded: Array<{
+    key: string;
+    label: string;
+    subLabel?: string;
+    subjectId: string;
+    evaluationType?: string;
+  }> = [];
+
+  for (const subject of subjects) {
+    const evalTypes = Array.isArray(subject.evaluationTypes) ? subject.evaluationTypes : [];
+    const fullMarks = toNumber(subject.fullMarks);
+    if (evalTypes.length > 1) {
+      for (const evaluation of evalTypes) {
+        const evalLabel = evaluation.label || evaluation.type;
+        expanded.push({
+          key: `subject:${subject.id}:${evaluation.type}`,
+          label: `${subjectHeader(subject, true)} ${evalShortLabel(evaluation.type, evalLabel)}`,
+          subLabel: `FM ${toNumber(evaluation.fullMarks)}`,
+          subjectId: subject.id,
+          evaluationType: evaluation.type,
+        });
+      }
+    } else {
+      expanded.push({
+        key: `subject:${subject.id}`,
+        label: subjectHeader(subject, subjects.length > 7),
+        subLabel: fullMarks > 0 ? `FM ${fullMarks}` : undefined,
+        subjectId: subject.id,
+      });
+    }
+  }
+
+  const compact = expanded.length > 7;
+  const roomy = expanded.length <= 4;
   const rollWidth = compact ? 48 : roomy ? 62 : 56;
   // With few subjects the freed horizontal space belongs to the student name
   // and the subject columns, not to empty margins.
@@ -301,23 +346,21 @@ function buildColumns(subjects: TabulationSheet['subjects']): Column[] {
   const rankWidth = compact ? 46 : 52;
   const fixedWidth = rollWidth + nameWidth + totalWidth + percentWidth + rankWidth;
   const subjectWidth =
-    subjects.length > 0 ? (CONTENT_WIDTH - fixedWidth) / subjects.length : 0;
+    expanded.length > 0 ? (CONTENT_WIDTH - fixedWidth) / expanded.length : 0;
 
   return [
     { key: 'roll', label: 'ROLL', width: rollWidth, align: 'center', compact },
     { key: 'name', label: 'STUDENT NAME', width: nameWidth, align: 'left', compact },
-    ...subjects.map((subject) => {
-      const fullMarks = toNumber(subject.fullMarks);
-      return {
-        key: `subject:${subject.id}`,
-        label: subjectHeader(subject, compact),
-        subLabel: fullMarks > 0 ? `FM ${fullMarks}` : undefined,
-        width: subjectWidth,
-        align: 'center' as const,
-        subjectId: subject.id,
-        compact,
-      };
-    }),
+    ...expanded.map((column) => ({
+      key: column.key,
+      label: column.label,
+      subLabel: column.subLabel,
+      width: subjectWidth,
+      align: 'center' as const,
+      subjectId: column.subjectId,
+      evaluationType: column.evaluationType,
+      compact,
+    })),
     { key: 'total', label: 'TOTAL', width: totalWidth, align: 'center', compact },
     { key: 'percent', label: '%', width: percentWidth, align: 'center', compact },
     { key: 'rank', label: 'RANK', width: rankWidth, align: 'center', compact },
