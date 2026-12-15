@@ -470,13 +470,21 @@ function TableCell({
   const alignItems =
     column.align === 'left' ? 'flex-start' : column.align === 'right' ? 'flex-end' : 'center';
   const compact = Boolean(column.compact);
+  const isGroupFm = column.kind === 'group-fm';
+  const isGroupOm = column.kind === 'group-om';
 
   return (
     <View
       style={[
         s.cell,
         header ? s.headerCell : undefined,
-        { width: column.width, alignItems, paddingHorizontal: compact ? 3 : 5 },
+        isGroupFm
+          ? { borderRightColor: '#E2E8F0', borderRightWidth: 0.5 }
+          : undefined,
+        isGroupOm
+          ? { borderRightColor: '#64748B', borderRightWidth: 0.9 }
+          : undefined,
+        { width: column.width, alignItems, paddingHorizontal: compact ? 2 : 4 },
       ]}
     >
       {header ? (
@@ -618,10 +626,11 @@ function NoticeBoardPage({
           return (
             <View
               key={group.key}
-              style={[
-                s.headerCell,
-                { width: group.width, borderRightColor: ACCENT, borderRightWidth: 0.5 },
-              ]}
+              style={{
+                width: group.width,
+                borderRightColor: '#0B5F56',
+                borderRightWidth: 0.9,
+              }}
             >
               <View
                 style={{
@@ -647,8 +656,8 @@ function NoticeBoardPage({
                       alignItems: 'center',
                       justifyContent: 'center',
                       paddingVertical: 2,
-                      borderRightColor: index < group.columns.length - 1 ? '#0B5F56' : undefined,
-                      borderRightWidth: index < group.columns.length - 1 ? 0.5 : 0,
+                      borderRightColor: index < group.columns.length - 1 ? '#5FA8A0' : undefined,
+                      borderRightWidth: index < group.columns.length - 1 ? 0.4 : 0,
                     }}
                   >
                     <Text style={s.headerTextCompact}>{column.label}</Text>
