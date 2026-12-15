@@ -80,10 +80,13 @@ export const resultsApi = {
     ),
 
   /** Subject-wise rows from a published snapshot (current version unless specified). */
-  tabulation: (publicationId: string, versionId?: string) =>
+  tabulation: (publicationId: string, versionId?: string, classId?: string) =>
     unwrap<TabulationSheet>(
       apiClient.get(`/results/publications/${publicationId}/tabulation`, {
-        params: versionId ? { versionId } : {},
+        params: {
+          ...(versionId ? { versionId } : {}),
+          ...(classId ? { classId } : {}),
+        },
       }),
     ),
 
