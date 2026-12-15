@@ -25,10 +25,15 @@ import { schoolApi } from '../../../services/endpoints/school.api.js';
 import { studentApi } from '../../../services/endpoints/students.api.js';
 import { useAuthStore } from '../../../stores/auth.store.js';
 import { useSelectionStore } from '../../../stores/selection.store.js';
-import type { ExamSummary, PageEnvelope } from '../../../types/domain.js';
+import type { ExamResultPreview, ExamSummary, PageEnvelope } from '../../../types/domain.js';
+import type {
+  TabulationMarkEvaluation,
+  TabulationSubjectEvaluationType,
+} from '../../../types/results.js';
 import type { MarksheetScope, StudentMarksheet } from '../../../types/marksheets.js';
 import { buildStudentMarksheets } from '../../../utils/student-marksheets.js';
 import { notifyError, notifySuccess } from '../../../utils/toast.js';
+import { evaluationLabel } from '../utils/marks-ui.js';
 import { MarksheetCardPreview } from '../components/MarksheetCardPreview.js';
 import { NoticeBoardResultModal } from '../components/NoticeBoardResultModal.js';
 
@@ -58,6 +63,86 @@ async function fetchAllPages<T>(
     for (const page of rest) items.push(...page.data);
   }
   return items;
+}
+
+/** Published print previews carry evaluation marks even when older tabulation snapshots do not. */
+function collectPreviewEvaluations(previews: ExamResultPreview[]) {
+  const typesBySubject = new Map<string, TabulationSubjectEvaluationType[]>();
+  const marksByStudentSubject = new Map<string, TabulationMarkEvaluation[]>();
+
+  for (const preview of previews) {
+    for (const row of preview.rows ?? []) {
+      const studentId = String(row.studentId ?? '');
+      for (const subject of row.result?.subjects ?? []) {
+        const subjectId = String(subject.subjectId ?? '');
+        if (!subjectId || !Array.isArray(subject.evaluations)) continue;
+
+        const types = typesBySubject.get(subjectId) ?? [];
+        const seenTypes = new Set(types.map((entry) => entry.type));
+        const marks: TabulationMarkEvaluation[] = [];
+
+        for (const evaluation of subject.evaluations) {
+          const type = String(evaluation.type ?? '').toUpperCase();
+          if (!type) continue;
+          const fullMarks = Number(evaluation.fullMarks ?? 0);
+          if (!seenTypes.has(type)) {
+            seenTypes.add(type);
+            types.push({ type, label: evaluationLabel(type), fullMarks });
+          }
+          marks.push({ type, fullMarks, obtained: evaluation.obtained ?? null });
+        }
+
+        if (types.length > 0) typesBySubject.set(subjectId, types);
+        if (marks.length > 0 && studentId) {
+          marksByStudentSubject.set(`${studentId}:${subjectId}`, marks);
+        }
+      }
+    }
+  }
+
+  return { typesBySubject, marksByStudentSubject };
+}
+
+function mergeEvaluationTypes(
+  primary: TabulationSubjectEvaluationType[],
+  fallback: TabulationSubjectEvaluationType[],
+): TabulationSubjectEvaluationType[] {
+  const merged = new Map<string, TabulationSubjectEvaluationType>();
+  for (const entry of [...fallback, ...primary]) {
+    const type = String(entry?.type ?? '').toUpperCase();
+    if (!type || merged.has(type)) continue;
+    merged.set(type, {
+      ...entry,
+      type,
+      label: entry.label || evaluationLabel(type),
+      fullMarks: entry.fullMarks ?? 0,
+    });
+  }
+  return [...merged.values()];
+}
+
+function mergeMarkEvaluations(
+  primary: TabulationMarkEvaluation[],
+  fallback: TabulationMarkEvaluation[],
+): TabulationMarkEvaluation[] {
+  const merged = new Map<string, TabulationMarkEvaluation>();
+  for (const entry of [...fallback, ...primary]) {
+    const type = String(entry?.type ?? '').toUpperCase();
+    if (!type) continue;
+    const current = merged.get(type);
+    if (!current) {
+      merged.set(type, { ...entry, type, obtained: entry.obtained ?? null });
+      continue;
+    }
+    if (
+      (current.obtained === null || current.obtained === undefined) &&
+      entry.obtained !== null &&
+      entry.obtained !== undefined
+    ) {
+      merged.set(type, { ...current, obtained: entry.obtained });
+    }
+  }
+  return [...merged.values()];
 }
 
 function PrintContextTile({ label, value }: { label: string; value: string }) {
@@ -454,11 +539,29 @@ export function MarksheetsPage() {
         );
       }
       const tabulation = await resultsApi.tabulation(publication.id, undefined, classId);
+
+      // Older tabulation snapshots do not carry evaluation types. The published
+      // print preview does, so use it to recover the subject/evaluation columns.
+      let previews = previewsQuery.data ?? [];
+      if (previews.length === 0) {
+        try {
+          previews = [await marksheetsApi.printExam(examId, classId, activeYear.id)];
+        } catch {
+          previews = [];
+        }
+      }
+      const { typesBySubject, marksByStudentSubject } = collectPreviewEvaluations(previews);
+      const serverSubjects = tabulation.subjects.map((subject) => {
+        const existing = Array.isArray(subject.evaluationTypes) ? subject.evaluationTypes : [];
+        const derived = typesBySubject.get(subject.id) ?? [];
+        const evaluationTypes = mergeEvaluationTypes(existing, derived);
+        return evaluationTypes.length > 0 ? { ...subject, evaluationTypes } : subject;
+      });
+
       const schoolProfile = schoolProfileQuery.data ?? (await schoolApi.getProfile());
       const schoolId = school?.id ?? (schoolProfile as { id?: string }).id ?? null;
       const sequenceScope = { schoolId, examinationId: examId, classId };
       // Trust server subject order (exam schedule / created-at). Refresh the local cache.
-      const serverSubjects = tabulation.subjects;
       cacheExamSubjectSequence(sequenceScope, serverSubjects);
       const rosterIds = (studentsQuery.data ?? []).map((student: any) => String(student.id ?? student.studentId ?? '')).filter(Boolean);
       const panelStudentIds = new Set([
@@ -482,13 +585,26 @@ export function MarksheetsPage() {
       const usedSubjectIds = new Set<string>();
       for (const row of sortedRows) {
         for (const [subjectId, mark] of Object.entries(row.subjects ?? {})) {
-          const m = mark as { obtained?: number | string | null; outcome?: string | null } | undefined;
+          const m = mark as
+            | {
+                obtained?: number | string | null;
+                outcome?: string | null;
+                evaluations?: TabulationMarkEvaluation[];
+              }
+            | undefined;
           if (!m) continue;
           if (m.obtained !== null && m.obtained !== undefined && m.outcome !== 'NOT_ENTERED') {
             usedSubjectIds.add(subjectId);
             continue;
           }
           if (m.outcome === 'ABSENT' || m.outcome === 'EXEMPT') usedSubjectIds.add(subjectId);
+          if (
+            (m.evaluations ?? []).some(
+              (evaluation) => evaluation.obtained !== null && evaluation.obtained !== undefined,
+            )
+          ) {
+            usedSubjectIds.add(subjectId);
+          }
         }
       }
       const filteredSubjects = serverSubjects.filter((subject) => usedSubjectIds.has(subject.id));
@@ -512,15 +628,23 @@ export function MarksheetsPage() {
         }
         rankByStudentId.set(row.studentId, currentRank);
       });
-      const rankedRows = sortedRows.map((row) => ({
+      const rankedRows = sortedRows.map((row) => ({ ...row, rank: rankByStudentId.get(row.studentId) ?? row.rank ?? null }));
+      const enrichedRows = rankedRows.map((row) => ({
         ...row,
-        rank: rankByStudentId.get(row.studentId) ?? row.rank ?? null,
+        subjects: Object.fromEntries(
+          Object.entries(row.subjects ?? {}).map(([subjectId, mark]) => {
+            const existing = Array.isArray(mark.evaluations) ? mark.evaluations : [];
+            const derived = marksByStudentSubject.get(`${row.studentId}:${subjectId}`) ?? [];
+            const evaluations = mergeMarkEvaluations(existing, derived);
+            return [subjectId, evaluations.length > 0 ? { ...mark, evaluations } : mark];
+          }),
+        ),
       }));
 
       const normalizedTabulation = {
         ...tabulation,
         subjects: filteredSubjects.length > 0 ? filteredSubjects : serverSubjects,
-        rows: rankedRows,
+        rows: enrichedRows,
       };
       setNoticeData({
         school: {
