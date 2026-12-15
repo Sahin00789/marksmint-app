@@ -258,36 +258,45 @@ function SubjectPerformance({
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <h3 className="truncate text-sm font-bold text-[#0F172A]">{subject.name}</h3>
-                    <div className="mt-1.5">
-                      <StatusChip status={subject.status} />
-                    </div>
+                    {subject.status && subject.status.toUpperCase() !== 'PRESENT' && (
+                      <div className="mt-1.5">
+                        <StatusChip status={subject.status} />
+                      </div>
+                    )}
                   </div>
                   <GradeChip grade={subject.grade} />
                 </div>
 
                 <div className="mt-3 rounded-xl border border-teal-100 bg-gradient-to-br from-teal-50/70 to-white p-3">
                   {singleEvaluationExam ? (
-                    <div className="flex items-center gap-3">
-                      <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                        <span className="block h-2.5 min-w-0 flex-1 overflow-hidden rounded-full bg-white ring-1 ring-inset ring-slate-200/80">
-                          <span
-                            className={`block h-full rounded-full ${subjectTotalFill}`}
-                            style={{ width: `${subjectPercent}%` }}
-                          />
-                        </span>
-                        <span className="w-9 shrink-0 text-right text-[11px] font-bold text-[#7C3AED] tabular-nums">
-                          {Math.round(subjectPercent)}%
+                    <div>
+                      <span className="mb-2 block text-[10px] font-bold uppercase tracking-wide text-[#0F766E]">
+                        {formatEvaluationLabel(evaluationTypes[0] ?? singleEvaluation?.type ?? 'Total')}
+                      </span>
+                      <div className="flex items-center gap-3">
+                        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                          <span className="block h-2.5 min-w-0 flex-1 overflow-hidden rounded-full bg-white ring-1 ring-inset ring-slate-200/80">
+                            <span
+                              className={`block h-full rounded-full ${subjectTotalFill}`}
+                              style={{ width: `${subjectPercent}%` }}
+                            />
+                          </span>
+                          <span className="w-9 shrink-0 text-right text-[11px] font-bold text-[#7C3AED] tabular-nums">
+                            {Math.round(subjectPercent)}%
+                          </span>
+                        </div>
+                        <span className="shrink-0 text-lg font-bold tracking-tight text-[#0F172A] tabular-nums">
+                          {formatMark(subject.obtained, subject.fullMarks)}
                         </span>
                       </div>
-                      <span className="shrink-0 text-lg font-bold tracking-tight text-[#0F172A] tabular-nums">
-                        {formatMark(subject.obtained, subject.fullMarks)}
-                      </span>
                     </div>
                   ) : (
                     <>
                       <div className="flex items-baseline justify-between gap-3">
                         <span className="text-[10px] font-bold uppercase tracking-wide text-[#0F766E]">
-                          Subject total
+                          {evaluationTypes.length === 1
+                            ? formatEvaluationLabel(evaluationTypes[0])
+                            : 'Subject total'}
                         </span>
                         <span className="truncate text-lg font-bold tracking-tight text-[#0F172A] tabular-nums">
                           {formatMark(subject.obtained, subject.fullMarks)}
@@ -306,7 +315,7 @@ function SubjectPerformance({
                         </span>
                       </div>
 
-                      {singleEvaluation && !singleWrittenOnly ? (
+                      {singleEvaluation && !singleWrittenOnly && evaluationTypes.length !== 1 ? (
                         <span className="mt-1.5 flex w-fit max-w-full items-center gap-1 rounded-full border border-teal-200 bg-teal-50 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-[#0F766E]">
                           <span className="truncate">{formatEvaluationLabel(singleEvaluation.type)}</span>
                         </span>
