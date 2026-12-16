@@ -368,7 +368,7 @@ export const RegisterSchoolModal: React.FC<RegisterSchoolModalProps> = ({
 
   const handleClose = () => {
     if (isComplete) {
-      navigate('/schooladmin');
+      navigate('/schooladmin', { replace: true });
       return;
     }
     resetForm();
@@ -693,7 +693,7 @@ export const RegisterSchoolModal: React.FC<RegisterSchoolModalProps> = ({
   const footer = isComplete ? (
     <button
       type="button"
-      onClick={() => navigate('/schooladmin')}
+      onClick={() => navigate('/schooladmin', { replace: true })}
       className="group inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#0F766E] to-[#0D9488] px-5 text-sm font-semibold text-white shadow-[0_12px_24px_-14px_rgba(15,118,110,0.7)] transition-all hover:-translate-y-0.5 hover:shadow-[0_16px_30px_-14px_rgba(15,118,110,0.8)] active:translate-y-0 sm:w-auto"
     >
       Open workspace

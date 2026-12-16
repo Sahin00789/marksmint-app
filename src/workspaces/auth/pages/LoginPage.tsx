@@ -220,9 +220,9 @@ export const LoginPage: React.FC = () => {
       notifySuccess('Signed in successfully.');
 
       if (user.role === 'SCHOOL_ADMIN') {
-        navigate('/schooladmin');
+        navigate('/schooladmin', { replace: true });
       } else {
-        navigate('/teacher');
+        navigate('/teacher', { replace: true });
       }
     } catch (err: any) {
       notifyError(err, 'Could not verify sign-in code.');
@@ -239,7 +239,7 @@ export const LoginPage: React.FC = () => {
     ({ accessToken, csrfToken, user, school }: GoogleLoginResult) => {
       setAuth({ accessToken, csrfToken, user, school });
       notifySuccess('Signed in successfully.');
-      navigate(user.role === 'SCHOOL_ADMIN' ? '/schooladmin' : '/teacher');
+      navigate(user.role === 'SCHOOL_ADMIN' ? '/schooladmin' : '/teacher', { replace: true });
     },
     [setAuth, navigate],
   );

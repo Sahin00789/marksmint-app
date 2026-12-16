@@ -24,7 +24,7 @@ export const RegisterPage: React.FC = () => {
         className="pointer-events-none absolute -bottom-24 -right-20 h-[26rem] w-[26rem] rounded-full bg-emerald-200/30 blur-3xl"
       />
 
-      <RegisterSchoolModal open onClose={() => navigate('/auth/login')} />
+      <RegisterSchoolModal open onClose={() => navigate('/auth/login', { replace: true })} />
     </div>
   );
 };
