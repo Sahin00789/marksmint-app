@@ -178,7 +178,7 @@ function StudentSummaryCard({
             {sheet.outcome}
           </span>
         </div>
-        <span className="absolute bottom-3 left-4 inline-flex max-w-[86%] items-center gap-1.5 text-[10px] font-bold text-teal-50/90">
+        <span className="absolute bottom-3 left-[88px] right-4 inline-flex items-center gap-1.5 text-[10px] font-bold text-teal-50/90">
           <Award className="h-3 w-3 shrink-0" />
           <span className="truncate" title={examLabel}>
             {examLabel}

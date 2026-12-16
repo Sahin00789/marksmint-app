@@ -11,13 +11,7 @@ export function getHistoryIndex(): number {
   return typeof idx === 'number' ? idx : 0;
 }
 
-export function SecondaryScreenAdapter({
-  item,
-  fallbackPath,
-  useHistoryBack = true,
-  initialHistoryIndex = 0,
-  children,
-}: {
+type SecondaryScreenTopbarProps = {
   item: NavItemConfig;
   fallbackPath: string;
   useHistoryBack?: boolean;
@@ -26,8 +20,15 @@ export function SecondaryScreenAdapter({
    * pushed after this point are guaranteed to be inside the app.
    */
   initialHistoryIndex?: number;
-  children: ReactNode;
-}) {
+};
+
+/** Fixed mobile back header for secondary (management/profile) screens. */
+export function SecondaryScreenTopbar({
+  item,
+  fallbackPath,
+  useHistoryBack = true,
+  initialHistoryIndex = 0,
+}: SecondaryScreenTopbarProps) {
   const navigate = useNavigate();
   const Icon = item.icon;
 
@@ -45,27 +46,36 @@ export function SecondaryScreenAdapter({
   };
 
   return (
+    <header className="sticky top-0 z-20 flex flex-none items-center gap-2 border-b border-[#E2E8F0] bg-white px-3 py-2 shadow-xs lg:hidden">
+      <button
+        type="button"
+        onClick={goBack}
+        aria-label={`Back from ${item.label}`}
+        className="inline-flex h-8 w-8 flex-none items-center justify-center rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] text-[#536177] transition-colors hover:bg-[#F1F5F9] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F766E]"
+      >
+        <ArrowLeft size={16} />
+      </button>
+      <span
+        aria-hidden="true"
+        className="flex h-8 w-8 flex-none items-center justify-center rounded-lg"
+        style={{ backgroundColor: item.accent.soft, color: item.accent.solid }}
+      >
+        <Icon size={15} strokeWidth={2.4} />
+      </span>
+      <strong className="min-w-0 truncate text-[13px] font-bold tracking-tight text-[#0F172A]">
+        {item.label}
+      </strong>
+    </header>
+  );
+}
+
+export function SecondaryScreenAdapter({
+  children,
+  ...props
+}: SecondaryScreenTopbarProps & { children: ReactNode }) {
+  return (
     <div>
-      <header className="mb-3 flex items-center gap-2 rounded-lg border border-[#E2E8F0] bg-white px-2 py-1.5 shadow-xs lg:hidden">
-        <button
-          type="button"
-          onClick={goBack}
-          aria-label={`Back from ${item.label}`}
-          className="inline-flex h-8 w-8 flex-none items-center justify-center rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] text-[#536177] transition-colors hover:bg-[#F1F5F9] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F766E]"
-        >
-          <ArrowLeft size={16} />
-        </button>
-        <span
-          aria-hidden="true"
-          className="flex h-8 w-8 flex-none items-center justify-center rounded-lg"
-          style={{ backgroundColor: item.accent.soft, color: item.accent.solid }}
-        >
-          <Icon size={15} strokeWidth={2.4} />
-        </span>
-        <strong className="min-w-0 truncate text-[13px] font-bold tracking-tight text-[#0F172A]">
-          {item.label}
-        </strong>
-      </header>
+      <SecondaryScreenTopbar {...props} />
 
       <SuppressPageHeadingContext.Provider value>
         {children}

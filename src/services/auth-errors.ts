@@ -11,3 +11,10 @@ export function isDefinitiveSessionFailure(error: unknown): boolean {
   const code = (error.response.data as { error?: { code?: string } } | undefined)?.error?.code;
   return code === 'AUTH_SESSION_REVOKED' || code === 'AUTH_REQUIRED';
 }
+
+export function isCsrfInvalidError(error: unknown): boolean {
+  if (!axios.isAxiosError(error) || error.response?.status !== 403) return false;
+
+  const code = (error.response.data as { error?: { code?: string } } | undefined)?.error?.code;
+  return code === 'AUTH_CSRF_INVALID';
+}

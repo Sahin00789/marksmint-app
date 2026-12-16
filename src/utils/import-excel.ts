@@ -933,7 +933,16 @@ export type CoScholasticTemplateRow = {
 export function coScholasticTemplateTable(
   activities: Array<{ name: string }>,
   rows: CoScholasticTemplateRow[] = [],
+  context: { className?: string | null; academicYearName?: string | null } = {},
 ): ExcelSheetTable {
+  const className = context.className?.trim() || '';
+  const academicYear = context.academicYearName?.trim() || '';
+  const fileNameParts = [
+    'co-scholastic',
+    className ? safeFileNamePart(className) : null,
+    academicYear ? safeFileNamePart(academicYear) : null,
+  ].filter(Boolean);
+
   return {
     headers: ['Roll Number', 'Student Name', ...activities.map((activity) => activity.name)],
     rows: rows.map((row) => [
@@ -941,7 +950,7 @@ export function coScholasticTemplateTable(
       row.studentName,
       ...activities.map((activity) => row.grades[activity.name] ?? ''),
     ]),
-    fileName: 'co-scholastic-prefilled-import.xlsx',
+    fileName: `${fileNameParts.join('-')}.xlsx`,
     sheetName: 'Co-scholastic',
     instructions: [
       'Co-scholastic prefilled import sheet',

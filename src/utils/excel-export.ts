@@ -147,7 +147,8 @@ export function loadSingleMarksExcelSheet(
 export function loadCoScholasticExcelSheet(
   activities: Array<{ name: string }>,
   rows: CoScholasticTemplateRow[],
+  context: { className?: string | null; academicYearName?: string | null } = {},
 ): ExcelSheetData {
   const sorted = [...rows].sort((a, b) => compareRollNumbers(a.rollNumber, b.rollNumber));
-  return toSheetData(coScholasticTemplateTable(activities, sorted));
+  return toSheetData(coScholasticTemplateTable(activities, sorted, context));
 }

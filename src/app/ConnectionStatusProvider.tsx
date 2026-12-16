@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useConnectionStore } from '../stores/connection.store.js';
+import { useAuthStore } from '../stores/auth.store.js';
 import { invalidateLiveQueries } from '../services/cache/cache-policy.js';
 import { apiUrl } from '../config/api.js';
 
@@ -46,8 +47,14 @@ export const ConnectionStatusProvider: React.FC<{ children: React.ReactNode }> =
   children,
 }) => {
   const queryClient = useQueryClient();
+  // Wait for the session bootstrap before firing health checks and the
+  // WebSocket. Both are non-critical, and running them alongside the auth
+  // request makes the first load compete for bandwidth and connections.
+  const isInitialized = useAuthStore((state) => state.isInitialized);
 
   useEffect(() => {
+    if (!isInitialized) return;
+
     let disposed = false;
     let socket: WebSocket | null = null;
     let reconnectTimer: number | undefined;

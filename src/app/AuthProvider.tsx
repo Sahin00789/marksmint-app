@@ -3,6 +3,7 @@ import axios from 'axios';
 import { AppLoader } from '../components/ui/AppLoader.js';
 import { apiClient } from '../services/api-client.js';
 import { isDefinitiveSessionFailure } from '../services/auth-errors.js';
+import { withRefreshLock, yieldForAuthSync } from '../services/auth-sync.js';
 import { useAuthStore } from '../stores/auth.store.js';
 import { useConnectionStore } from '../stores/connection.store.js';
 import { getOrCreateDeviceId } from '../utils/device.js';
@@ -18,19 +19,45 @@ let sessionBootstrap: Promise<void> | null = null;
 function runBootstrap(): Promise<void> {
   return (async () => {
     try {
-      const response = await axios.post(
-        apiUrl('/auth/refresh/bootstrap'),
-        {},
-        {
-          withCredentials: true,
-          timeout: 15_000,
-          headers: { 'X-Device-Id': getOrCreateDeviceId() },
-        },
-      );
+      const needsMeFallback = await withRefreshLock(async () => {
+        await yieldForAuthSync();
+        const existing = useAuthStore.getState();
+        if (existing.isAuthenticated && existing.accessToken) {
+          return false;
+        }
 
-      const { accessToken, csrfToken } = response.data.data;
-      useAuthStore.getState().setTokens(accessToken, csrfToken);
+        const response = await axios.post(
+          apiUrl('/auth/refresh/bootstrap'),
+          {},
+          {
+            withCredentials: true,
+            timeout: 15_000,
+            headers: { 'X-Device-Id': getOrCreateDeviceId() },
+          },
+        );
 
+        const { accessToken, csrfToken, profile } = response.data.data;
+
+        // The server returns the profile with the bootstrap response, so a cold
+        // load no longer waits for a second authenticated round trip.
+        if (profile) {
+          useAuthStore.getState().setAuth({
+            accessToken,
+            csrfToken,
+            user: profile.user,
+            school: profile.school,
+          });
+          return false;
+        }
+
+        useAuthStore.getState().setTokens(accessToken, csrfToken);
+        return true;
+      });
+
+      if (!needsMeFallback) return;
+
+      const { accessToken, csrfToken } = useAuthStore.getState();
+      if (!accessToken || !csrfToken) return;
       const me = await apiClient.get('/auth/me', { timeout: 15_000 });
       useAuthStore.getState().setAuth({
         accessToken,

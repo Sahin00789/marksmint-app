@@ -448,6 +448,7 @@ export interface ExamSubjectConfig {
   assignedTeacherId: string | null;
   assignedTeacherName: string | null;
   displayOrder: number;
+  createdAt: string;
   status: ExamConfigStatus;
   evaluations: SubjectEvaluation[];
   schedule: { examDate: string; startTime: string; endTime: string } | null;

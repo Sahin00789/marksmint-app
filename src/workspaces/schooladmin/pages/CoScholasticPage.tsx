@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, CheckCircle2, Download, FileSpreadsheet, Sparkles, Upload, X } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Download, FileSpreadsheet, Pencil, Sparkles, Upload, X, Zap } from 'lucide-react';
 import { ClassSelectorCard } from '../../../components/academic/ClassSelectorCard.js';
 import { ExcelDownloadButton } from '../../../components/academic/ExcelDownloadButton.js';
 import { ExcelDownloadModal } from '../../../components/academic/ExcelDownloadModal.js';
@@ -82,6 +82,13 @@ export function CoScholasticPage() {
   const [parseLoading, setParseLoading] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [submitResult, setSubmitResult] = useState<CoScholasticImportResult | null>(null);
+  const [editingStudentId, setEditingStudentId] = useState<string | null>(null);
+  const [editGrades, setEditGrades] = useState<Partial<Record<string, CoScholasticGrade>>>({});
+  const [editError, setEditError] = useState<string | null>(null);
+  const [rapidOpen, setRapidOpen] = useState(false);
+  const [rapidGrades, setRapidGrades] = useState<Record<string, Partial<Record<string, CoScholasticGrade>>>>({});
+  const [rapidError, setRapidError] = useState<string | null>(null);
+  const [rapidResult, setRapidResult] = useState<CoScholasticImportResult | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const classesQuery = useQuery({
@@ -120,6 +127,149 @@ export function CoScholasticPage() {
     () => new Map(records.map((record) => [`${record.studentId}:${record.activityId}`, record])),
     [records],
   );
+
+  const editingStudent = useMemo(
+    () => students.find((student) => student.id === editingStudentId) ?? null,
+    [students, editingStudentId],
+  );
+
+  const saveStudentMutation = useMutation({
+    mutationFn: (payload: { student: StudentListItem; grades: Partial<Record<string, CoScholasticGrade>> }) => {
+      const grades = activities
+        .map((activity) => {
+          const grade = payload.grades[activity.activityId];
+          return grade ? { activityId: activity.activityId, grade } : null;
+        })
+        .filter((entry): entry is { activityId: string; grade: CoScholasticGrade } => entry !== null);
+
+      if (grades.length === 0) {
+        throw new Error('Select at least one grade before saving.');
+      }
+
+      return coScholasticApi.saveRecords(classId, {
+        academicYearId: yearId,
+        rows: [
+          {
+            sourceRow: 1,
+            rollNumber: payload.student.rollNumber ?? undefined,
+            studentName: payload.student.fullName,
+            grades,
+          },
+        ],
+      });
+    },
+    onSuccess: (result) => {
+      if (result.errors.length > 0) {
+        setEditError(result.errors[0]?.message ?? 'Some grades could not be saved.');
+        return;
+      }
+      void queryClient.invalidateQueries({ queryKey: ['co-scholastic-records'] });
+      setEditingStudentId(null);
+      setEditGrades({});
+      setEditError(null);
+    },
+    onError: (error) => {
+      setEditError(error instanceof Error ? error.message : 'The grades could not be saved.');
+    },
+  });
+
+  function openEditStudent(studentId: string) {
+    const nextGrades: Partial<Record<string, CoScholasticGrade>> = {};
+    for (const activity of activities) {
+      const grade = recordMap.get(`${studentId}:${activity.activityId}`)?.grade;
+      if (grade === 'A' || grade === 'B' || grade === 'C' || grade === 'D') {
+        nextGrades[activity.activityId] = grade;
+      }
+    }
+    setEditingStudentId(studentId);
+    setEditGrades(nextGrades);
+    setEditError(null);
+    saveStudentMutation.reset();
+  }
+
+  function closeEditStudent() {
+    setEditingStudentId(null);
+    setEditGrades({});
+    setEditError(null);
+    saveStudentMutation.reset();
+  }
+
+  const rapidSaveMutation = useMutation({
+    mutationFn: (gradesByStudent: Record<string, Partial<Record<string, CoScholasticGrade>>>) => {
+      const rows = students
+        .map((student, index) => {
+          const studentGrades = gradesByStudent[student.id] ?? {};
+          const grades = activities
+            .map((activity) => {
+              const grade = studentGrades[activity.activityId];
+              return grade ? { activityId: activity.activityId, grade } : null;
+            })
+            .filter((entry): entry is { activityId: string; grade: CoScholasticGrade } => entry !== null);
+          if (grades.length === 0) return null;
+          return {
+            sourceRow: index + 2,
+            rollNumber: student.rollNumber ?? undefined,
+            studentName: student.fullName,
+            grades,
+          };
+        })
+        .filter((row): row is NonNullable<typeof row> => row !== null);
+
+      if (rows.length === 0) {
+        throw new Error('Select at least one grade before saving.');
+      }
+
+      return coScholasticApi.saveRecords(classId, { academicYearId: yearId, rows });
+    },
+    onSuccess: (result) => {
+      setRapidResult(result);
+      if (result.errors.length === 0) {
+        void queryClient.invalidateQueries({ queryKey: ['co-scholastic-records'] });
+      } else {
+        // Some rows saved; still refresh to show what was persisted.
+        void queryClient.invalidateQueries({ queryKey: ['co-scholastic-records'] });
+      }
+    },
+    onError: (error) => {
+      setRapidError(error instanceof Error ? error.message : 'The grades could not be saved.');
+    },
+  });
+
+  function openRapidEntry() {
+    const next: Record<string, Partial<Record<string, CoScholasticGrade>>> = {};
+    for (const student of students) {
+      const grades: Partial<Record<string, CoScholasticGrade>> = {};
+      for (const activity of activities) {
+        const grade = recordMap.get(`${student.id}:${activity.activityId}`)?.grade;
+        if (grade === 'A' || grade === 'B' || grade === 'C' || grade === 'D') {
+          grades[activity.activityId] = grade;
+        }
+      }
+      next[student.id] = grades;
+    }
+    setRapidGrades(next);
+    setRapidError(null);
+    setRapidResult(null);
+    rapidSaveMutation.reset();
+    setRapidOpen(true);
+  }
+
+  function closeRapidEntry() {
+    setRapidOpen(false);
+    setRapidError(null);
+    setRapidResult(null);
+    rapidSaveMutation.reset();
+  }
+
+  function setRapidGrade(studentId: string, activityId: string, grade: CoScholasticGrade) {
+    setRapidGrades((current) => ({
+      ...current,
+      [studentId]: {
+        ...(current[studentId] ?? {}),
+        [activityId]: grade,
+      },
+    }));
+  }
 
   const parsedRows = useMemo(
     () => (parsed?.rows ?? []) as unknown as CoScholasticImportRow[],
@@ -216,6 +366,7 @@ export function CoScholasticPage() {
         studentName: student.fullName,
         grades: gradesByStudent.get(student.id) ?? {},
       })),
+      { className: selectedClass?.name, academicYearName: activeYear?.name },
     );
   }
 
@@ -236,6 +387,20 @@ export function CoScholasticPage() {
               disabledTitle="Select a class with co-curricular activities first"
               loadSheet={async () => buildExportSheet()}
             />
+            <Button
+              variant="outline"
+              onClick={openRapidEntry}
+              disabled={!canImport || students.length === 0}
+              title={
+                !canImport
+                  ? 'Select a class with co-curricular activities first'
+                  : students.length === 0
+                    ? 'No students in this class'
+                    : undefined
+              }
+            >
+              <Zap className="h-4 w-4" /> Rapid entry
+            </Button>
             <Button
               variant="outline"
               onClick={() => setImportOpen(true)}
@@ -324,12 +489,22 @@ export function CoScholasticPage() {
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#ede9fe] text-xs font-bold text-[#6d28d9]">
                   {initials(student.fullName)}
                 </span>
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-bold text-[#0F172A]">{student.fullName}</p>
                   <p className="text-[11px] text-[#64748B]">
                     {student.rollNumber ? `Roll ${student.rollNumber}` : 'No roll number'}
                   </p>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => openEditStudent(student.id)}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#475569] transition-colors hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700"
+                  aria-label={`Edit co-scholastic grades for ${student.fullName}`}
+                  title="Edit grades"
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                  Edit
+                </button>
               </div>
               <div className="mt-3 space-y-1.5">
                 {activities.map((activity) => {
@@ -603,6 +778,223 @@ export function CoScholasticPage() {
             </div>
           )}
 
+        </div>
+      </Modal>
+
+      <Modal
+        open={Boolean(editingStudent)}
+        onClose={closeEditStudent}
+        icon={<Pencil className="h-5 w-5" />}
+        title="Edit co-scholastic grades"
+        description={
+          editingStudent
+            ? `${editingStudent.fullName}${editingStudent.rollNumber ? ` · Roll ${editingStudent.rollNumber}` : ''}`
+            : undefined
+        }
+        size="md"
+        footer={
+          <>
+            <Button variant="outline" onClick={closeEditStudent}>
+              Cancel
+            </Button>
+            <Button
+              onClick={() => {
+                if (!editingStudent) return;
+                setEditError(null);
+                saveStudentMutation.mutate({ student: editingStudent, grades: editGrades });
+              }}
+              disabled={!editingStudent || saveStudentMutation.isPending}
+              loading={saveStudentMutation.isPending}
+            >
+              <CheckCircle2 className="h-4 w-4" />
+              {saveStudentMutation.isPending ? 'Saving…' : 'Save grades'}
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <p className="text-[11px] text-[#64748B]">
+            Select a grade for each activity. Grades are A, B, C or D and are saved for the selected
+            class and academic year.
+          </p>
+
+          <div className="space-y-2">
+            {activities.map((activity) => {
+              const selected = editGrades[activity.activityId];
+              return (
+                <div
+                  key={activity.id}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2.5"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-[#0F172A]">
+                      {activity.activityName}
+                    </p>
+                    <p className="text-[10px] uppercase tracking-wide text-[#94A3B8]">
+                      {selected ? `Selected: ${selected}` : 'No grade selected'}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    {(['A', 'B', 'C', 'D'] as const).map((grade) => {
+                      const isSelected = selected === grade;
+                      return (
+                        <button
+                          key={grade}
+                          type="button"
+                          onClick={() =>
+                            setEditGrades((current) => ({
+                              ...current,
+                              [activity.activityId]: grade,
+                            }))
+                          }
+                          className={`flex h-8 w-8 items-center justify-center rounded-lg border text-xs font-extrabold transition-colors ${
+                            isSelected
+                              ? GRADE_TONES[grade] + ' border-transparent ring-2 ring-violet-200'
+                              : 'border-[#CBD5E1] bg-white text-[#64748B] hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700'
+                          }`}
+                          aria-pressed={isSelected}
+                          aria-label={`Set ${activity.activityName} to ${grade}`}
+                        >
+                          {grade}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {editError && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-900">
+              {editError}
+            </div>
+          )}
+        </div>
+      </Modal>
+
+      <Modal
+        open={rapidOpen}
+        onClose={closeRapidEntry}
+        icon={<Zap className="h-5 w-5" />}
+        title="Rapid co-scholastic grade entry"
+        description={`Set grades for ${selectedClass?.name ?? 'the selected class'} students across all activities.`}
+        size="xl"
+        footer={
+          <>
+            <Button variant="outline" onClick={closeRapidEntry}>
+              Close
+            </Button>
+            <Button
+              onClick={() => {
+                setRapidError(null);
+                rapidSaveMutation.mutate(rapidGrades);
+              }}
+              disabled={rapidSaveMutation.isPending || students.length === 0}
+              loading={rapidSaveMutation.isPending}
+            >
+              <CheckCircle2 className="h-4 w-4" />
+              {rapidSaveMutation.isPending ? 'Saving…' : 'Save all grades'}
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-violet-100 bg-violet-50/70 px-3 py-2 text-[11px] text-violet-900">
+            <span className="font-bold">{students.length} students</span>
+            <span className="text-violet-700">{activities.length} activities</span>
+            <span className="ml-auto text-violet-700">Pick A, B, C or D for each student/activity</span>
+          </div>
+
+          {rapidError && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-900">
+              {rapidError}
+            </div>
+          )}
+
+          {rapidResult && (
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900">
+              <p className="font-bold">
+                Saved {rapidResult.created} new and {rapidResult.updated} updated grade
+                {rapidResult.created + rapidResult.updated === 1 ? '' : 's'}.
+              </p>
+              {rapidResult.errors.length > 0 && (
+                <div className="mt-1 text-amber-800">
+                  <p>{rapidResult.errors.length} row(s) were skipped:</p>
+                  <ul className="mt-1 max-h-24 list-inside list-disc overflow-y-auto text-[11px]">
+                    {rapidResult.errors.slice(0, 10).map((error, index) => (
+                      <li key={`${error.row}-${error.column}-${index}`}>
+                        Row {error.row}
+                        {error.column ? ` · ${error.column}` : ''}: {error.message}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          )}
+
+          <div className="overflow-hidden rounded-xl border border-[#E2E8F0]">
+            <div className="max-h-[60vh] overflow-auto">
+              <table className="min-w-full divide-y divide-[#E2E8F0] text-left">
+                <thead className="sticky top-0 z-10 bg-[#F8FAFC]">
+                  <tr>
+                    <th className="whitespace-nowrap px-3 py-2 text-[10px] font-bold uppercase tracking-wide text-[#64748B]">Roll no.</th>
+                    <th className="whitespace-nowrap px-3 py-2 text-[10px] font-bold uppercase tracking-wide text-[#64748B]">Student</th>
+                    {activities.map((activity) => (
+                      <th
+                        key={activity.id}
+                        className="whitespace-nowrap px-3 py-2 text-center text-[10px] font-bold uppercase tracking-wide text-[#64748B]"
+                      >
+                        {activity.activityName}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E2E8F0] bg-white">
+                  {students.map((student) => (
+                    <tr key={student.id} className="hover:bg-[#F8FAFC]">
+                      <td className="whitespace-nowrap px-3 py-2 text-[11px] text-[#64748B]">
+                        {student.rollNumber || '—'}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2 text-[11px] font-semibold text-[#334155]">
+                        {student.fullName}
+                      </td>
+                      {activities.map((activity) => {
+                        const selected = rapidGrades[student.id]?.[activity.activityId];
+                        return (
+                          <td key={activity.id} className="px-2 py-2">
+                            <div className="flex items-center justify-center gap-1">
+                              {(['A', 'B', 'C', 'D'] as const).map((grade) => {
+                                const isSelected = selected === grade;
+                                return (
+                                  <button
+                                    key={grade}
+                                    type="button"
+                                    onClick={() => setRapidGrade(student.id, activity.activityId, grade)}
+                                    className={`flex h-7 w-7 items-center justify-center rounded-md border text-[10px] font-extrabold transition-colors ${
+                                      isSelected
+                                        ? GRADE_TONES[grade] + ' border-transparent ring-2 ring-violet-200'
+                                        : 'border-[#CBD5E1] bg-white text-[#64748B] hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700'
+                                    }`}
+                                    aria-pressed={isSelected}
+                                    aria-label={`Set ${student.fullName} ${activity.activityName} to ${grade}`}
+                                    title={grade}
+                                  >
+                                    {grade}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
         </div>
       </Modal>
 

@@ -9,6 +9,7 @@ import type {
   PageEnvelope,
 } from '../../types/domain.js';
 import { unwrap, unwrapPage } from './envelope.js';
+import { orderMarksheetItems } from '../cache/subject-sequence-cache.js';
 
 export interface MarksheetListQuery {
   examinationId?: string;
@@ -39,7 +40,10 @@ export interface MarksImportInput {
 
 export const marksApi = {
   list: (params: MarksheetListQuery = {}) =>
-    unwrapPage<MarksheetListItem>(apiClient.get('/marks', { params })),
+    unwrapPage<MarksheetListItem>(apiClient.get('/marks', { params })).then((page) => ({
+      ...page,
+      data: orderMarksheetItems(page.data),
+    })),
   get: (id: string) => unwrap<MarksheetDetail>(apiClient.get(`/marks/${id}`)),
   setEntryWindow: (id: string, marksEntryEndAt: string | null) =>
     unwrap<MarksheetDetail>(apiClient.patch(`/marks/${id}/entry-window`, { marksEntryEndAt })),

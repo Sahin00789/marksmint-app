@@ -17,7 +17,8 @@ import { DesktopTopbar } from '../components/layout/DesktopTopbar.js';
 import { MobileTopbar } from '../components/layout/MobileTopbar.js';
 import { MobileBottomNav } from '../components/layout/MobileBottomNav.js';
 import { HamburgerMenu } from '../components/layout/HamburgerMenu.js';
-import { SecondaryScreenAdapter, getHistoryIndex } from '../components/layout/SecondaryScreenAdapter.js';
+import { SecondaryScreenTopbar, getHistoryIndex } from '../components/layout/SecondaryScreenAdapter.js';
+import { SuppressPageHeadingContext } from '../components/ui/PageHeader.js';
 import { AcademicYearSwitcherModal } from '../components/academic/AcademicYearSwitcherModal.js';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog.js';
 import { RouteLoader } from '../components/ui/AppLoader.js';
@@ -180,20 +181,29 @@ export const WorkspaceLayout: React.FC = () => {
             isSecondaryRoute ? 'pb-8' : 'pb-[calc(5.5rem+env(safe-area-inset-bottom))]'
           } lg:pb-8`}
         >
+          {/* Secondary screen back topbar (mobile only) — sticky inside the scroll area
+              so it stays pinned to the top while the page content scrolls. Negative
+              margins cancel the canvas padding so the header spans the full width. */}
+          {isSecondaryRoute && activeItem && (
+            <div className="sticky top-0 z-20 -mx-2 -mt-2 mb-2 sm:-mx-4 sm:-mt-4 sm:mb-4 md:-mx-5 md:-mt-5 md:mb-5 lg:hidden">
+              <SecondaryScreenTopbar
+                item={activeItem}
+                fallbackPath={secondaryFallbackPath}
+                initialHistoryIndex={initialHistoryIndex}
+              />
+            </div>
+          )}
+
           {/* Keep the route content mounted across navigations so the page does
               not unmount/remount (no exit gap, state and scroll stay put). The
               Suspense boundary lives here, inside the shell, so loading a lazy
               page never replaces the sidebar/topbar with a boot loader. */}
           <React.Suspense fallback={<RouteLoader label="Loading…" />}>
             <PageTransition>
-              {isSecondaryRoute && activeItem ? (
-                <SecondaryScreenAdapter
-                  item={activeItem}
-                  fallbackPath={secondaryFallbackPath}
-                  initialHistoryIndex={initialHistoryIndex}
-                >
+              {isSecondaryRoute ? (
+                <SuppressPageHeadingContext.Provider value>
                   {outlet}
-                </SecondaryScreenAdapter>
+                </SuppressPageHeadingContext.Provider>
               ) : (
                 outlet
               )}
