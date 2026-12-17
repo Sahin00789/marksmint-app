@@ -209,134 +209,71 @@ function WorkflowFlow({
   const total = rows.length;
   const counts = { DRAFTED: 0, SUBMITTED: 0, APPROVED: 0, RETURNED: 0 };
   for (const row of rows) counts[workflowStage(row.status)] += 1;
-  const drafted = counts.DRAFTED + counts.RETURNED;
-  const pct = (n: number) => (total === 0 ? 0 : Math.round((n / total) * 100));
 
-  const stages = [
-    {
-      key: 'DRAFTED',
-      label: 'Drafted',
-      count: drafted,
-      pct: pct(drafted),
-      color: 'bg-[#0EA5A6]',
-      track: 'bg-teal-100',
-      text: 'text-teal-700',
-      dot: 'bg-[#0EA5A6]',
-      note: 'multi-user',
-    },
-    {
-      key: 'SUBMITTED',
-      label: 'Submitted',
-      count: counts.SUBMITTED,
-      pct: pct(counts.SUBMITTED),
-      color: 'bg-amber-500',
-      track: 'bg-amber-100',
-      text: 'text-amber-700',
-      dot: 'bg-amber-500',
-      note: null,
-    },
-    {
-      key: 'APPROVED',
-      label: 'Approved',
-      count: counts.APPROVED,
-      pct: pct(counts.APPROVED),
-      color: 'bg-emerald-500',
-      track: 'bg-emerald-100',
-      text: 'text-emerald-700',
-      dot: 'bg-emerald-500',
-      note: null,
-    },
-  ] as const;
+  const current =
+    counts.RETURNED > 0
+      ? {
+          label: 'Returned for redraft',
+          detail: `${counts.RETURNED}/${total} evaluation${counts.RETURNED === 1 ? '' : 's'} returned`,
+          tone: 'text-rose-700 bg-rose-50 ring-rose-100',
+          dot: 'bg-rose-500',
+          next: 'Resubmit for approval',
+        }
+      : counts.APPROVED === total && total > 0
+        ? {
+            label: 'Approved',
+            detail: `${counts.APPROVED}/${total} evaluations approved`,
+            tone: 'text-emerald-700 bg-emerald-50 ring-emerald-100',
+            dot: 'bg-emerald-500',
+            next: 'No action needed',
+          }
+        : counts.SUBMITTED > 0
+          ? {
+              label: 'Submitted',
+              detail: `${counts.SUBMITTED}/${total} waiting for approval`,
+              tone: 'text-amber-700 bg-amber-50 ring-amber-100',
+              dot: 'bg-amber-500',
+              next: 'Approval',
+            }
+          : {
+              label: 'Drafted',
+              detail:
+                total === 0
+                  ? 'No evaluations yet'
+                  : `${counts.DRAFTED + counts.RETURNED}/${total} in draft`,
+              tone: 'text-teal-700 bg-teal-50 ring-teal-100',
+              dot: 'bg-teal-500',
+              next: 'Submit for approval',
+            };
+
+  const stepIndex =
+    current.label === 'Approved' ? 3 : current.label === 'Submitted' ? 2 : 1;
 
   return (
     <div className="rounded-lg border border-[#EEF2F7] bg-white px-2.5 py-2">
       <div className="flex items-center justify-between gap-2">
         <p className="text-[10px] font-bold uppercase tracking-wide text-[#94A3B8]">Workflow</p>
-        <div className="flex items-center gap-2 text-[10px] text-[#64748B]">
-          {counts.RETURNED > 0 && (
-            <span className="inline-flex items-center gap-1 font-semibold text-rose-600">
-              <span className="h-1.5 w-1.5 rounded-full bg-rose-500" />
-              {counts.RETURNED} returned
-            </span>
-          )}
-          <span className="font-medium">{total} eval{total === 1 ? '' : 's'}</span>
+        <p className="text-[10px] text-[#94A3B8]">Step {stepIndex}/3</p>
+      </div>
+
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <div className={`inline-flex min-w-0 items-center gap-2 rounded-lg px-2.5 py-1.5 ring-1 ${current.tone}`}>
+          <span className={`h-2 w-2 shrink-0 rounded-full ${current.dot}`} />
+          <div className="min-w-0">
+            <p className="text-[10px] font-semibold uppercase tracking-wide opacity-80">Current</p>
+            <p className="truncate text-[11px] font-bold">{current.label}</p>
+          </div>
+        </div>
+
+        <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[#94A3B8]" />
+
+        <div className="min-w-0">
+          <p className="text-[10px] font-semibold uppercase tracking-wide text-[#94A3B8]">Next step</p>
+          <p className="truncate text-[11px] font-semibold text-[#334155]">{current.next}</p>
         </div>
       </div>
 
-      <div className="mt-2 grid grid-cols-[minmax(0,1.2fr)_auto_minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-1.5">
-        <div className="min-w-0">
-          <div className="flex items-center gap-1.5">
-            <span className={`h-2 w-2 shrink-0 rounded-full ${stages[0].dot}`} />
-            <span className="truncate text-[10px] font-semibold text-[#475569]">{stages[0].label}</span>
-          </div>
-          <div className="mt-1.5 flex gap-0.5" aria-label="Draft branches">
-            {total === 0 ? (
-              <div className="h-2 w-full rounded-full bg-slate-100" />
-            ) : (
-              rows.map((row) => {
-                const stage = workflowStage(row.status);
-                const isDraftBranch = stage === 'DRAFTED' || stage === 'RETURNED';
-                return (
-                  <div
-                    key={row.key}
-                    title={`${stage === 'RETURNED' ? 'Returned/redraft' : stage === 'DRAFTED' ? 'Drafted' : stage.toLowerCase()}`}
-                    className={`h-2 min-w-0 flex-1 rounded-full ${
-                      stage === 'RETURNED'
-                        ? 'bg-rose-400'
-                        : isDraftBranch
-                          ? 'bg-[#14B8A6]'
-                          : 'bg-teal-100'
-                    }`}
-                  />
-                );
-              })
-            )}
-          </div>
-          <div className="mt-1 flex items-baseline justify-between gap-1">
-            <span className={`font-mono text-[10px] font-bold ${stages[0].text}`}>{stages[0].pct}%</span>
-            <span className="text-[10px] text-[#94A3B8]">{stages[0].count}/{total}</span>
-          </div>
-          <p className="mt-0.5 text-[9px] leading-tight text-[#94A3B8]">branch drafts before submit</p>
-        </div>
-
-        <div className="flex items-center self-center pt-3 text-[#CBD5E1]" aria-hidden="true">
-          <svg width="18" height="12" viewBox="0 0 18 12" fill="none" className="shrink-0">
-            <path d="M1 3H10M1 9H10M10 3C12 3 12 6 14 6M10 9C12 9 12 6 14 6M14 6H17" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
-          </svg>
-        </div>
-
-        <div className="min-w-0">
-          <div className="flex items-center gap-1.5">
-            <span className={`h-2 w-2 shrink-0 rounded-full ${stages[1].dot}`} />
-            <span className="truncate text-[10px] font-semibold text-[#475569]">{stages[1].label}</span>
-          </div>
-          <div className={`mt-1.5 h-2 w-full overflow-hidden rounded-full ${stages[1].track}`}>
-            <div className={`h-full rounded-full transition-all duration-500 ${stages[1].color}`} style={{ width: `${stages[1].pct}%` }} />
-          </div>
-          <div className="mt-1 flex items-baseline justify-between gap-1">
-            <span className={`font-mono text-[10px] font-bold ${stages[1].text}`}>{stages[1].pct}%</span>
-            <span className="text-[10px] text-[#94A3B8]">{stages[1].count}/{total}</span>
-          </div>
-        </div>
-
-        <div className="flex items-center self-center pt-3 text-[#CBD5E1]" aria-hidden="true">
-          <ArrowRight className="h-3.5 w-3.5" />
-        </div>
-
-        <div className="min-w-0">
-          <div className="flex items-center gap-1.5">
-            <span className={`h-2 w-2 shrink-0 rounded-full ${stages[2].dot}`} />
-            <span className="truncate text-[10px] font-semibold text-[#475569]">{stages[2].label}</span>
-          </div>
-          <div className={`mt-1.5 h-2 w-full overflow-hidden rounded-full ${stages[2].track}`}>
-            <div className={`h-full rounded-full transition-all duration-500 ${stages[2].color}`} style={{ width: `${stages[2].pct}%` }} />
-          </div>
-          <div className="mt-1 flex items-baseline justify-between gap-1">
-            <span className={`font-mono text-[10px] font-bold ${stages[2].text}`}>{stages[2].pct}%</span>
-            <span className="text-[10px] text-[#94A3B8]">{stages[2].count}/{total}</span>
-          </div>
-        </div>
-      </div>
+      <p className="mt-1.5 text-[10px] text-[#64748B]">{current.detail}</p>
     </div>
   );
 }
