@@ -106,34 +106,46 @@ export interface ExamCardProps {
 export function ExamCard({ exam, headerActions, footer, className = '' }: ExamCardProps) {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const statusStyle = STATUS_STYLES[exam.status];
-  const completionPct =
-    exam.marksheetCount === 0 ? 0 : (exam.verifiedCount / exam.marksheetCount) * 100;
   const setupDone = exam.classCount > 0 && exam.subjectCount > 0;
-  const approvalDone = exam.marksheetCount > 0 && exam.verifiedCount === exam.marksheetCount;
-  const approvalStarted = exam.marksheetCount > 0;
-  const published = exam.status === 'LOCKED';
+  const totalSubjects = exam.classes.reduce((sum, cls) => sum + cls.subjects.length, 0);
+  const assignedSubjects = exam.classes.reduce(
+    (sum, cls) => sum + cls.subjects.filter((subject) => Boolean(subject.assignedTeacherId)).length,
+    0,
+  );
+  const enabledEvalTypes = new Set(exam.evaluations.map((evaluation) => evaluation.type));
+  let scheduleTotal = 0;
+  let scheduleDone = 0;
+  for (const cls of exam.classes) {
+    for (const subject of cls.subjects) {
+      for (const evalType of enabledEvalTypes) {
+        scheduleTotal += 1;
+        const evaluation = subject.evaluations.find((item) => item.type === evalType);
+        if (evaluation?.examDate && evaluation.startTime && evaluation.endTime) {
+          scheduleDone += 1;
+        }
+      }
+    }
+  }
+  const scheduleComplete = scheduleTotal > 0 && scheduleDone === scheduleTotal;
+  const teachersComplete = totalSubjects > 0 && assignedSubjects === totalSubjects;
   const timelineSteps = [
     {
       label: 'Setup',
-      detail: setupDone ? `${exam.classCount} classes` : 'Pending',
+      detail: setupDone ? `${exam.classCount} classes · ${exam.subjectCount} subjects` : 'Pending',
       done: setupDone,
       current: !setupDone,
     },
     {
-      label: 'Approval',
-      detail: approvalDone
-        ? 'Complete'
-        : approvalStarted
-          ? `${exam.verifiedCount}/${exam.marksheetCount}`
-          : 'Not started',
-      done: approvalDone,
-      current: setupDone && !approvalDone,
+      label: 'Schedule',
+      detail: scheduleTotal === 0 ? 'No subjects' : `${scheduleDone}/${scheduleTotal} set`,
+      done: scheduleComplete,
+      current: setupDone && !scheduleComplete,
     },
     {
-      label: 'Published',
-      detail: published ? 'Locked' : 'Draft',
-      done: published,
-      current: approvalDone && !published,
+      label: 'Teachers',
+      detail: totalSubjects === 0 ? 'No subjects' : `${assignedSubjects}/${totalSubjects} assigned`,
+      done: teachersComplete,
+      current: setupDone && !teachersComplete,
     },
   ];
 
@@ -217,7 +229,7 @@ export function ExamCard({ exam, headerActions, footer, className = '' }: ExamCa
           <div className="mb-3 flex items-center justify-between gap-3">
             <p className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">Exam progress</p>
             <span className="text-[10px] font-semibold text-[#64748B]">
-              {approvalStarted ? `${Math.round(completionPct)}% approved` : 'Approval not started'}
+              {scheduleTotal > 0 ? `${scheduleDone}/${scheduleTotal} scheduled` : 'No schedule'}
             </span>
           </div>
 
@@ -256,10 +268,13 @@ export function ExamCard({ exam, headerActions, footer, className = '' }: ExamCa
           </div>
 
           <div className="mt-3">
-            <div className="h-1.5 overflow-hidden rounded-full bg-[#EDE9FE]" aria-label={`Marks approval ${Math.round(completionPct)} percent`}>
+            <div
+              className="h-1.5 overflow-hidden rounded-full bg-[#EDE9FE]"
+              aria-label={`Schedule completion ${scheduleTotal === 0 ? 0 : Math.round((scheduleDone / scheduleTotal) * 100)} percent`}
+            >
               <div
                 className={`h-full rounded-full bg-gradient-to-r ${statusStyle.progress} transition-all duration-500`}
-                style={{ width: `${completionPct}%` }}
+                style={{ width: `${scheduleTotal === 0 ? 0 : (scheduleDone / scheduleTotal) * 100}%` }}
               />
             </div>
           </div>
