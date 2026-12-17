@@ -126,49 +126,33 @@ export function ExamCard({ exam, headerActions, footer, className = '' }: ExamCa
       }
     }
   }
-  const scheduleComplete = scheduleTotal > 0 && scheduleDone === scheduleTotal;
-  const teachersComplete = totalSubjects > 0 && assignedSubjects === totalSubjects;
+  const schedulePct = scheduleTotal === 0 ? 0 : Math.round((scheduleDone / scheduleTotal) * 100);
+  const teachersPct = totalSubjects === 0 ? 0 : Math.round((assignedSubjects / totalSubjects) * 100);
   const marksDone = exam.marksheetCount > 0 && exam.verifiedCount === exam.marksheetCount;
-  const marksStarted = exam.marksheetCount > 0;
+  const marksStarted = exam.marksheetCount > 0 || exam.verifiedCount > 0;
   const published = exam.status === 'LOCKED';
-  const overallPct =
-    (((setupDone ? 1 : 0) +
-      (scheduleTotal === 0 ? 0 : scheduleDone / scheduleTotal) +
-      (totalSubjects === 0 ? 0 : assignedSubjects / totalSubjects) +
-      (marksDone ? 1 : marksStarted ? 0.5 : 0) +
-      (published ? 1 : 0)) /
-      5) *
-    100;
+  const overallPct = (((setupDone ? 1 : 0) + (marksDone ? 1 : marksStarted ? 0.5 : 0) + (published ? 1 : 0)) / 3) * 100;
   const timelineSteps = [
     {
       label: 'Setup',
       detail: setupDone ? 'Done' : 'Pending',
       done: setupDone,
-      optional: false,
-    },
-    {
-      label: 'Schedule',
-      detail: scheduleTotal === 0 ? 'No subjects' : scheduleComplete ? 'Done' : `${scheduleDone}/${scheduleTotal}`,
-      done: scheduleComplete,
-      optional: true,
-    },
-    {
-      label: 'Teachers',
-      detail: totalSubjects === 0 ? 'No subjects' : teachersComplete ? 'Done' : `${assignedSubjects}/${totalSubjects}`,
-      done: teachersComplete,
-      optional: true,
     },
     {
       label: 'Marks',
-      detail: marksDone ? 'Verified' : marksStarted ? `${exam.verifiedCount}/${exam.marksheetCount}` : 'Pending',
-      done: marksDone,
-      optional: false,
+      detail: marksDone
+        ? 'Verified'
+        : marksStarted
+          ? `${exam.verifiedCount}/${exam.marksheetCount} verified`
+          : published
+            ? 'No entries'
+            : 'Pending',
+      done: marksDone || (published && !marksStarted),
     },
     {
       label: 'Published',
       detail: published ? 'Locked' : 'Pending',
       done: published,
-      optional: false,
     },
   ];
 
@@ -252,19 +236,19 @@ export function ExamCard({ exam, headerActions, footer, className = '' }: ExamCa
           <div className="mb-3 flex items-center justify-between gap-3">
             <p className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">Exam progress</p>
             <span className="text-[10px] font-semibold text-[#64748B]">
-              {[setupDone, marksDone, published].filter(Boolean).length}/3 key steps
+              {[setupDone, marksDone || (published && !marksStarted), published].filter(Boolean).length}/3 steps
             </span>
           </div>
 
-          <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
+          <div className="grid grid-cols-3 gap-2">
             {timelineSteps.map((step, index) => {
-              const prevDone = index === 0 ? true : timelineSteps[index - 1]!.done || timelineSteps[index - 1]!.optional;
-              const current = !step.done && !step.optional && prevDone;
+              const prevDone = index === 0 ? true : timelineSteps[index - 1]!.done;
+              const current = !step.done && prevDone;
               return (
                 <div key={step.label} className="min-w-0">
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-2">
                     <span
-                      className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-[9px] font-bold sm:h-6 sm:w-6 sm:text-[10px] ${
+                      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-[10px] font-bold ${
                         step.done
                           ? 'border-emerald-200 bg-emerald-500 text-white'
                           : current
@@ -272,25 +256,16 @@ export function ExamCard({ exam, headerActions, footer, className = '' }: ExamCa
                             : 'border-[#E2E8F0] bg-white text-[#94A3B8]'
                       }`}
                     >
-                      {step.done ? <Check className="h-3 w-3" /> : index + 1}
+                      {step.done ? <Check className="h-3.5 w-3.5" /> : index + 1}
                     </span>
                     {index < timelineSteps.length - 1 && (
-                      <span
-                        className={`h-1 min-w-0 flex-1 rounded-full ${
-                          step.done ? 'bg-emerald-300' : 'bg-[#E2E8F0]'
-                        }`}
-                      />
+                      <span className={`h-1 min-w-0 flex-1 rounded-full ${step.done ? 'bg-emerald-300' : 'bg-[#E2E8F0]'}`} />
                     )}
                   </div>
-                  <p
-                    className={`mt-1.5 truncate text-[9px] font-semibold sm:text-[10px] ${
-                      step.done || current ? 'text-[#0F172A]' : 'text-[#64748B]'
-                    }`}
-                    title={step.label}
-                  >
+                  <p className={`mt-2 truncate text-[11px] font-semibold ${step.done || current ? 'text-[#0F172A]' : 'text-[#94A3B8]'}`}>
                     {step.label}
                   </p>
-                  <p className="truncate text-[9px] text-[#94A3B8] sm:text-[10px]" title={`${step.detail}${step.optional ? ' (optional)' : ''}`}>
+                  <p className="mt-0.5 truncate text-[10px] text-[#64748B]" title={step.detail}>
                     {step.detail}
                   </p>
                 </div>
@@ -301,13 +276,22 @@ export function ExamCard({ exam, headerActions, footer, className = '' }: ExamCa
           <div className="mt-3">
             <div
               className="h-1.5 overflow-hidden rounded-full bg-[#EDE9FE]"
-              aria-label={`Exam setup progress ${Math.round(overallPct)} percent`}
+              aria-label={`Exam progress ${Math.round(overallPct)} percent`}
             >
               <div
                 className={`h-full rounded-full bg-gradient-to-r ${statusStyle.progress} transition-all duration-500`}
                 style={{ width: `${overallPct}%` }}
               />
             </div>
+          </div>
+
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-100 bg-sky-50 px-2.5 py-1 text-[10px] font-semibold text-sky-700">
+              Schedule {scheduleTotal === 0 ? 'N/A' : `${schedulePct}%`}
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-violet-100 bg-violet-50 px-2.5 py-1 text-[10px] font-semibold text-violet-700">
+              Teachers {totalSubjects === 0 ? 'N/A' : `${teachersPct}%`}
+            </span>
           </div>
         </div>
 
