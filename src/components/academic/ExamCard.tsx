@@ -143,10 +143,10 @@ export function ExamCard({ exam, headerActions, footer, className = '' }: ExamCa
       detail: marksDone
         ? 'Verified'
         : marksStarted
-          ? `${exam.verifiedCount}/${exam.marksheetCount} verified`
-          : published
-            ? 'No entries'
-            : 'Pending',
+          ? exam.verifiedCount > 0
+            ? `${exam.verifiedCount}/${exam.marksheetCount} verified`
+            : 'Not verified'
+          : 'No entries',
       done: marksDone || (published && !marksStarted),
     },
     {
@@ -240,13 +240,13 @@ export function ExamCard({ exam, headerActions, footer, className = '' }: ExamCa
             </span>
           </div>
 
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid w-full grid-cols-3 gap-2">
             {timelineSteps.map((step, index) => {
               const prevDone = index === 0 ? true : timelineSteps[index - 1]!.done;
               const current = !step.done && prevDone;
               return (
                 <div key={step.label} className="min-w-0">
-                  <div className="flex items-center gap-2">
+                  <div className="flex w-full items-center gap-2">
                     <span
                       className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-[10px] font-bold ${
                         step.done
@@ -259,7 +259,7 @@ export function ExamCard({ exam, headerActions, footer, className = '' }: ExamCa
                       {step.done ? <Check className="h-3.5 w-3.5" /> : index + 1}
                     </span>
                     {index < timelineSteps.length - 1 && (
-                      <span className={`h-1 min-w-0 flex-1 rounded-full ${step.done ? 'bg-emerald-300' : 'bg-[#E2E8F0]'}`} />
+                      <span className={`h-1.5 min-w-0 flex-1 rounded-full ${step.done ? 'bg-emerald-300' : 'bg-[#E2E8F0]'}`} />
                     )}
                   </div>
                   <p className={`mt-2 truncate text-[11px] font-semibold ${step.done || current ? 'text-[#0F172A]' : 'text-[#94A3B8]'}`}>
