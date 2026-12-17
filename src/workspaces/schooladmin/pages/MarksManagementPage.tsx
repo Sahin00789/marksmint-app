@@ -131,6 +131,98 @@ function deriveSubjectStatus(
   return 'DRAFT';
 }
 
+function RadialProgress({
+  value,
+  size = 40,
+  stroke = 4,
+  tone = 'default',
+  label,
+}: {
+  value: number;
+  size?: number;
+  stroke?: number;
+  tone?: 'default' | 'success' | 'danger' | 'muted';
+  label?: string;
+}) {
+  const clamped = Math.max(0, Math.min(100, value));
+  const radius = (size - stroke) / 2;
+  const circumference = 2 * Math.PI * radius;
+  const offset = circumference - (clamped / 100) * circumference;
+  const palette =
+    tone === 'success'
+      ? { track: 'stroke-emerald-100', bar: 'stroke-emerald-600', text: 'text-emerald-700' }
+      : tone === 'danger'
+        ? { track: 'stroke-rose-100', bar: 'stroke-rose-500', text: 'text-rose-700' }
+        : tone === 'muted'
+          ? { track: 'stroke-slate-200', bar: 'stroke-slate-400', text: 'text-[#64748B]' }
+          : { track: 'stroke-indigo-100', bar: 'stroke-[#4F46E5]', text: 'text-[#4338CA]' };
+  return (
+    <div
+      className="relative inline-flex shrink-0 items-center justify-center"
+      style={{ width: size, height: size }}
+      aria-label={label ?? `${clamped}% complete`}
+      title={label ?? `${clamped}% complete`}
+    >
+      <svg width={size} height={size} className="-rotate-90">
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          fill="none"
+          strokeWidth={stroke}
+          className={palette.track}
+        />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          fill="none"
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          strokeDashoffset={offset}
+          className={`${palette.bar} transition-all duration-500`}
+        />
+      </svg>
+      <span className={`absolute font-mono text-[9px] font-bold leading-none ${palette.text}`}>
+        {clamped}
+      </span>
+    </div>
+  );
+}
+
+function SegmentedProgress({
+  rows,
+}: {
+  rows: Array<{ key: string; completion: number; status: MarksheetStatus | null }>;
+}) {
+  if (rows.length === 0) return null;
+  return (
+    <div className="flex w-full gap-1" aria-label="Evaluation progress by step">
+      {rows.map((row, index) => {
+        const complete = row.completion >= 100;
+        const rejected = row.status === 'REJECTED';
+        const started = row.completion > 0 || Boolean(row.status);
+        const fill = rejected ? 'bg-rose-500' : complete ? 'bg-emerald-500' : 'bg-[#4F46E5]';
+        const track = rejected ? 'bg-rose-100' : complete ? 'bg-emerald-100' : 'bg-[#E2E8F0]';
+        return (
+          <div key={row.key} className="min-w-0 flex-1">
+            <div
+              className={`h-1.5 w-full overflow-hidden rounded-full ${track} sm:h-2`}
+              title={`Step ${index + 1}: ${row.completion}%`}
+            >
+              <div
+                className={`h-full rounded-full transition-all duration-500 ${fill} ${!started ? 'opacity-40' : ''}`}
+                style={{ width: `${Math.max(0, Math.min(100, row.completion))}%` }}
+              />
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 /** Each evaluation's deadline is the end of its own scheduled exam. */
 function evaluationDeadlineAt(examDate: string | null | undefined, endTime: string | null | undefined) {
   if (!examDate || !endTime) return null;
@@ -576,6 +668,7 @@ export const MarksManagementPage: React.FC = () => {
                 const completedEvaluations = subject.evaluationRows.filter(
                   (row) => row.completion === 100,
                 ).length;
+                const remainingEntries = Math.max(0, subject.totalSlots - subject.resolved);
                 return (
                   <article
                     key={subject.key}
@@ -583,34 +676,37 @@ export const MarksManagementPage: React.FC = () => {
                   >
                     <div>
                       <div className="mb-2 flex items-start justify-between gap-2 sm:mb-3">
-                        <div className="flex items-center gap-2">
-                          <Badge status={subject.status} />
-                          <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-bold text-[#64748B]">
-                            {subject.className}
-                          </span>
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                            <p className="truncate text-[11px] font-semibold text-[#64748B]">
+                              {subject.examName}
+                            </p>
+                            <span className="text-[10px] text-[#CBD5E1]">•</span>
+                            <p className="truncate text-[11px] text-[#64748B]">
+                              {subject.academicYearName}
+                            </p>
+                          </div>
+                          <h3 className="mt-0.5 text-sm font-bold text-[#0F172A] sm:text-base">
+                            {subject.subjectName}
+                          </h3>
                         </div>
-                        {role === 'SCHOOL_ADMIN' && (
-                          <button
-                            type="button"
-                            aria-label={`Set evaluation deadlines for ${subject.subjectName}`}
-                            title="Set evaluation deadlines"
-                            onClick={() => setDeadlineSubject(subject)}
-                            className="-mr-1 -mt-1 rounded-lg p-1.5 text-[#0F766E] transition-colors hover:bg-teal-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F766E]"
-                          >
-                            <Clock3 className="h-4 w-4" />
-                          </button>
-                        )}
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          <Badge status={subject.status} />
+                          {role === 'SCHOOL_ADMIN' && (
+                            <button
+                              type="button"
+                              aria-label={`Set evaluation deadlines for ${subject.subjectName}`}
+                              title="Set evaluation deadlines"
+                              onClick={() => setDeadlineSubject(subject)}
+                              className="rounded-lg p-1.5 text-[#0F766E] transition-colors hover:bg-teal-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F766E]"
+                            >
+                              <Clock3 className="h-4 w-4" />
+                            </button>
+                          )}
+                        </div>
                       </div>
 
-                      <p className="text-[11px] font-semibold text-[#64748B]">{subject.examName}</p>
-                      <h3 className="text-sm font-bold text-[#0F172A] sm:text-base">
-                        {subject.subjectName}
-                      </h3>
-                      <p className="mt-0.5 text-[11px] text-[#64748B] sm:text-xs">
-                        {subject.academicYearName}
-                      </p>
-
-                      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-slate-50 px-2.5 py-1.5 text-[11px] text-[#475569]">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-slate-50 px-2.5 py-1.5 text-[11px] text-[#475569]">
                         <span
                           className="inline-flex min-w-0 items-center gap-1"
                           title={
@@ -620,8 +716,7 @@ export const MarksManagementPage: React.FC = () => {
                           }
                         >
                           <CalendarDays className="h-3.5 w-3.5 shrink-0 text-[#94A3B8]" />
-                          <span className="text-[#94A3B8]">Held:</span>
-                          <span className="truncate font-semibold">
+                          <span className="truncate font-medium">
                             {formatExamHeldAt(primary?.schedule ?? null)}
                           </span>
                         </span>
@@ -630,17 +725,16 @@ export const MarksManagementPage: React.FC = () => {
                           title={`Assigned to ${subject.teacherName ?? 'Unassigned'}`}
                         >
                           <UserRound className="h-3.5 w-3.5 shrink-0 text-[#94A3B8]" />
-                          <span className="text-[#94A3B8]">Assigned:</span>
-                          <span className="truncate font-semibold">
+                          <span className="truncate font-medium">
                             {subject.teacherName ?? 'Unassigned'}
                           </span>
                         </span>
-                        <span className="inline-flex items-center gap-1">
+                        <span className="inline-flex items-center gap-1" title="Full marks">
                           <Award className="h-3.5 w-3.5 shrink-0 text-[#94A3B8]" />
-                          <span className="text-[#94A3B8]">Full marks:</span>
                           <span className="font-mono font-semibold text-[#0F172A]">
                             {subject.fullMarks}
                           </span>
+                          <span className="text-[#94A3B8]">marks</span>
                         </span>
                       </div>
 
@@ -650,79 +744,122 @@ export const MarksManagementPage: React.FC = () => {
                         </p>
                       )}
 
-                      <div className="mt-3 space-y-1 border-t border-[#F1F5F9] pt-2 sm:mt-4 sm:space-y-1.5 sm:pt-3">
-                        <div className="flex items-center justify-between text-[11px] sm:text-xs">
-                          <span className="text-[#64748B]">Subject completion</span>
-                          <span className="font-mono font-bold text-[#0F172A]">
-                            {subject.resolved} / {subject.totalSlots} ({subject.completion}%)
-                          </span>
-                        </div>
-                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#E2E8F0] sm:h-2">
-                          <div
-                            className={`h-full rounded-full transition-all ${
-                              subjectComplete ? 'bg-emerald-600' : 'bg-[#4F46E5]'
-                            }`}
-                            style={{ width: `${subject.completion}%` }}
+                      <div className="mt-3 rounded-lg border border-[#EEF2F7] bg-[#FAFCFF] p-2.5 sm:mt-4">
+                        <div className="flex items-center gap-3">
+                          <RadialProgress
+                            value={subject.completion}
+                            size={44}
+                            stroke={4}
+                            tone={subjectComplete ? 'success' : subject.completion === 0 ? 'muted' : 'default'}
+                            label={`Subject completion ${subject.completion}%`}
                           />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-baseline justify-between gap-2">
+                              <p className="text-[11px] font-semibold text-[#334155]">Overall progress</p>
+                              <p className="font-mono text-[11px] font-bold text-[#0F172A]">
+                                {subject.resolved}/{subject.totalSlots}
+                              </p>
+                            </div>
+                            <p className="mt-0.5 text-[11px] text-[#64748B]">
+                              {completedEvaluations}/{subject.evaluationRows.length} evaluations complete
+                              {remainingEntries > 0 ? ` · ${remainingEntries} left` : ' · all entries done'}
+                            </p>
+                          </div>
                         </div>
-                        <p className="text-[11px] text-[#94A3B8]">
-                          {completedEvaluations} of {subject.evaluationRows.length} evaluations complete
-                          {' · '}
-                          {subject.totalSlots - subject.resolved} entries remaining
-                        </p>
+                        <div className="mt-2.5">
+                          <SegmentedProgress rows={subject.evaluationRows} />
+                        </div>
                       </div>
 
                       {subject.evaluationRows.length > 0 && (
-                        <div className="mt-2 space-y-1">
-                          {subject.evaluationRows.map((row) => {
-                            const rowDeadline = row.deadlineAt
-                              ? submissionDeadline(row.deadlineAt, row.status ?? 'DRAFT')
-                              : null;
-                            return (
-                              <div
-                                key={row.key}
-                                className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg bg-slate-50 px-2 py-1.5"
-                              >
-                                <button
-                                  type="button"
-                                  disabled={!row.marksheetId}
-                                  onClick={() =>
-                                    row.marksheetId && setSelectedMarksheetId(row.marksheetId)
-                                  }
-                                  title={row.name}
-                                  className="min-w-0 flex-1 truncate text-left text-[11px] font-semibold text-[#334155] hover:text-[#4338CA] disabled:cursor-default"
-                                >
-                                  {row.label}
-                                  {row.maxMarks != null && (
-                                    <span className="ml-1 font-normal text-[#94A3B8]">
-                                      ({row.maxMarks})
-                                    </span>
-                                  )}
-                                </button>
-                                <span className="font-mono text-[11px] font-bold text-[#0F172A]">
-                                  {row.completion}%
-                                </span>
-                                <span
-                                  title={rowDeadline?.text ?? 'No evaluation deadline set'}
-                                  className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold ${
-                                    rowDeadline?.classes ?? 'bg-slate-100 text-[#64748B]'
-                                  }`}
-                                >
-                                  <Clock3 className="h-3 w-3 shrink-0" />
-                                  <span className="truncate">
-                                    {row.deadlineAt ? formatDateTime(row.deadlineAt) : 'No deadline'}
-                                  </span>
-                                </span>
-                                {row.status ? (
-                                  <Badge status={row.status} />
-                                ) : (
-                                  <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold uppercase text-[#64748B]">
-                                    Not started
-                                  </span>
-                                )}
-                              </div>
-                            );
-                          })}
+                        <div className="mt-3">
+                          <div className="mb-1.5 flex items-center justify-between gap-2">
+                            <p className="text-[10px] font-bold uppercase tracking-wide text-[#94A3B8]">
+                              Evaluation steps
+                            </p>
+                            <p className="text-[10px] text-[#94A3B8]">
+                              {subject.evaluationRows.length} step{subject.evaluationRows.length === 1 ? '' : 's'}
+                            </p>
+                          </div>
+                          <div className="space-y-0">
+                            {subject.evaluationRows.map((row, index) => {
+                              const rowDeadline = row.deadlineAt
+                                ? submissionDeadline(row.deadlineAt, row.status ?? 'DRAFT')
+                                : null;
+                              const isLast = index === subject.evaluationRows.length - 1;
+                              const complete = row.completion >= 100;
+                              const rejected = row.status === 'REJECTED';
+                              const tone = rejected ? 'danger' : complete ? 'success' : row.completion > 0 || row.status ? 'default' : 'muted';
+                              return (
+                                <div key={row.key} className="flex gap-2.5">
+                                  <div className="flex w-7 shrink-0 flex-col items-center">
+                                    <RadialProgress
+                                      value={row.completion}
+                                      size={28}
+                                      stroke={3}
+                                      tone={tone}
+                                      label={`${row.label} ${row.completion}% complete`}
+                                    />
+                                    {!isLast && (
+                                      <div
+                                        className={`mt-1 w-px flex-1 min-h-3 ${
+                                          complete ? 'bg-emerald-200' : 'bg-[#E2E8F0]'
+                                        }`}
+                                        aria-hidden="true"
+                                      />
+                                    )}
+                                  </div>
+                                  <div className={`min-w-0 flex-1 ${isLast ? 'pb-0' : 'pb-2.5'}`}>
+                                    <div className="flex flex-wrap items-start gap-x-2 gap-y-1 rounded-lg bg-slate-50 px-2 py-1.5">
+                                      <button
+                                        type="button"
+                                        disabled={!row.marksheetId}
+                                        onClick={() =>
+                                          row.marksheetId && setSelectedMarksheetId(row.marksheetId)
+                                        }
+                                        title={row.name}
+                                        className="min-w-0 flex-1 text-left"
+                                      >
+                                        <span className="block truncate text-[11px] font-semibold text-[#334155] hover:text-[#4338CA]">
+                                          {row.label}
+                                          {row.maxMarks != null && (
+                                            <span className="ml-1 font-normal text-[#94A3B8]">
+                                              ({row.maxMarks})
+                                            </span>
+                                          )}
+                                        </span>
+                                        <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-[#64748B]">
+                                          <span className="font-mono font-semibold text-[#475569]">
+                                            {row.counts.present + row.counts.absent + row.counts.exempted}/{row.counts.total} entered
+                                          </span>
+                                          <span
+                                            title={rowDeadline?.text ?? 'No evaluation deadline set'}
+                                            className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-semibold ${
+                                              rowDeadline?.classes ?? 'bg-slate-100 text-[#64748B]'
+                                            }`}
+                                          >
+                                            <Clock3 className="h-3 w-3 shrink-0" />
+                                            <span className="truncate">
+                                              {row.deadlineAt ? formatDateTime(row.deadlineAt) : 'No deadline'}
+                                            </span>
+                                          </span>
+                                        </span>
+                                      </button>
+                                      <div className="flex shrink-0 items-center gap-1.5 pt-0.5">
+                                        {row.status ? (
+                                          <Badge status={row.status} />
+                                        ) : (
+                                          <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold uppercase text-[#64748B]">
+                                            Not started
+                                          </span>
+                                        )}
+                                      </div>
+                                    </div>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
                         </div>
                       )}
                     </div>

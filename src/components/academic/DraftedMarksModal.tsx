@@ -785,7 +785,6 @@ export const DraftedMarksModal: React.FC<DraftedMarksModalProps> = ({
                 <tr>
                   <th className="px-3 py-2">Roll</th>
                   <th className="px-3 py-2">Student</th>
-                  <th className="px-3 py-2">Source</th>
                   <th className="px-3 py-2">Status</th>
                   <th
                     className="px-3 py-2"
@@ -801,6 +800,7 @@ export const DraftedMarksModal: React.FC<DraftedMarksModalProps> = ({
                       {component.name} ({component.maxMarks})
                     </th>
                   ))}
+                  <th className="px-3 py-2">Source</th>
                 </tr>
               </thead>
               <tbody>
@@ -825,11 +825,6 @@ export const DraftedMarksModal: React.FC<DraftedMarksModalProps> = ({
                     <tr key={row.studentMarkId} className="border-t border-[#F1F5F9]">
                       <td className="px-3 py-2 text-[#64748B]">{row.rollNumber ?? '—'}</td>
                       <td className="px-3 py-2 font-medium text-[#0F172A]">{row.studentName}</td>
-                      <td className="px-3 py-2">
-                        <Pill tone={edited ? 'info' : 'neutral'}>
-                          {SOURCE_LABELS[source ?? ''] ?? '—'}
-                        </Pill>
-                      </td>
                       <td className="px-3 py-2">
                         <Pill tone={STATUS_TONES[rowStatus]}>{STATUS_LABELS[rowStatus]}</Pill>
                       </td>
@@ -903,6 +898,11 @@ export const DraftedMarksModal: React.FC<DraftedMarksModalProps> = ({
                           </td>
                         );
                       })}
+                      <td className="px-3 py-2">
+                        <Pill tone={edited ? 'info' : 'neutral'}>
+                          {SOURCE_LABELS[source ?? ''] ?? '—'}
+                        </Pill>
+                      </td>
                     </tr>
                   );
                 })}

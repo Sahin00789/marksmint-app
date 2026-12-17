@@ -1,13 +1,10 @@
 import { useState, type ReactNode } from 'react';
 import {
-  BookOpen,
   Calendar,
   CalendarClock,
   Check,
-  ChevronDown,
   Hash,
   Layers,
-  ShieldCheck,
   UserPlus,
 } from 'lucide-react';
 import type {
@@ -16,6 +13,7 @@ import type {
   ExaminationStatus,
 } from '../../types/domain.js';
 import { formatDate } from '../../utils/format.js';
+import { Modal } from '../ui/Modal.js';
 
 const EVALUATION_LABELS: Record<ExamEvaluationType, string> = {
   WRITTEN: 'Written',
@@ -110,7 +108,34 @@ export function ExamCard({ exam, headerActions, footer, className = '' }: ExamCa
   const statusStyle = STATUS_STYLES[exam.status];
   const completionPct =
     exam.marksheetCount === 0 ? 0 : (exam.verifiedCount / exam.marksheetCount) * 100;
-  const detailsId = `exam-details-${exam.id}`;
+  const setupDone = exam.classCount > 0 && exam.subjectCount > 0;
+  const approvalDone = exam.marksheetCount > 0 && exam.verifiedCount === exam.marksheetCount;
+  const approvalStarted = exam.marksheetCount > 0;
+  const published = exam.status === 'LOCKED';
+  const timelineSteps = [
+    {
+      label: 'Setup',
+      detail: setupDone ? `${exam.classCount} classes` : 'Pending',
+      done: setupDone,
+      current: !setupDone,
+    },
+    {
+      label: 'Approval',
+      detail: approvalDone
+        ? 'Complete'
+        : approvalStarted
+          ? `${exam.verifiedCount}/${exam.marksheetCount}`
+          : 'Not started',
+      done: approvalDone,
+      current: setupDone && !approvalDone,
+    },
+    {
+      label: 'Published',
+      detail: published ? 'Locked' : 'Draft',
+      done: published,
+      current: approvalDone && !published,
+    },
+  ];
 
   return (
     <article
@@ -188,57 +213,60 @@ export function ExamCard({ exam, headerActions, footer, className = '' }: ExamCa
           </div>
         )}
 
-        <div className="mt-4 grid grid-cols-3 gap-2">
-          <div className="min-w-0 rounded-xl border border-[#EDF2F7] bg-[#F8FAFC] px-2.5 py-2 sm:px-3">
-            <div className="flex items-center gap-1.5 text-[#64748B]">
-              <Layers className="h-3.5 w-3.5 shrink-0 text-violet-500" />
-              <span className="truncate text-[10px] font-semibold">Classes</span>
-            </div>
-            <p className="mt-1 text-sm font-bold leading-none text-[#0F172A] sm:text-base">{exam.classCount}</p>
+        <div className="mt-4 rounded-xl border border-[#EDF2F7] bg-[#F8FAFC] px-3 py-3">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">Exam progress</p>
+            <span className="text-[10px] font-semibold text-[#64748B]">
+              {approvalStarted ? `${Math.round(completionPct)}% approved` : 'Approval not started'}
+            </span>
           </div>
-          <div className="min-w-0 rounded-xl border border-[#EDF2F7] bg-[#F8FAFC] px-2.5 py-2 sm:px-3">
-            <div className="flex items-center gap-1.5 text-[#64748B]">
-              <BookOpen className="h-3.5 w-3.5 shrink-0 text-sky-500" />
-              <span className="truncate text-[10px] font-semibold">Subjects</span>
-            </div>
-            <p className="mt-1 text-sm font-bold leading-none text-[#0F172A] sm:text-base">{exam.subjectCount}</p>
-          </div>
-          <div className="min-w-0 rounded-xl border border-[#EDF2F7] bg-[#F8FAFC] px-2.5 py-2 sm:px-3">
-            <div className="flex items-center gap-1.5 text-[#64748B]">
-              <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
-              <span className="truncate text-[10px] font-semibold">Approved</span>
-            </div>
-            <p className="mt-1 text-sm font-bold leading-none text-[#0F172A] sm:text-base">
-              {exam.verifiedCount}
-              <span className="text-[11px] font-semibold text-[#94A3B8]">/{exam.marksheetCount}</span>
-            </p>
-          </div>
-        </div>
 
-        <div className="mt-4">
-          <div className="mb-1.5 flex items-center justify-between gap-3 text-[10px] font-semibold text-[#64748B]">
-            <span>Marks approval</span>
-            <span className="font-mono text-[#475569]">{Math.round(completionPct)}%</span>
+          <div className="grid grid-cols-3 gap-2">
+            {timelineSteps.map((step, index) => {
+              const connectorDone = index < timelineSteps.length - 1 && timelineSteps[index + 1]!.done;
+              return (
+                <div key={step.label} className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-[10px] font-bold ${
+                        step.done
+                          ? 'border-emerald-200 bg-emerald-500 text-white'
+                          : step.current
+                            ? 'border-violet-200 bg-violet-600 text-white'
+                            : 'border-[#E2E8F0] bg-white text-[#94A3B8]'
+                      }`}
+                    >
+                      {step.done ? <Check className="h-3.5 w-3.5" /> : index + 1}
+                    </span>
+                    {index < timelineSteps.length - 1 && (
+                      <span
+                        className={`h-1 flex-1 rounded-full ${
+                          step.done || connectorDone ? 'bg-emerald-300' : 'bg-[#E2E8F0]'
+                        }`}
+                      />
+                    )}
+                  </div>
+                  <p className={`mt-2 truncate text-[11px] font-semibold ${step.done || step.current ? 'text-[#0F172A]' : 'text-[#94A3B8]'}`}>
+                    {step.label}
+                  </p>
+                  <p className="mt-0.5 truncate text-[10px] text-[#64748B]">{step.detail}</p>
+                </div>
+              );
+            })}
           </div>
-          <div
-            className="h-2 overflow-hidden rounded-full bg-[#EDE9FE]"
-            aria-label={`Marks approval ${Math.round(completionPct)} percent`}
-          >
-            <div
-              className={`h-full rounded-full bg-gradient-to-r ${statusStyle.progress} transition-all duration-500`}
-              style={{ width: `${completionPct}%` }}
-            />
+
+          <div className="mt-3">
+            <div className="h-1.5 overflow-hidden rounded-full bg-[#EDE9FE]" aria-label={`Marks approval ${Math.round(completionPct)} percent`}>
+              <div
+                className={`h-full rounded-full bg-gradient-to-r ${statusStyle.progress} transition-all duration-500`}
+                style={{ width: `${completionPct}%` }}
+              />
+            </div>
           </div>
         </div>
 
         <div className="mt-4 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC]/70">
-          <button
-            type="button"
-            onClick={() => setDetailsOpen((open) => !open)}
-            aria-expanded={detailsOpen}
-            aria-controls={detailsId}
-            className="flex w-full items-center justify-between gap-3 rounded-xl px-3.5 py-3 text-left transition-colors hover:bg-white/80"
-          >
+          <div className="flex w-full items-center justify-between gap-3 px-3.5 py-3">
             <span className="inline-flex min-w-0 items-center gap-2">
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-violet-100 text-violet-700">
                 <Layers className="h-4 w-4" />
@@ -252,24 +280,52 @@ export function ExamCard({ exam, headerActions, footer, className = '' }: ExamCa
                 </span>
               </span>
             </span>
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-violet-100 bg-white px-2.5 py-1.5 text-[11px] font-bold text-violet-700">
-              {detailsOpen ? 'Hide' : 'View'}
-              <ChevronDown
-                className={`h-3.5 w-3.5 transition-transform ${detailsOpen ? 'rotate-180' : ''}`}
-              />
-            </span>
-          </button>
+            <button
+              type="button"
+              onClick={() => setDetailsOpen(true)}
+              className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg border border-violet-100 bg-white px-3 py-2 text-[11px] font-bold text-violet-700 transition-colors hover:bg-violet-50"
+            >
+              View details
+            </button>
+          </div>
 
           {exam.classes.length === 0 ? (
             <p className="border-t border-dashed border-[#E2E8F0] px-3.5 py-3 text-[11px] text-[#64748B]">
               No classes configured yet.
             </p>
-          ) : detailsOpen ? (
-            <div
-              id={detailsId}
-              className="max-h-80 space-y-2.5 overflow-y-auto border-t border-[#E2E8F0] p-3"
-            >
-              {exam.classes.map((classConfig, classIndex) => {
+          ) : (
+            <div className="flex flex-wrap gap-1.5 border-t border-dashed border-[#E2E8F0] px-3.5 py-3">
+              {exam.classes.map((classConfig, index) => (
+                <span
+                  key={classConfig.id}
+                  className={`inline-flex min-w-0 items-center rounded-md px-2 py-1 text-[10px] font-semibold leading-none ${CLASS_CARD_PALETTES[index % CLASS_CARD_PALETTES.length]!.chip}`}
+                  title={`${classConfig.className} · ${classConfig.subjects.length} subjects`}
+                >
+                  <span className="truncate">{classConfig.className}</span>
+                  <span className="ml-1 shrink-0 opacity-75">· {classConfig.subjects.length}</span>
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <Modal
+          open={detailsOpen}
+          onClose={() => setDetailsOpen(false)}
+          title={exam.name}
+          icon={<Layers className="h-5 w-5" />}
+          size="lg"
+        >
+          <div className="space-y-3">
+            <p className="text-xs text-[#64748B]">
+              {exam.classCount} classes · {exam.subjectCount} subjects
+            </p>
+            {exam.classes.length === 0 ? (
+              <p className="rounded-xl border border-dashed border-[#E2E8F0] px-3 py-4 text-sm text-[#64748B]">
+                No classes configured yet.
+              </p>
+            ) : (
+              exam.classes.map((classConfig, classIndex) => {
                 const palette = CLASS_CARD_PALETTES[classIndex % CLASS_CARD_PALETTES.length]!;
                 return (
                   <section
@@ -277,31 +333,23 @@ export function ExamCard({ exam, headerActions, footer, className = '' }: ExamCa
                     className={`overflow-hidden rounded-xl border ${palette.card}`}
                   >
                     <div
-                      className={`flex items-center justify-between gap-2 border-b bg-white/80 px-3 py-2 ${palette.header}`}
+                      className={`flex items-center justify-between gap-2 border-b bg-white/80 px-3 py-2.5 ${palette.header}`}
                     >
                       <div className="flex min-w-0 items-center gap-2">
                         <span
                           className={`h-4 w-1 shrink-0 rounded-full bg-gradient-to-b ${palette.accent}`}
                         />
-                        <span
-                          className="truncate text-xs font-bold text-[#0F172A]"
-                          title={classConfig.className}
-                        >
+                        <span className="truncate text-sm font-bold text-[#0F172A]" title={classConfig.className}>
                           {classConfig.className}
                         </span>
                       </div>
-                      <span
-                        className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${palette.chip}`}
-                      >
-                        {classConfig.subjects.length} subject
-                        {classConfig.subjects.length === 1 ? '' : 's'}
+                      <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${palette.chip}`}>
+                        {classConfig.subjects.length} subject{classConfig.subjects.length === 1 ? '' : 's'}
                       </span>
                     </div>
 
                     {classConfig.subjects.length === 0 ? (
-                      <p className="px-3 py-2.5 text-[11px] text-[#64748B]">
-                        No subjects configured in this class.
-                      </p>
+                      <p className="px-3 py-3 text-[11px] text-[#64748B]">No subjects configured in this class.</p>
                     ) : (
                       <div className="grid gap-2 p-2.5 sm:grid-cols-2">
                         {classConfig.subjects.map((subject) => (
@@ -314,17 +362,12 @@ export function ExamCard({ exam, headerActions, footer, className = '' }: ExamCa
                               title={`${subject.subjectName} (${subject.subjectCode ?? '—'})`}
                             >
                               {subject.subjectName}{' '}
-                              <span className="font-normal text-[#94A3B8]">
-                                ({subject.subjectCode ?? '—'})
-                              </span>
+                              <span className="font-normal text-[#94A3B8]">({subject.subjectCode ?? '—'})</span>
                             </p>
                             <div className="mt-1 flex items-center gap-1.5 text-[10px]">
                               <UserPlus className="h-3.5 w-3.5 shrink-0 text-violet-500" />
                               {subject.assignedTeacherName ? (
-                                <span
-                                  className="truncate font-medium text-[#475569]"
-                                  title={subject.assignedTeacherName}
-                                >
+                                <span className="truncate font-medium text-[#475569]" title={subject.assignedTeacherName}>
                                   {subject.assignedTeacherName}
                                 </span>
                               ) : (
@@ -333,9 +376,7 @@ export function ExamCard({ exam, headerActions, footer, className = '' }: ExamCa
                             </div>
                             <div className="mt-2 flex flex-wrap gap-1.5">
                               {exam.evaluations.map((enabled) => {
-                                const evaluation = subject.evaluations.find(
-                                  (item) => item.type === enabled.type,
-                                );
+                                const evaluation = subject.evaluations.find((item) => item.type === enabled.type);
                                 if (!evaluation) return null;
                                 const hasSchedule = Boolean(
                                   evaluation.examDate && evaluation.startTime && evaluation.endTime,
@@ -363,27 +404,10 @@ export function ExamCard({ exam, headerActions, footer, className = '' }: ExamCa
                     )}
                   </section>
                 );
-              })}
-            </div>
-          ) : (
-            <div className="flex flex-wrap gap-1.5 border-t border-dashed border-[#E2E8F0] px-3.5 py-3">
-              {exam.classes.slice(0, 4).map((classConfig, index) => (
-                <span
-                  key={classConfig.id}
-                  className={`max-w-full truncate rounded-lg px-2 py-1 text-[10px] font-semibold ${CLASS_CARD_PALETTES[index % CLASS_CARD_PALETTES.length]!.chip}`}
-                  title={`${classConfig.className} · ${classConfig.subjects.length} subjects`}
-                >
-                  {classConfig.className} · {classConfig.subjects.length}
-                </span>
-              ))}
-              {exam.classes.length > 4 && (
-                <span className="rounded-lg bg-[#F1F5F9] px-2 py-1 text-[10px] font-semibold text-[#64748B]">
-                  +{exam.classes.length - 4} more
-                </span>
-              )}
-            </div>
-          )}
-        </div>
+              })
+            )}
+          </div>
+        </Modal>
 
         {footer && (
           <div className="mt-auto border-t border-[#F1F5F9] pt-4">
