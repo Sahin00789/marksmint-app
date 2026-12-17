@@ -2,6 +2,8 @@ import axios, { type InternalAxiosRequestConfig } from 'axios';
 import { isCsrfInvalidError, isDefinitiveSessionFailure } from './auth-errors.js';
 import { withRefreshLock, yieldForAuthSync } from './auth-sync.js';
 import { useAuthStore } from '../stores/auth.store.js';
+import { useConnectionStore } from '../stores/connection.store.js';
+import { apiErrorMessage, classifyApiError } from '../utils/api-error.js';
 import { getOrCreateDeviceId } from '../utils/device.js';
 import { API_BASE_URL, API_CONFIG_ERROR, apiUrl } from '../config/api.js';
 
@@ -12,6 +14,21 @@ export const apiClient = axios.create({
     'Content-Type': 'application/json',
   },
 });
+
+/** Keep the offline banner in sync with real traffic, not only the health poll. */
+export function noteApiProblem(error: unknown): void {
+  const kind = classifyApiError(error);
+  if (kind === 'config' || kind === 'offline' || kind === 'unreachable' || kind === 'timeout' ||
+      kind === 'invalid-response' || kind === 'server-down') {
+    useConnectionStore.getState().setApiProblem({ kind, message: apiErrorMessage(error) });
+  }
+}
+
+function clearApiProblem(): void {
+  if (useConnectionStore.getState().apiProblem) {
+    useConnectionStore.getState().clearApiProblem();
+  }
+}
 
 apiClient.interceptors.request.use((config: InternalAxiosRequestConfig) => {
   if (API_CONFIG_ERROR) throw new Error(API_CONFIG_ERROR);
@@ -126,8 +143,12 @@ async function refreshSession(failedAccessToken: string | null): Promise<Refresh
 }
 
 apiClient.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    clearApiProblem();
+    return response;
+  },
   async (error) => {
+    noteApiProblem(error);
     const originalRequest = error.config as (InternalAxiosRequestConfig & { _retry?: boolean }) | undefined;
 
     // Do not attempt refresh on auth endpoints or retry loops
@@ -160,6 +181,7 @@ apiClient.interceptors.response.use(
         processQueue(null, tokens);
         return apiClient(originalRequest);
       } catch (refreshErr) {
+        noteApiProblem(refreshErr);
         processQueue(refreshErr, null);
         if (isDefinitiveSessionFailure(refreshErr)) {
           useAuthStore.getState().clearAuth();

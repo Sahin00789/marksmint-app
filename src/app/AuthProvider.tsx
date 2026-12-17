@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import { AppLoader } from '../components/ui/AppLoader.js';
-import { apiClient } from '../services/api-client.js';
+import { apiClient, noteApiProblem } from '../services/api-client.js';
 import { isDefinitiveSessionFailure } from '../services/auth-errors.js';
 import { withRefreshLock, yieldForAuthSync } from '../services/auth-sync.js';
 import { useAuthStore } from '../stores/auth.store.js';
@@ -66,6 +66,7 @@ function runBootstrap(): Promise<void> {
         school: me.data.data.school,
       });
     } catch (error) {
+      noteApiProblem(error);
       if (isDefinitiveSessionFailure(error)) {
         useAuthStore.getState().clearAuth();
       } else {

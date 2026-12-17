@@ -317,7 +317,6 @@ export function MarksUpdateModal({ open, marksheetId, onClose }: MarksUpdateModa
   const [pendingConfirmation, setPendingConfirmation] = useState<PendingConfirmation | null>(null);
   const [activeCell, setActiveCell] = useState<{ rowIndex: number; componentIndex: number } | null>(null);
   const [selectedEvaluationId, setSelectedEvaluationId] = useState<string | null>(null);
-  const [completeOnApproval, setCompleteOnApproval] = useState(true);
   const inputRefs = useRef<Array<Array<HTMLInputElement | null>>>([]);
 
   const id = marksheetId ?? '';
@@ -491,20 +490,18 @@ export function MarksUpdateModal({ open, marksheetId, onClose }: MarksUpdateModa
   });
 
   const verifyMutation = useMutation({
-    meta: { toast: { success: 'Marks approved.', error: 'Could not approve the marks.' } },
+    meta: { toast: { success: 'Marks approved and completed.', error: 'Could not approve the marks.' } },
     mutationFn: () =>
       marksApi.verify(
         id,
         detail!.version,
         selectedEvaluation?.componentId,
-        completeOnApproval,
+        true,
       ),
     onSuccess: async (updated) => {
       storeDetail(updated);
       setActionError(null);
-      setNotice(
-        completeOnApproval ? 'Marks approved and completed.' : 'Marks approved. Complete the evaluation when ready.',
-      );
+      setNotice('Marks approved and completed.');
       await refreshRequestViews();
     },
     onError: (error) => setActionError(apiErrorMessage(error)),
@@ -1230,15 +1227,7 @@ export function MarksUpdateModal({ open, marksheetId, onClose }: MarksUpdateModa
 
             {isAdmin && (
               <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-amber-200 pt-2.5">
-                <label className="flex items-center gap-2 text-xs font-semibold text-amber-900">
-                  <input
-                    type="checkbox"
-                    checked={completeOnApproval}
-                    onChange={(event) => setCompleteOnApproval(event.target.checked)}
-                    className="h-4 w-4 accent-emerald-600"
-                  />
-                  Complete on approval
-                </label>
+
                 <button
                   type="button"
                   disabled={
@@ -1255,9 +1244,7 @@ export function MarksUpdateModal({ open, marksheetId, onClose }: MarksUpdateModa
                         ? 'No submitted evaluations to approve.'
                         : rowsMissingSubmittedEvaluation > 0
                           ? `${rowsMissingSubmittedEvaluation} student(s) have no submitted evaluation. The submitter must enter marks, AB or ET for at least one evaluation before approval.`
-                          : completeOnApproval
-                            ? 'Approve and complete this evaluation'
-                            : 'Approve this evaluation without completing it'
+                          : 'Approve and complete this evaluation'
                   }
                   onClick={() => {
                     setActionError(null);
@@ -1267,11 +1254,7 @@ export function MarksUpdateModal({ open, marksheetId, onClose }: MarksUpdateModa
                   className="flex w-full sm:w-auto items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50 sm:py-1.5 sm:text-xs"
                 >
                   <ShieldCheck className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
-                  {verifyMutation.isPending
-                    ? 'Approving…'
-                    : completeOnApproval
-                      ? 'Approve & complete marks'
-                      : 'Approve marks'}
+                  {verifyMutation.isPending ? 'Approving…' : 'Approve & complete'}
                 </button>
                 <button
                   type="button"
@@ -1282,10 +1265,10 @@ export function MarksUpdateModal({ open, marksheetId, onClose }: MarksUpdateModa
                       : 'Return this submitted draft for correction'
                   }
                   onClick={() => setRejectOpen(true)}
-                  className="flex w-full sm:w-auto items-center justify-center gap-1.5 rounded-lg border border-amber-600 bg-amber-600 px-3 py-2 text-sm font-semibold text-white hover:bg-amber-700 disabled:border-amber-300 disabled:bg-white disabled:text-amber-700 disabled:opacity-50 sm:py-1.5 sm:text-xs"
+                  className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-amber-600 bg-amber-600 px-2.5 py-2 text-xs font-semibold text-white hover:bg-amber-700 disabled:border-amber-300 disabled:bg-white disabled:text-amber-700 disabled:opacity-50 sm:flex-none sm:px-3 sm:py-1.5"
                 >
-                  <AlertTriangle className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
-                  Return for correction
+                  <AlertTriangle className="h-4 w-4 shrink-0 sm:h-3.5 sm:w-3.5" />
+                  <span className="truncate">Return</span>
                 </button>
               </div>
             )}

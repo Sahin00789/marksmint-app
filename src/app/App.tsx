@@ -7,6 +7,7 @@ import { LazyMotion, MotionConfig } from 'framer-motion';
 const loadMotionFeatures = () =>
   import('../components/motion/motion-features.js').then((module) => module.default);
 import { AppToaster } from '../components/ui/AppToaster.js';
+import { ServerOfflineBanner } from '../components/status/ServerOfflineBanner.js';
 import { toastMutationError, toastMutationSuccess } from '../utils/toast.js';
 import { AuthProvider } from './AuthProvider.js';
 import { ConnectionStatusProvider } from './ConnectionStatusProvider.js';
@@ -120,6 +121,7 @@ export const App: React.FC = () => {
       <GoogleOAuthProvider clientId={googleClientId}>
         <QueryClientProvider client={queryClient}>
           <AppToaster />
+          <ServerOfflineBanner />
           <ConnectionStatusProvider>
             <BrowserRouter>
               <AuthProvider>
