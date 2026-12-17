@@ -118,115 +118,146 @@ export function ExamCard({ exam, headerActions, footer, className = '' }: ExamCa
     >
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-[#5B21B6] via-[#7C3AED] to-fuchsia-400"
+        className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#5B21B6] via-[#7C3AED] to-fuchsia-400"
       />
 
-      <header className="relative px-4 pb-3 pt-4">
-        <div className="flex items-start justify-between gap-2">
-          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-            <span
-              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-black uppercase tracking-wider ring-1 ${statusStyle.chip}`}
+      <header className="px-4 pb-4 pt-5 sm:px-5">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-black uppercase tracking-wider ring-1 ${statusStyle.chip}`}
+              >
+                <span className={`h-1.5 w-1.5 rounded-full ${statusStyle.dot}`} />
+                {statusStyle.label}
+              </span>
+              <span
+                className="inline-flex items-center gap-1 rounded-full bg-violet-50 px-2.5 py-1 text-[10px] font-bold text-violet-700 ring-1 ring-violet-100"
+                title={`Print/display sequence ${exam.sequenceNumber} for ${exam.academicYearName}`}
+              >
+                <Hash className="h-3 w-3" />
+                {exam.sequenceNumber}
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#F1F5F9] px-2.5 py-1 text-[10px] font-bold text-[#475569]">
+                <Calendar className="h-3 w-3" />
+                {exam.academicYearName}
+              </span>
+            </div>
+
+            <h2
+              className="mt-3 line-clamp-2 text-lg font-black leading-snug tracking-tight text-[#0F172A] sm:text-[1.15rem]"
+              title={exam.name}
             >
-              <span className={`h-1.5 w-1.5 rounded-full ${statusStyle.dot}`} />
-              {statusStyle.label}
-            </span>
-            <span
-              className="inline-flex items-center gap-1 rounded-full bg-violet-50 px-2 py-0.5 text-[10px] font-bold text-violet-700 ring-1 ring-violet-100"
-              title={`Print/display sequence ${exam.sequenceNumber} for ${exam.academicYearName}`}
-            >
-              <Hash className="h-3 w-3" />
-              {exam.sequenceNumber}
-            </span>
-            <span className="inline-flex items-center gap-1 rounded-full bg-[#F1F5F9] px-2 py-0.5 text-[10px] font-bold text-[#475569]">
-              <Calendar className="h-3 w-3" />
-              {exam.academicYearName}
-            </span>
+              {exam.name}
+            </h2>
           </div>
-          {headerActions && <div className="flex shrink-0 items-center gap-1">{headerActions}</div>}
+
+          {headerActions && (
+            <div className="flex shrink-0 items-center gap-1.5 self-start">{headerActions}</div>
+          )}
         </div>
 
-        <h2
-          className="mt-2.5 truncate text-base font-black leading-tight tracking-tight text-[#0F172A]"
-          title={exam.name}
-        >
-          {exam.name}
-        </h2>
-        <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-[#64748B]">
-          <span className="inline-flex shrink-0 items-center gap-1 font-medium text-[#475569]">
-            <CalendarClock className="h-3.5 w-3.5 text-violet-500" />
-            {formatDate(exam.startDate)} – {formatDate(exam.endDate)}
+        <div className="mt-3 flex flex-col gap-2 text-[11px] text-[#64748B] sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4 sm:gap-y-1">
+          <span className="inline-flex items-center gap-1.5 font-medium text-[#475569]">
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-violet-50 text-violet-600 ring-1 ring-violet-100">
+              <CalendarClock className="h-3.5 w-3.5" />
+            </span>
+            <span className="leading-snug">
+              {formatDate(exam.startDate)} – {formatDate(exam.endDate)}
+            </span>
           </span>
           {exam.description && (
-            <span className="min-w-0 max-w-full truncate" title={exam.description}>
+            <span className="line-clamp-2 leading-relaxed sm:line-clamp-1" title={exam.description}>
               {exam.description}
             </span>
           )}
         </div>
       </header>
 
-      <div className="flex flex-1 flex-col border-t border-[#F1F5F9] px-4 pb-4 pt-3">
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <div className="flex flex-1 flex-col border-t border-[#F1F5F9] px-4 pb-4 pt-4 sm:px-5">
+        {exam.evaluations.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5">
             {exam.evaluations.map((evaluation) => (
               <span
                 key={evaluation.type}
-                className="inline-flex items-center gap-1 rounded-full bg-violet-50 px-2 py-0.5 text-[10px] font-bold text-violet-700 ring-1 ring-violet-100"
+                className="inline-flex items-center gap-1 rounded-full bg-violet-50 px-2.5 py-1 text-[10px] font-bold text-violet-700 ring-1 ring-violet-100"
                 title={`${EVALUATION_LABELS[evaluation.type]} evaluation enabled`}
               >
-                <Check className="h-2.5 w-2.5" />
+                <Check className="h-3 w-3" />
                 {EVALUATION_LABELS[evaluation.type]}
               </span>
             ))}
           </div>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] font-semibold text-[#64748B]">
-            <span className="inline-flex items-center gap-1">
-              <Layers className="h-3 w-3 text-violet-500" />
-              {exam.classCount} classes
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <BookOpen className="h-3 w-3 text-sky-500" />
-              {exam.subjectCount} subjects
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <ShieldCheck className="h-3 w-3 text-emerald-500" />
-              {exam.verifiedCount}/{exam.marksheetCount} approved
-            </span>
+        )}
+
+        <div className="mt-4 grid grid-cols-3 gap-2">
+          <div className="rounded-xl border border-[#EDF2F7] bg-[#F8FAFC] px-3 py-2.5">
+            <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-[#64748B]">
+              <Layers className="h-3.5 w-3.5 text-violet-500" />
+              <span className="hidden sm:inline">Classes</span>
+            </div>
+            <p className="mt-1 text-lg font-black leading-none text-[#0F172A]">{exam.classCount}</p>
+            <p className="mt-1 text-[10px] font-medium text-[#94A3B8] sm:hidden">Classes</p>
+          </div>
+          <div className="rounded-xl border border-[#EDF2F7] bg-[#F8FAFC] px-3 py-2.5">
+            <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-[#64748B]">
+              <BookOpen className="h-3.5 w-3.5 text-sky-500" />
+              <span className="hidden sm:inline">Subjects</span>
+            </div>
+            <p className="mt-1 text-lg font-black leading-none text-[#0F172A]">{exam.subjectCount}</p>
+            <p className="mt-1 text-[10px] font-medium text-[#94A3B8] sm:hidden">Subjects</p>
+          </div>
+          <div className="rounded-xl border border-[#EDF2F7] bg-[#F8FAFC] px-3 py-2.5">
+            <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-[#64748B]">
+              <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
+              <span className="hidden sm:inline">Approved</span>
+            </div>
+            <p className="mt-1 text-lg font-black leading-none text-[#0F172A]">
+              {exam.verifiedCount}
+              <span className="ml-0.5 text-xs font-bold text-[#94A3B8]">/{exam.marksheetCount}</span>
+            </p>
+            <p className="mt-1 text-[10px] font-medium text-[#94A3B8] sm:hidden">Approved</p>
           </div>
         </div>
 
-        <div
-          className="mt-2.5 flex items-center gap-2"
-          aria-label={`Marks approval ${Math.round(completionPct)} percent`}
-        >
-          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#EDE9FE]">
+        <div className="mt-4">
+          <div className="mb-1.5 flex items-center justify-between gap-3 text-[10px] font-semibold text-[#64748B]">
+            <span>Marks approval</span>
+            <span className="font-mono text-[#475569]">{Math.round(completionPct)}%</span>
+          </div>
+          <div
+            className="h-2 overflow-hidden rounded-full bg-[#EDE9FE]"
+            aria-label={`Marks approval ${Math.round(completionPct)} percent`}
+          >
             <div
               className={`h-full rounded-full bg-gradient-to-r ${statusStyle.progress} transition-all duration-500`}
               style={{ width: `${completionPct}%` }}
             />
           </div>
-          <span className="w-8 shrink-0 text-right font-mono text-[10px] font-bold text-[#475569]">
-            {Math.round(completionPct)}%
-          </span>
         </div>
 
-        <div className="mt-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC]/70">
+        <div className="mt-4 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC]/70">
           <button
             type="button"
             onClick={() => setDetailsOpen((open) => !open)}
             aria-expanded={detailsOpen}
             aria-controls={detailsId}
-            className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left transition-colors hover:bg-white/70"
+            className="flex w-full items-center justify-between gap-3 rounded-xl px-3.5 py-3 text-left transition-colors hover:bg-white/80"
           >
-            <span className="inline-flex min-w-0 items-center gap-1.5">
-              <Layers className="h-3.5 w-3.5 shrink-0 text-violet-600" />
-              <span className="shrink-0 text-[10px] font-black uppercase tracking-wider text-violet-700">
-                Classes &amp; subjects
+            <span className="inline-flex min-w-0 items-center gap-2">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-violet-100 text-violet-700">
+                <Layers className="h-4 w-4" />
               </span>
-              <span className="truncate text-[11px] font-semibold text-[#64748B]">
-                {exam.classCount} classes · {exam.subjectCount} subjects
+              <span className="min-w-0">
+                <span className="block text-[11px] font-black uppercase tracking-wider text-violet-700">
+                  Classes &amp; subjects
+                </span>
+                <span className="block truncate text-[11px] font-medium text-[#64748B]">
+                  {exam.classCount} classes · {exam.subjectCount} subjects
+                </span>
               </span>
             </span>
-            <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-bold text-violet-700">
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-violet-100 bg-white px-2.5 py-1.5 text-[11px] font-bold text-violet-700">
               {detailsOpen ? 'Hide' : 'View'}
               <ChevronDown
                 className={`h-3.5 w-3.5 transition-transform ${detailsOpen ? 'rotate-180' : ''}`}
@@ -235,37 +266,37 @@ export function ExamCard({ exam, headerActions, footer, className = '' }: ExamCa
           </button>
 
           {exam.classes.length === 0 ? (
-            <p className="border-t border-dashed border-[#E2E8F0] px-3 py-2 text-[11px] text-[#64748B]">
+            <p className="border-t border-dashed border-[#E2E8F0] px-3.5 py-3 text-[11px] text-[#64748B]">
               No classes configured yet.
             </p>
           ) : detailsOpen ? (
             <div
               id={detailsId}
-              className="max-h-72 space-y-2 overflow-y-auto border-t border-[#E2E8F0] p-2.5"
+              className="max-h-80 space-y-2.5 overflow-y-auto border-t border-[#E2E8F0] p-3"
             >
               {exam.classes.map((classConfig, classIndex) => {
                 const palette = CLASS_CARD_PALETTES[classIndex % CLASS_CARD_PALETTES.length]!;
                 return (
                   <section
                     key={classConfig.id}
-                    className={`overflow-hidden rounded-lg border ${palette.card}`}
+                    className={`overflow-hidden rounded-xl border ${palette.card}`}
                   >
                     <div
-                      className={`flex items-center justify-between gap-2 border-b bg-white/80 px-2.5 py-1.5 ${palette.header}`}
+                      className={`flex items-center justify-between gap-2 border-b bg-white/80 px-3 py-2 ${palette.header}`}
                     >
-                      <div className="flex min-w-0 items-center gap-1.5">
+                      <div className="flex min-w-0 items-center gap-2">
                         <span
-                          className={`h-3.5 w-1 shrink-0 rounded-full bg-gradient-to-b ${palette.accent}`}
+                          className={`h-4 w-1 shrink-0 rounded-full bg-gradient-to-b ${palette.accent}`}
                         />
                         <span
-                          className="truncate text-[11px] font-bold text-[#0F172A]"
+                          className="truncate text-xs font-bold text-[#0F172A]"
                           title={classConfig.className}
                         >
                           {classConfig.className}
                         </span>
                       </div>
                       <span
-                        className={`shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-bold ${palette.chip}`}
+                        className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${palette.chip}`}
                       >
                         {classConfig.subjects.length} subject
                         {classConfig.subjects.length === 1 ? '' : 's'}
@@ -273,18 +304,18 @@ export function ExamCard({ exam, headerActions, footer, className = '' }: ExamCa
                     </div>
 
                     {classConfig.subjects.length === 0 ? (
-                      <p className="px-2.5 py-2 text-[11px] text-[#64748B]">
+                      <p className="px-3 py-2.5 text-[11px] text-[#64748B]">
                         No subjects configured in this class.
                       </p>
                     ) : (
-                      <div className="grid gap-1.5 p-2 sm:grid-cols-2">
+                      <div className="grid gap-2 p-2.5 sm:grid-cols-2">
                         {classConfig.subjects.map((subject) => (
                           <article
                             key={subject.id}
-                            className={`min-w-0 rounded-lg border bg-white p-2 ${palette.subject}`}
+                            className={`min-w-0 rounded-xl border bg-white p-3 ${palette.subject}`}
                           >
                             <p
-                              className="truncate text-[11px] font-bold text-[#0F172A]"
+                              className="truncate text-xs font-bold text-[#0F172A]"
                               title={`${subject.subjectName} (${subject.subjectCode ?? '—'})`}
                             >
                               {subject.subjectName}{' '}
@@ -292,8 +323,8 @@ export function ExamCard({ exam, headerActions, footer, className = '' }: ExamCa
                                 ({subject.subjectCode ?? '—'})
                               </span>
                             </p>
-                            <div className="mt-0.5 flex items-center gap-1 text-[10px]">
-                              <UserPlus className="h-3 w-3 shrink-0 text-violet-500" />
+                            <div className="mt-1 flex items-center gap-1.5 text-[10px]">
+                              <UserPlus className="h-3.5 w-3.5 shrink-0 text-violet-500" />
                               {subject.assignedTeacherName ? (
                                 <span
                                   className="truncate font-medium text-[#475569]"
@@ -305,7 +336,7 @@ export function ExamCard({ exam, headerActions, footer, className = '' }: ExamCa
                                 <span className="italic text-[#94A3B8]">Teacher not assigned</span>
                               )}
                             </div>
-                            <div className="mt-1.5 flex flex-wrap gap-1">
+                            <div className="mt-2 flex flex-wrap gap-1.5">
                               {exam.evaluations.map((enabled) => {
                                 const evaluation = subject.evaluations.find(
                                   (item) => item.type === enabled.type,
@@ -320,11 +351,13 @@ export function ExamCard({ exam, headerActions, footer, className = '' }: ExamCa
                                 return (
                                   <span
                                     key={enabled.type}
-                                    className={`max-w-full truncate rounded-md border px-1.5 py-0.5 text-[9px] font-semibold ${palette.evaluation}`}
+                                    className={`max-w-full rounded-md border px-2 py-1 text-[10px] font-semibold leading-tight ${palette.evaluation}`}
                                     title={`${EVALUATION_LABELS[enabled.type]} · ${evaluation.fullMarks} marks · ${schedule}`}
                                   >
-                                    {EVALUATION_LABELS[enabled.type]} · {evaluation.fullMarks} ·{' '}
-                                    {schedule}
+                                    <span className="block truncate">
+                                      {EVALUATION_LABELS[enabled.type]} · {evaluation.fullMarks}
+                                    </span>
+                                    <span className="block truncate opacity-80">{schedule}</span>
                                   </span>
                                 );
                               })}
@@ -338,18 +371,18 @@ export function ExamCard({ exam, headerActions, footer, className = '' }: ExamCa
               })}
             </div>
           ) : (
-            <div className="flex flex-wrap gap-1 border-t border-dashed border-[#E2E8F0] px-2.5 py-2">
+            <div className="flex flex-wrap gap-1.5 border-t border-dashed border-[#E2E8F0] px-3.5 py-3">
               {exam.classes.slice(0, 4).map((classConfig, index) => (
                 <span
                   key={classConfig.id}
-                  className={`max-w-full truncate rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${CLASS_CARD_PALETTES[index % CLASS_CARD_PALETTES.length]!.chip}`}
+                  className={`max-w-full truncate rounded-lg px-2 py-1 text-[10px] font-semibold ${CLASS_CARD_PALETTES[index % CLASS_CARD_PALETTES.length]!.chip}`}
                   title={`${classConfig.className} · ${classConfig.subjects.length} subjects`}
                 >
                   {classConfig.className} · {classConfig.subjects.length}
                 </span>
               ))}
               {exam.classes.length > 4 && (
-                <span className="rounded-md bg-[#F1F5F9] px-1.5 py-0.5 text-[10px] font-semibold text-[#64748B]">
+                <span className="rounded-lg bg-[#F1F5F9] px-2 py-1 text-[10px] font-semibold text-[#64748B]">
                   +{exam.classes.length - 4} more
                 </span>
               )}
@@ -358,7 +391,7 @@ export function ExamCard({ exam, headerActions, footer, className = '' }: ExamCa
         </div>
 
         {footer && (
-          <div className="mt-auto flex flex-wrap items-center gap-1.5 border-t border-[#F1F5F9] pt-3">
+          <div className="mt-auto grid grid-cols-1 gap-2 border-t border-[#F1F5F9] pt-4 sm:flex sm:flex-wrap sm:items-center">
             {footer}
           </div>
         )}

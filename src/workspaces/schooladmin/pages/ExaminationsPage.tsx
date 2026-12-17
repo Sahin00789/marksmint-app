@@ -310,7 +310,6 @@ export const ExaminationsPage: React.FC = () => {
               exam={exam}
               headerActions={
                 <>
-                  
                   <button
                     type="button"
                     aria-label={`Edit ${exam.name}`}
@@ -321,9 +320,9 @@ export const ExaminationsPage: React.FC = () => {
                     }
                     disabled={exam.status === 'LOCKED'}
                     onClick={() => setEditingExam(exam)}
-                    className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[#E2E8F0] bg-white text-[#475569] transition-colors hover:border-violet-200 hover:text-violet-700 disabled:cursor-not-allowed disabled:opacity-40"
+                    className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#E2E8F0] bg-white text-[#475569] transition-colors hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700 disabled:cursor-not-allowed disabled:opacity-40"
                   >
-                    <Pencil className="h-3.5 w-3.5" />
+                    <Pencil className="h-4 w-4" />
                   </button>
                   <button
                     type="button"
@@ -335,9 +334,9 @@ export const ExaminationsPage: React.FC = () => {
                       setDeleteReason('');
                       setDeleteError(null);
                     }}
-                    className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-rose-100 bg-rose-50 text-rose-600 transition-colors hover:bg-rose-100"
+                    className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-rose-100 bg-rose-50 text-rose-600 transition-colors hover:bg-rose-100"
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
+                    <Trash2 className="h-4 w-4" />
                   </button>
                 </>
               }
@@ -348,9 +347,9 @@ export const ExaminationsPage: React.FC = () => {
                     onClick={() =>
                       setJobModal({ examId: exam.id, examName: exam.name, job: 'add-class' })
                     }
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#7C3AED] px-2.5 py-1.5 text-[10px] font-bold text-white transition-colors hover:bg-[#6D28D9]"
+                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#7C3AED] px-3.5 py-2.5 text-xs font-bold text-white transition-colors hover:bg-[#6D28D9] sm:justify-start"
                   >
-                    <Layers className="h-3.5 w-3.5" />
+                    <Layers className="h-4 w-4" />
                     Class &amp; subject setup
                   </button>
                   <button
@@ -358,9 +357,9 @@ export const ExaminationsPage: React.FC = () => {
                     onClick={() =>
                       setJobModal({ examId: exam.id, examName: exam.name, job: 'schedule' })
                     }
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1.5 text-[10px] font-bold text-[#334155] transition-colors hover:border-violet-200 hover:bg-violet-50/60"
+                    className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#E2E8F0] bg-white px-3.5 py-2.5 text-xs font-bold text-[#334155] transition-colors hover:border-violet-200 hover:bg-violet-50/60 sm:justify-start"
                   >
-                    <CalendarClock className="h-3.5 w-3.5 text-violet-600" />
+                    <CalendarClock className="h-4 w-4 text-violet-600" />
                     Schedule
                   </button>
                   <button
@@ -368,9 +367,9 @@ export const ExaminationsPage: React.FC = () => {
                     onClick={() =>
                       setJobModal({ examId: exam.id, examName: exam.name, job: 'assign-teacher' })
                     }
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1.5 text-[10px] font-bold text-[#334155] transition-colors hover:border-violet-200 hover:bg-violet-50/60"
+                    className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#E2E8F0] bg-white px-3.5 py-2.5 text-xs font-bold text-[#334155] transition-colors hover:border-violet-200 hover:bg-violet-50/60 sm:justify-start"
                   >
-                    <UserPlus className="h-3.5 w-3.5 text-violet-600" />
+                    <UserPlus className="h-4 w-4 text-violet-600" />
                     Assign teacher
                   </button>
                 </>
@@ -1071,19 +1070,19 @@ function AddClassJobModal({
                   if (!current) return null;
                   return (
                     <section className="overflow-hidden rounded-xl border border-[#E2E8F0] bg-white">
-                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] bg-slate-50 px-3 py-2.5">
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-bold text-[#0F172A]">{current.schoolClass.name}</span>
+                      <div className="flex flex-col gap-3 border-b border-[#E2E8F0] bg-slate-50 px-3 py-3 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-bold text-[#0F172A]">{current.schoolClass.name}</span>
                           {current.examClass ? (
                             <Pill tone="success">In exam</Pill>
                           ) : (
                             <Pill tone="neutral">Not added</Pill>
                           )}
-                        </div>
-                        <div className="flex flex-wrap items-center gap-2">
                           <span className="text-[11px] text-[#64748B]">
                             {current.subjects.length} subjects · {current.configuredCount} configured
                           </span>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
                           <button
                             type="button"
                             disabled={
@@ -1104,7 +1103,7 @@ function AddClassJobModal({
                                   .map((subject) => subject.subjectId),
                               )
                             }
-                            className="rounded-lg border border-teal-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#0F766E] hover:bg-teal-50 disabled:opacity-50"
+                            className="inline-flex items-center justify-center rounded-xl border border-teal-200 bg-white px-3 py-2 text-[11px] font-semibold text-[#0F766E] hover:bg-teal-50 disabled:opacity-50"
                           >
                             Enable all
                           </button>
@@ -1117,7 +1116,7 @@ function AddClassJobModal({
                               mutation.isPending
                             }
                             onClick={() => disableAllSubjects(current)}
-                            className="rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50"
+                            className="inline-flex items-center justify-center rounded-xl border border-rose-200 bg-white px-3 py-2 text-[11px] font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50"
                           >
                             Disable all
                           </button>
@@ -1139,7 +1138,7 @@ function AddClassJobModal({
                             return (
                               <div
                                 key={subject.subjectId}
-                                className="grid gap-3 border-b border-[#E2E8F0] px-3 py-3 last:border-0 sm:grid-cols-[minmax(0,1fr)_minmax(170px,auto)_auto] sm:items-center"
+                                className="grid gap-3 border-b border-[#E2E8F0] px-3 py-3 last:border-0 sm:grid-cols-[minmax(0,1fr)_minmax(170px,auto)_auto] sm:items-center sm:gap-4 sm:px-4"
                               >
                                 <div className="flex min-w-0 items-center gap-2.5">
                                   <input
@@ -1238,7 +1237,7 @@ function AddClassJobModal({
                                   )}
                                 </div>
 
-                                <div className="flex items-center justify-start gap-2 sm:justify-end">
+                                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-dashed border-[#F1F5F9] pt-2 sm:justify-end sm:border-0 sm:pt-0">
                                   {configured && !isEditing ? (
                                     <>
                                       <Pill tone="info">Configured</Pill>
