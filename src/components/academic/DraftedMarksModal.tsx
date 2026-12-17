@@ -768,26 +768,26 @@ export const DraftedMarksModal: React.FC<DraftedMarksModalProps> = ({
           </div>
 
           <div className="max-h-[55vh] overflow-auto rounded-xl border border-[#E2E8F0] [-webkit-overflow-scrolling:touch]">
-            <table className="min-w-[720px] sm:min-w-full text-sm">
-              <thead className="sticky top-0 bg-slate-50 text-left text-[10px] sm:text-[11px] uppercase tracking-wide text-[#64748B]">
+            <table className="min-w-full text-xs sm:text-sm">
+              <thead className="sticky top-0 bg-slate-50 text-left text-[9px] sm:text-[10px] uppercase tracking-wide text-[#64748B]">
                 <tr>
-                  <th className="px-2 py-1.5 sm:px-3 sm:py-2">Roll</th>
-                  <th className="px-2 py-1.5 sm:px-3 sm:py-2">Student</th>
+                  <th className="px-1.5 py-1 sm:px-2 sm:py-1.5">Roll</th>
+                  <th className="px-1.5 py-1 sm:px-2 sm:py-1.5">Student</th>
                   <th
-                    className="px-2 py-1.5 sm:px-3 sm:py-2"
+                    className="px-1.5 py-1 sm:px-2 sm:py-1.5"
                     title={`Approved ${approvedMarksScope} currently on record`}
                   >
-                    Approved marks
-                    <span className="mt-0.5 block text-[10px] font-normal normal-case tracking-normal text-[#94A3B8]">
+                    Approved
+                    <span className="mt-0.5 block text-[9px] font-normal normal-case tracking-normal text-[#94A3B8]">
                       {approvedMarksScope}
                     </span>
                   </th>
                   {components.map((component) => (
-                    <th key={component.id} className="px-2 py-1.5 sm:px-3 sm:py-2">
+                    <th key={component.id} className="px-1.5 py-1 sm:px-2 sm:py-1.5 whitespace-nowrap">
                       {component.name} ({component.maxMarks})
                     </th>
                   ))}
-                  <th className="px-2 py-1.5 sm:px-3 sm:py-2">Source</th>
+                  <th className="px-1.5 py-1 sm:px-2 sm:py-1.5">Src</th>
                 </tr>
               </thead>
               <tbody>
@@ -809,9 +809,9 @@ export const DraftedMarksModal: React.FC<DraftedMarksModalProps> = ({
                       (hasComponentEntry ? row.lastUpdatedSource : null));
                   return (
                     <tr key={row.studentMarkId} className="border-t border-[#F1F5F9]">
-                      <td className="px-2 py-1.5 sm:px-3 sm:py-2 text-[#64748B]">{row.rollNumber ?? '—'}</td>
-                      <td className="px-2 py-1.5 sm:px-3 sm:py-2 font-medium text-[#0F172A]">{row.studentName}</td>
-                      <td className="px-2 py-1.5 sm:px-3 sm:py-2 font-mono text-xs text-[#64748B]">
+                      <td className="px-1.5 py-1 sm:px-2 sm:py-1.5 text-[#64748B]">{row.rollNumber ?? '—'}</td>
+                      <td className="px-1.5 py-1 sm:px-2 sm:py-1.5 font-medium text-[#0F172A]">{row.studentName}</td>
+                      <td className="px-1.5 py-1 sm:px-2 sm:py-1.5 font-mono text-[11px] text-[#64748B]">
                         {approvedMarksLabel(acceptedByStudent.get(row.studentId), activeComponentId)}
                       </td>
                       {components.map((component) => {
@@ -819,8 +819,8 @@ export const DraftedMarksModal: React.FC<DraftedMarksModalProps> = ({
                         const inputDisabled =
                           !draft || evaluationReadOnly || busy || componentStatus === 'ABSENT' || componentStatus === 'EXEMPTED';
                         return (
-                          <td key={component.id} className="px-2 py-1.5 sm:px-3 sm:py-2">
-                            <div className="flex flex-col gap-1">
+                          <td key={component.id} className="px-1.5 py-1 sm:px-2 sm:py-1.5">
+                            <div className="flex flex-col gap-0.5">
                               <input
                                 type="number"
                                 min={0}
@@ -848,7 +848,7 @@ export const DraftedMarksModal: React.FC<DraftedMarksModalProps> = ({
                                     },
                                   });
                                 }}
-                                className="w-20 rounded-lg border border-[#CBD5E1] px-2 py-1 text-right font-mono text-xs disabled:bg-slate-100 disabled:text-slate-400"
+                                className="w-14 sm:w-16 rounded border border-[#CBD5E1] px-1 py-0.5 text-right font-mono text-[11px] disabled:bg-slate-100 disabled:text-slate-400"
                               />
                               <select
                                 value={componentStatus}
@@ -870,18 +870,18 @@ export const DraftedMarksModal: React.FC<DraftedMarksModalProps> = ({
                                     },
                                   });
                                 }}
-                                className="w-20 rounded-lg border border-[#CBD5E1] px-1 py-0.5 text-[10px] disabled:bg-slate-100 disabled:text-slate-400"
+                                className="w-14 sm:w-16 rounded border border-[#CBD5E1] px-0.5 py-0.5 text-[9px] disabled:bg-slate-100 disabled:text-slate-400"
                               >
-                                <option value="NOT_ENTERED">Not entered</option>
-                                <option value="PRESENT">Present</option>
-                                <option value="ABSENT">Absent</option>
-                                {detail.isOptional && <option value="EXEMPTED">Exempted</option>}
+                                <option value="NOT_ENTERED">N/E</option>
+                                <option value="PRESENT">Pres</option>
+                                <option value="ABSENT">Abs</option>
+                                {detail.isOptional && <option value="EXEMPTED">Ext</option>}
                               </select>
                             </div>
                           </td>
                         );
                       })}
-                      <td className="px-2 py-1.5 sm:px-3 sm:py-2">
+                      <td className="px-1.5 py-1 sm:px-2 sm:py-1.5">
                         <Pill tone={edited ? 'info' : 'neutral'}>
                           {SOURCE_LABELS[source ?? ''] ?? '—'}
                         </Pill>
