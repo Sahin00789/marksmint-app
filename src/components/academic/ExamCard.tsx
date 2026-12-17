@@ -128,22 +128,28 @@ export function ExamCard({ exam, headerActions, footer, className = '' }: ExamCa
   }
   const scheduleComplete = scheduleTotal > 0 && scheduleDone === scheduleTotal;
   const teachersComplete = totalSubjects > 0 && assignedSubjects === totalSubjects;
+  const overallPct =
+    (((setupDone ? 1 : 0) +
+      (scheduleTotal === 0 ? 0 : scheduleDone / scheduleTotal) +
+      (totalSubjects === 0 ? 0 : assignedSubjects / totalSubjects)) /
+      3) *
+    100;
   const timelineSteps = [
     {
-      label: 'Setup',
-      detail: setupDone ? `${exam.classCount} classes · ${exam.subjectCount} subjects` : 'Pending',
+      label: 'Class setup',
+      detail: setupDone ? `${exam.classCount} classes · ${exam.subjectCount} subjects` : 'Not configured',
       done: setupDone,
       current: !setupDone,
     },
     {
       label: 'Schedule',
-      detail: scheduleTotal === 0 ? 'No subjects' : `${scheduleDone}/${scheduleTotal} set`,
+      detail: scheduleTotal === 0 ? 'Not set' : scheduleComplete ? 'Complete' : `${scheduleDone}/${scheduleTotal} set`,
       done: scheduleComplete,
       current: setupDone && !scheduleComplete,
     },
     {
-      label: 'Teachers',
-      detail: totalSubjects === 0 ? 'No subjects' : `${assignedSubjects}/${totalSubjects} assigned`,
+      label: 'Teacher assign',
+      detail: totalSubjects === 0 ? 'Not assigned' : teachersComplete ? 'Complete' : `${assignedSubjects}/${totalSubjects} assigned`,
       done: teachersComplete,
       current: setupDone && !teachersComplete,
     },
@@ -227,9 +233,9 @@ export function ExamCard({ exam, headerActions, footer, className = '' }: ExamCa
 
         <div className="mt-4 rounded-xl border border-[#EDF2F7] bg-[#F8FAFC] px-3 py-3">
           <div className="mb-3 flex items-center justify-between gap-3">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">Exam progress</p>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">Exam setup</p>
             <span className="text-[10px] font-semibold text-[#64748B]">
-              {scheduleTotal > 0 ? `${scheduleDone}/${scheduleTotal} scheduled` : 'No schedule'}
+              {[setupDone, scheduleComplete, teachersComplete].filter(Boolean).length}/3 complete
             </span>
           </div>
 
@@ -270,11 +276,11 @@ export function ExamCard({ exam, headerActions, footer, className = '' }: ExamCa
           <div className="mt-3">
             <div
               className="h-1.5 overflow-hidden rounded-full bg-[#EDE9FE]"
-              aria-label={`Schedule completion ${scheduleTotal === 0 ? 0 : Math.round((scheduleDone / scheduleTotal) * 100)} percent`}
+              aria-label={`Exam setup progress ${Math.round(overallPct)} percent`}
             >
               <div
                 className={`h-full rounded-full bg-gradient-to-r ${statusStyle.progress} transition-all duration-500`}
-                style={{ width: `${scheduleTotal === 0 ? 0 : (scheduleDone / scheduleTotal) * 100}%` }}
+                style={{ width: `${overallPct}%` }}
               />
             </div>
           </div>
