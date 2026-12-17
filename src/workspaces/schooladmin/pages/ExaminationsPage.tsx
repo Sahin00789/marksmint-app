@@ -320,7 +320,7 @@ export const ExaminationsPage: React.FC = () => {
                     }
                     disabled={exam.status === 'LOCKED'}
                     onClick={() => setEditingExam(exam)}
-                    className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#E2E8F0] bg-white text-[#475569] transition-colors hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700 disabled:cursor-not-allowed disabled:opacity-40"
+                    className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#E2E8F0] bg-white text-[#475569] transition-colors hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700 disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     <Pencil className="h-4 w-4" />
                   </button>
@@ -334,45 +334,47 @@ export const ExaminationsPage: React.FC = () => {
                       setDeleteReason('');
                       setDeleteError(null);
                     }}
-                    className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-rose-100 bg-rose-50 text-rose-600 transition-colors hover:bg-rose-100"
+                    className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-rose-100 bg-rose-50 text-rose-600 transition-colors hover:bg-rose-100"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
                 </>
               }
               footer={
-                <>
+                <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
                   <button
                     type="button"
                     onClick={() =>
                       setJobModal({ examId: exam.id, examName: exam.name, job: 'add-class' })
                     }
-                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#7C3AED] px-3.5 py-2.5 text-xs font-bold text-white transition-colors hover:bg-[#6D28D9] sm:justify-start"
+                    className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#7C3AED] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#6D28D9] sm:w-auto sm:justify-start"
                   >
                     <Layers className="h-4 w-4" />
                     Class &amp; subject setup
                   </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setJobModal({ examId: exam.id, examName: exam.name, job: 'schedule' })
-                    }
-                    className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#E2E8F0] bg-white px-3.5 py-2.5 text-xs font-bold text-[#334155] transition-colors hover:border-violet-200 hover:bg-violet-50/60 sm:justify-start"
-                  >
-                    <CalendarClock className="h-4 w-4 text-violet-600" />
-                    Schedule
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setJobModal({ examId: exam.id, examName: exam.name, job: 'assign-teacher' })
-                    }
-                    className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#E2E8F0] bg-white px-3.5 py-2.5 text-xs font-bold text-[#334155] transition-colors hover:border-violet-200 hover:bg-violet-50/60 sm:justify-start"
-                  >
-                    <UserPlus className="h-4 w-4 text-violet-600" />
-                    Assign teacher
-                  </button>
-                </>
+                  <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setJobModal({ examId: exam.id, examName: exam.name, job: 'schedule' })
+                      }
+                      className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm font-semibold text-[#334155] transition-colors hover:border-violet-200 hover:bg-violet-50/60"
+                    >
+                      <CalendarClock className="h-4 w-4 text-violet-600" />
+                      Schedule
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setJobModal({ examId: exam.id, examName: exam.name, job: 'assign-teacher' })
+                      }
+                      className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm font-semibold text-[#334155] transition-colors hover:border-violet-200 hover:bg-violet-50/60"
+                    >
+                      <UserPlus className="h-4 w-4 text-violet-600" />
+                      Assign teacher
+                    </button>
+                  </div>
+                </div>
               }
             />
           </m.div>

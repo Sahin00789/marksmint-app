@@ -123,39 +123,37 @@ export function ExamCard({ exam, headerActions, footer, className = '' }: ExamCa
 
       <header className="px-4 pb-4 pt-5 sm:px-5">
         <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span
-                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-black uppercase tracking-wider ring-1 ${statusStyle.chip}`}
-              >
-                <span className={`h-1.5 w-1.5 rounded-full ${statusStyle.dot}`} />
-                {statusStyle.label}
-              </span>
-              <span
-                className="inline-flex items-center gap-1 rounded-full bg-violet-50 px-2.5 py-1 text-[10px] font-bold text-violet-700 ring-1 ring-violet-100"
-                title={`Print/display sequence ${exam.sequenceNumber} for ${exam.academicYearName}`}
-              >
-                <Hash className="h-3 w-3" />
-                {exam.sequenceNumber}
-              </span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#F1F5F9] px-2.5 py-1 text-[10px] font-bold text-[#475569]">
-                <Calendar className="h-3 w-3" />
-                {exam.academicYearName}
-              </span>
-            </div>
-
-            <h2
-              className="mt-3 line-clamp-2 text-lg font-black leading-snug tracking-tight text-[#0F172A] sm:text-[1.15rem]"
-              title={exam.name}
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-black uppercase tracking-wider ring-1 ${statusStyle.chip}`}
             >
-              {exam.name}
-            </h2>
+              <span className={`h-1.5 w-1.5 rounded-full ${statusStyle.dot}`} />
+              {statusStyle.label}
+            </span>
+            <span
+              className="inline-flex items-center gap-1 rounded-full bg-violet-50 px-2.5 py-1 text-[10px] font-bold text-violet-700 ring-1 ring-violet-100"
+              title={`Print/display sequence ${exam.sequenceNumber} for ${exam.academicYearName}`}
+            >
+              <Hash className="h-3 w-3" />
+              {exam.sequenceNumber}
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#F1F5F9] px-2.5 py-1 text-[10px] font-bold text-[#475569]">
+              <Calendar className="h-3 w-3" />
+              {exam.academicYearName}
+            </span>
           </div>
 
           {headerActions && (
-            <div className="flex shrink-0 items-center gap-1.5 self-start">{headerActions}</div>
+            <div className="flex shrink-0 items-center gap-1.5">{headerActions}</div>
           )}
         </div>
+
+        <h2
+          className="mt-3 line-clamp-2 text-lg font-black leading-snug tracking-tight text-[#0F172A] sm:text-[1.15rem]"
+          title={exam.name}
+        >
+          {exam.name}
+        </h2>
 
         <div className="mt-3 flex flex-col gap-2 text-[11px] text-[#64748B] sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4 sm:gap-y-1">
           <span className="inline-flex items-center gap-1.5 font-medium text-[#475569]">
@@ -191,32 +189,29 @@ export function ExamCard({ exam, headerActions, footer, className = '' }: ExamCa
         )}
 
         <div className="mt-4 grid grid-cols-3 gap-2">
-          <div className="rounded-xl border border-[#EDF2F7] bg-[#F8FAFC] px-3 py-2.5">
-            <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-[#64748B]">
-              <Layers className="h-3.5 w-3.5 text-violet-500" />
-              <span className="hidden sm:inline">Classes</span>
+          <div className="min-w-0 rounded-xl border border-[#EDF2F7] bg-[#F8FAFC] px-2.5 py-2 sm:px-3">
+            <div className="flex items-center gap-1.5 text-[#64748B]">
+              <Layers className="h-3.5 w-3.5 shrink-0 text-violet-500" />
+              <span className="truncate text-[10px] font-semibold">Classes</span>
             </div>
-            <p className="mt-1 text-lg font-black leading-none text-[#0F172A]">{exam.classCount}</p>
-            <p className="mt-1 text-[10px] font-medium text-[#94A3B8] sm:hidden">Classes</p>
+            <p className="mt-1 text-sm font-bold leading-none text-[#0F172A] sm:text-base">{exam.classCount}</p>
           </div>
-          <div className="rounded-xl border border-[#EDF2F7] bg-[#F8FAFC] px-3 py-2.5">
-            <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-[#64748B]">
-              <BookOpen className="h-3.5 w-3.5 text-sky-500" />
-              <span className="hidden sm:inline">Subjects</span>
+          <div className="min-w-0 rounded-xl border border-[#EDF2F7] bg-[#F8FAFC] px-2.5 py-2 sm:px-3">
+            <div className="flex items-center gap-1.5 text-[#64748B]">
+              <BookOpen className="h-3.5 w-3.5 shrink-0 text-sky-500" />
+              <span className="truncate text-[10px] font-semibold">Subjects</span>
             </div>
-            <p className="mt-1 text-lg font-black leading-none text-[#0F172A]">{exam.subjectCount}</p>
-            <p className="mt-1 text-[10px] font-medium text-[#94A3B8] sm:hidden">Subjects</p>
+            <p className="mt-1 text-sm font-bold leading-none text-[#0F172A] sm:text-base">{exam.subjectCount}</p>
           </div>
-          <div className="rounded-xl border border-[#EDF2F7] bg-[#F8FAFC] px-3 py-2.5">
-            <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-[#64748B]">
-              <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
-              <span className="hidden sm:inline">Approved</span>
+          <div className="min-w-0 rounded-xl border border-[#EDF2F7] bg-[#F8FAFC] px-2.5 py-2 sm:px-3">
+            <div className="flex items-center gap-1.5 text-[#64748B]">
+              <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
+              <span className="truncate text-[10px] font-semibold">Approved</span>
             </div>
-            <p className="mt-1 text-lg font-black leading-none text-[#0F172A]">
+            <p className="mt-1 text-sm font-bold leading-none text-[#0F172A] sm:text-base">
               {exam.verifiedCount}
-              <span className="ml-0.5 text-xs font-bold text-[#94A3B8]">/{exam.marksheetCount}</span>
+              <span className="text-[11px] font-semibold text-[#94A3B8]">/{exam.marksheetCount}</span>
             </p>
-            <p className="mt-1 text-[10px] font-medium text-[#94A3B8] sm:hidden">Approved</p>
           </div>
         </div>
 
@@ -391,7 +386,7 @@ export function ExamCard({ exam, headerActions, footer, className = '' }: ExamCa
         </div>
 
         {footer && (
-          <div className="mt-auto grid grid-cols-1 gap-2 border-t border-[#F1F5F9] pt-4 sm:flex sm:flex-wrap sm:items-center">
+          <div className="mt-auto border-t border-[#F1F5F9] pt-4">
             {footer}
           </div>
         )}
