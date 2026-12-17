@@ -210,14 +210,14 @@ function WorkflowFlow({
   const counts = { DRAFTED: 0, SUBMITTED: 0, APPROVED: 0, RETURNED: 0 };
   for (const row of rows) counts[workflowStage(row.status)] += 1;
 
-  const current =
+  const state =
     counts.RETURNED > 0
       ? {
           label: 'Returned for redraft',
-          detail: `${counts.RETURNED}/${total} evaluation${counts.RETURNED === 1 ? '' : 's'} returned`,
+          detail: `${counts.RETURNED}/${total} returned`,
           tone: 'text-rose-700 bg-rose-50 ring-rose-100',
           dot: 'bg-rose-500',
-          next: 'Resubmit for approval',
+          next: 'Redraft & resubmit',
         }
       : counts.APPROVED === total && total > 0
         ? {
@@ -225,7 +225,7 @@ function WorkflowFlow({
             detail: `${counts.APPROVED}/${total} evaluations approved`,
             tone: 'text-emerald-700 bg-emerald-50 ring-emerald-100',
             dot: 'bg-emerald-500',
-            next: 'No action needed',
+            next: null,
           }
         : counts.SUBMITTED > 0
           ? {
@@ -237,43 +237,42 @@ function WorkflowFlow({
             }
           : {
               label: 'Drafted',
-              detail:
-                total === 0
-                  ? 'No evaluations yet'
-                  : `${counts.DRAFTED + counts.RETURNED}/${total} in draft`,
+              detail: total === 0 ? 'No evaluations yet' : `${counts.DRAFTED}/${total} in draft`,
               tone: 'text-teal-700 bg-teal-50 ring-teal-100',
               dot: 'bg-teal-500',
               next: 'Submit for approval',
             };
 
-  const stepIndex =
-    current.label === 'Approved' ? 3 : current.label === 'Submitted' ? 2 : 1;
+  if (!state.next) {
+    return (
+      <div className={`flex items-center gap-2.5 rounded-lg px-3 py-2 ring-1 ${state.tone}`}>
+        <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${state.dot}`} />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[12px] font-bold">{state.label}</p>
+          <p className="truncate text-[10px] opacity-80">{state.detail}</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="rounded-lg border border-[#EEF2F7] bg-white px-2.5 py-2">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-[10px] font-bold uppercase tracking-wide text-[#94A3B8]">Workflow</p>
-        <p className="text-[10px] text-[#94A3B8]">Step {stepIndex}/3</p>
-      </div>
-
-      <div className="mt-2 flex flex-wrap items-center gap-2">
-        <div className={`inline-flex min-w-0 items-center gap-2 rounded-lg px-2.5 py-1.5 ring-1 ${current.tone}`}>
-          <span className={`h-2 w-2 shrink-0 rounded-full ${current.dot}`} />
+      <div className="flex items-center gap-2">
+        <div className={`inline-flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2.5 py-1.5 ring-1 ${state.tone}`}>
+          <span className={`h-2 w-2 shrink-0 rounded-full ${state.dot}`} />
           <div className="min-w-0">
-            <p className="text-[10px] font-semibold uppercase tracking-wide opacity-80">Current</p>
-            <p className="truncate text-[11px] font-bold">{current.label}</p>
+            <p className="truncate text-[11px] font-bold">{state.label}</p>
+            <p className="truncate text-[10px] opacity-80">{state.detail}</p>
           </div>
         </div>
 
         <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[#94A3B8]" />
 
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <p className="text-[10px] font-semibold uppercase tracking-wide text-[#94A3B8]">Next step</p>
-          <p className="truncate text-[11px] font-semibold text-[#334155]">{current.next}</p>
+          <p className="truncate text-[11px] font-semibold text-[#334155]">{state.next}</p>
         </div>
       </div>
-
-      <p className="mt-1.5 text-[10px] text-[#64748B]">{current.detail}</p>
     </div>
   );
 }
