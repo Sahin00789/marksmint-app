@@ -201,7 +201,7 @@ function workflowStage(status: MarksheetStatus | null) {
   return 'DRAFTED' as const;
 }
 
-function WorkflowFlow({
+function SubjectNextStep({
   rows,
 }: {
   rows: Array<{ key: string; status: MarksheetStatus | null; completion: number }>;
@@ -210,69 +210,25 @@ function WorkflowFlow({
   const counts = { DRAFTED: 0, SUBMITTED: 0, APPROVED: 0, RETURNED: 0 };
   for (const row of rows) counts[workflowStage(row.status)] += 1;
 
-  const state =
+  const next =
     counts.RETURNED > 0
-      ? {
-          label: 'Returned for redraft',
-          detail: `${counts.RETURNED}/${total} returned`,
-          tone: 'text-rose-700 bg-rose-50 ring-rose-100',
-          dot: 'bg-rose-500',
-          next: 'Redraft & resubmit',
-        }
+      ? { label: 'Redraft & resubmit', detail: `${counts.RETURNED}/${total} returned`, tone: 'text-rose-700 bg-rose-50 ring-rose-100', dot: 'bg-rose-500' }
       : counts.APPROVED === total && total > 0
-        ? {
-            label: 'Approved',
-            detail: `${counts.APPROVED}/${total} evaluations approved`,
-            tone: 'text-emerald-700 bg-emerald-50 ring-emerald-100',
-            dot: 'bg-emerald-500',
-            next: null,
-          }
+        ? null
         : counts.SUBMITTED > 0
-          ? {
-              label: 'Submitted',
-              detail: `${counts.SUBMITTED}/${total} waiting for approval`,
-              tone: 'text-amber-700 bg-amber-50 ring-amber-100',
-              dot: 'bg-amber-500',
-              next: 'Approval',
-            }
-          : {
-              label: 'Drafted',
-              detail: total === 0 ? 'No evaluations yet' : `${counts.DRAFTED}/${total} in draft`,
-              tone: 'text-teal-700 bg-teal-50 ring-teal-100',
-              dot: 'bg-teal-500',
-              next: 'Submit for approval',
-            };
+          ? { label: 'Waiting for approval', detail: `${counts.SUBMITTED}/${total} submitted`, tone: 'text-amber-700 bg-amber-50 ring-amber-100', dot: 'bg-amber-500' }
+          : { label: 'Submit for approval', detail: total === 0 ? 'No evaluations yet' : `${counts.DRAFTED}/${total} in draft`, tone: 'text-teal-700 bg-teal-50 ring-teal-100', dot: 'bg-teal-500' };
 
-  if (!state.next) {
-    return (
-      <div className={`flex items-center gap-2.5 rounded-lg px-3 py-2 ring-1 ${state.tone}`}>
-        <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${state.dot}`} />
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-[12px] font-bold">{state.label}</p>
-          <p className="truncate text-[10px] opacity-80">{state.detail}</p>
-        </div>
-      </div>
-    );
-  }
+  if (!next) return null;
 
   return (
-    <div className="rounded-lg border border-[#EEF2F7] bg-white px-2.5 py-2">
-      <div className="flex items-center gap-2">
-        <div className={`inline-flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2.5 py-1.5 ring-1 ${state.tone}`}>
-          <span className={`h-2 w-2 shrink-0 rounded-full ${state.dot}`} />
-          <div className="min-w-0">
-            <p className="truncate text-[11px] font-bold">{state.label}</p>
-            <p className="truncate text-[10px] opacity-80">{state.detail}</p>
-          </div>
-        </div>
-
-        <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[#94A3B8]" />
-
-        <div className="min-w-0 flex-1">
-          <p className="text-[10px] font-semibold uppercase tracking-wide text-[#94A3B8]">Next step</p>
-          <p className="truncate text-[11px] font-semibold text-[#334155]">{state.next}</p>
-        </div>
+    <div className={`flex items-center gap-2 rounded-lg px-2.5 py-2 ring-1 ${next.tone}`}>
+      <span className={`h-2 w-2 shrink-0 rounded-full ${next.dot}`} />
+      <div className="min-w-0 flex-1">
+        <p className="text-[10px] font-semibold uppercase tracking-wide opacity-75">Next step</p>
+        <p className="truncate text-[11px] font-bold">{next.label}</p>
       </div>
+      <p className="shrink-0 text-[10px] font-medium opacity-80">{next.detail}</p>
     </div>
   );
 }
@@ -717,8 +673,6 @@ export const MarksManagementPage: React.FC = () => {
                   (sheet) => sheet.id === subject.primaryMarksheetId,
                 ) ?? subject.sheets[0];
                 const canUpdate = subject.status === 'DRAFT' || subject.status === 'REJECTED';
-                const subjectComplete =
-                  subject.totalSlots > 0 && subject.resolved === subject.totalSlots;
                 const remainingEntries = Math.max(0, subject.totalSlots - subject.resolved);
                 return (
                   <article
@@ -796,12 +750,12 @@ export const MarksManagementPage: React.FC = () => {
                       )}
 
                       <div className="mt-3 space-y-2 sm:mt-4">
-                        <WorkflowFlow rows={subject.evaluationRows} />
+                        <SubjectNextStep rows={subject.evaluationRows} />
 
                         <div className="rounded-lg border border-[#EEF2F7] bg-[#FAFCFF] px-2.5 py-2">
                           <div className="flex items-center justify-between gap-2">
                             <p className="text-[10px] font-bold uppercase tracking-wide text-[#94A3B8]">
-                              Evaluation timeline
+                              Evaluations
                             </p>
                             <p className="text-[10px] font-semibold text-[#64748B]">
                               {subject.resolved}/{subject.totalSlots} entries
@@ -811,16 +765,7 @@ export const MarksManagementPage: React.FC = () => {
 
                           <div className="mt-2">
                             {subject.evaluationRows.length === 0 ? (
-                              <div className="flex items-center gap-2.5">
-                                <RadialProgress
-                                  value={subject.completion}
-                                  size={32}
-                                  stroke={3}
-                                  tone={subjectComplete ? 'success' : subject.completion === 0 ? 'muted' : 'default'}
-                                  label={`Subject completion ${subject.completion}%`}
-                                />
-                                <span className="text-[11px] text-[#64748B]">No evaluations configured</span>
-                              </div>
+                              <span className="text-[11px] text-[#64748B]">No evaluations configured</span>
                             ) : (
                               <div className="space-y-0">
                                 {subject.evaluationRows.map((row, index) => {
@@ -839,22 +784,26 @@ export const MarksManagementPage: React.FC = () => {
                                         : 'muted';
                                   const stageLabel =
                                     stage === 'RETURNED'
-                                      ? 'Returned for redraft'
+                                      ? 'Returned'
                                       : stage === 'SUBMITTED'
                                         ? 'Submitted'
                                         : stage === 'APPROVED'
                                           ? 'Approved'
-                                          : 'Drafted';
+                                          : row.completion > 0 || row.status
+                                            ? 'Drafted'
+                                            : 'Not started';
+                                  const stageText =
+                                    rejected
+                                      ? 'text-rose-600'
+                                      : stage === 'APPROVED'
+                                        ? 'text-emerald-700'
+                                        : stage === 'SUBMITTED'
+                                          ? 'text-amber-700'
+                                          : 'text-[#64748B]';
                                   return (
                                     <div key={row.key} className="flex gap-2.5">
                                       <div className="flex w-7 shrink-0 flex-col items-center">
-                                        <RadialProgress
-                                          value={row.completion}
-                                          size={28}
-                                          stroke={3}
-                                          tone={tone}
-                                          label={`${row.label} ${row.completion}% complete`}
-                                        />
+                                        <div className="mt-0.5 h-2 w-2 rounded-full bg-[#CBD5E1]" aria-hidden="true" />
                                         {!isLast && (
                                           <div className="relative mt-1 w-1 flex-1 min-h-4 rounded-full bg-[#E9EEF5]">
                                             <div
@@ -874,31 +823,26 @@ export const MarksManagementPage: React.FC = () => {
                                         )}
                                       </div>
                                       <div className={`min-w-0 flex-1 ${isLast ? 'pb-0' : 'pb-2.5'}`}>
-                                        <div className="flex flex-wrap items-start gap-x-2 gap-y-1 rounded-lg bg-white px-2 py-1.5 shadow-2xs ring-1 ring-[#EEF2F7]">
-                                          <button
-                                            type="button"
-                                            disabled={!row.marksheetId}
-                                            onClick={() =>
-                                              row.marksheetId && setSelectedMarksheetId(row.marksheetId)
-                                            }
-                                            title={row.name}
-                                            className="min-w-0 flex-1 text-left"
-                                          >
-                                            <span className="block truncate text-[11px] font-semibold text-[#334155] hover:text-[#4338CA]">
-                                              {row.label}
-                                              {row.maxMarks != null && (
-                                                <span className="ml-1 font-normal text-[#94A3B8]">
-                                                  ({row.maxMarks})
-                                                </span>
-                                              )}
-                                            </span>
-                                            <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-[#64748B]">
-                                              <span className={`font-semibold ${
-                                                rejected ? 'text-rose-600' : stage === 'APPROVED' ? 'text-emerald-700' : stage === 'SUBMITTED' ? 'text-amber-700' : 'text-[#475569]'
-                                              }`}>
+                                        <button
+                                          type="button"
+                                          disabled={!row.marksheetId}
+                                          onClick={() => row.marksheetId && setSelectedMarksheetId(row.marksheetId)}
+                                          title={row.name}
+                                          className="flex w-full items-center gap-2.5 rounded-lg bg-white px-2.5 py-2 text-left shadow-2xs ring-1 ring-[#EEF2F7] transition-colors hover:bg-slate-50 disabled:cursor-default"
+                                        >
+                                          <div className="min-w-0 flex-1">
+                                            <div className="flex items-center gap-2">
+                                              <span className="truncate text-[11px] font-semibold text-[#334155]">
+                                                {row.label}
+                                                {row.maxMarks != null && (
+                                                  <span className="ml-1 font-normal text-[#94A3B8]">({row.maxMarks})</span>
+                                                )}
+                                              </span>
+                                              <span className={`shrink-0 text-[10px] font-semibold ${stageText}`}>
                                                 {stageLabel}
                                               </span>
-                                              <span className="text-[#CBD5E1]">·</span>
+                                            </div>
+                                            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-[#64748B]">
                                               <span className="font-mono font-semibold text-[#475569]">
                                                 {row.counts.present + row.counts.absent + row.counts.exempted}/{row.counts.total} entered
                                               </span>
@@ -913,18 +857,16 @@ export const MarksManagementPage: React.FC = () => {
                                                   {row.deadlineAt ? formatDateTime(row.deadlineAt) : 'No deadline'}
                                                 </span>
                                               </span>
-                                            </span>
-                                          </button>
-                                          <div className="flex shrink-0 items-center gap-1.5 pt-0.5">
-                                            {row.status ? (
-                                              <Badge status={row.status} />
-                                            ) : (
-                                              <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold uppercase text-[#64748B]">
-                                                Not started
-                                              </span>
-                                            )}
+                                            </div>
                                           </div>
-                                        </div>
+                                          <RadialProgress
+                                            value={row.completion}
+                                            size={34}
+                                            stroke={3}
+                                            tone={tone}
+                                            label={`${row.label} ${row.completion}% complete`}
+                                          />
+                                        </button>
                                       </div>
                                     </div>
                                   );
