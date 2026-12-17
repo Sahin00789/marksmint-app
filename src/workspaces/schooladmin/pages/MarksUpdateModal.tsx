@@ -1164,27 +1164,26 @@ export function MarksUpdateModal({ open, marksheetId, onClose }: MarksUpdateModa
                 })}
               </div>
             )}
-            <p className="mt-2 text-[10px] font-medium text-[#475569]">{submittedScope}</p>
+            <div className="mt-2 rounded-lg border border-amber-200 bg-amber-100/60 px-2.5 py-2">
+              <p className="text-[11px] font-bold text-amber-900 leading-snug">{submittedScope}</p>
+            </div>
             {detail?.pendingSubmission && (
-              <p className="mt-1 text-[10px] text-[#94A3B8]">
-                Submitted by {submittedOwners.join(', ')}. Only the evaluations listed above are
-                promoted into Approved marks when accepted; other private drafts and unsubmitted
-                evaluations stay untouched.
+              <p className="mt-1 text-[10px] text-[#64748B]">
+                Submitted by {submittedOwners.join(', ')}. Only listed evaluation(s) are promoted on approval.
               </p>
             )}
 
             {submittedReview.rows.length === 0 ? (
-              <p className="mt-2 text-amber-800">No submitted evaluations were found in this draft.</p>
+              <p className="mt-2 text-amber-800 text-xs">No submitted evaluations were found in this draft.</p>
             ) : (
-              <div className="mt-3 max-h-64 overflow-auto rounded-lg border border-amber-200 bg-white [-webkit-overflow-scrolling:touch]">
-                <table className="w-full min-w-[420px] sm:min-w-[560px] text-left text-[10px] sm:text-[11px]">
+              <div className="mt-2 overflow-hidden rounded-lg border border-amber-200 bg-white">
+                <table className="w-full table-fixed text-left text-[10px] sm:text-[11px]">
                   <thead className="bg-[#F8FAFC] text-[9px] sm:text-[10px] uppercase tracking-wide text-[#94A3B8]">
                     <tr>
-                      <th className="px-1.5 py-1 sm:px-2">Roll</th>
-                      <th className="px-1.5 py-1 sm:px-2">Student</th>
-                      <th className="px-1.5 py-1 sm:px-2">Type</th>
-                      <th className="px-1.5 py-1 sm:px-2">Before</th>
-                      <th className="px-1.5 py-1 sm:px-2">After</th>
+                      <th className="w-[14%] px-1.5 py-1.5">Roll</th>
+                      <th className="w-[46%] px-1.5 py-1.5">Student</th>
+                      <th className="w-[20%] px-1.5 py-1.5">Before</th>
+                      <th className="w-[20%] px-1.5 py-1.5">After</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1206,20 +1205,17 @@ export function MarksUpdateModal({ open, marksheetId, onClose }: MarksUpdateModa
                         const changed = beforeStatus !== afterStatus || beforeValue !== afterValue;
                         return (
                           <tr key={`${row.studentMarkId}:${component.id}`} className="border-t border-[#F1F5F9]">
-                            <td className="px-1.5 py-1 sm:px-2 font-mono text-[#94A3B8]">
+                            <td className="px-1.5 py-1.5 font-mono text-[#94A3B8] truncate">
                               {row.rollNumber ?? '—'}
                             </td>
-                            <td className="px-1.5 py-1 sm:px-2 font-semibold text-[#0F172A]">
+                            <td className="px-1.5 py-1.5 font-semibold text-[#0F172A] truncate">
                               {row.studentName}
                             </td>
-                            <td className="px-1.5 py-1 sm:px-2 text-[#475569]">
-                              {evaluationLabel(component.type, component.name)}
-                            </td>
-                            <td className="px-1.5 py-1 sm:px-2 font-mono text-[#64748B]">
+                            <td className="px-1.5 py-1.5 font-mono text-[#64748B] truncate">
                               {proposedMarkLabel(beforeStatus, beforeValue, component.maxMarks)}
                             </td>
                             <td
-                              className={`px-1.5 py-1 sm:px-2 font-mono ${changed ? 'font-bold text-[#0F766E]' : ''}`}
+                              className={`px-1.5 py-1.5 font-mono truncate ${changed ? 'font-bold text-[#0F766E]' : ''}`}
                             >
                               {proposedMarkLabel(afterStatus, afterValue, component.maxMarks)}
                             </td>
@@ -1234,7 +1230,7 @@ export function MarksUpdateModal({ open, marksheetId, onClose }: MarksUpdateModa
 
             {isAdmin && (
               <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-amber-200 pt-2.5">
-                <label className="flex w-full sm:w-auto items-center gap-2 text-xs font-semibold text-amber-900">
+                <label className="flex items-center gap-2 text-xs font-semibold text-amber-900">
                   <input
                     type="checkbox"
                     checked={completeOnApproval}
