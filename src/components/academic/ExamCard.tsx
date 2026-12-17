@@ -131,29 +131,6 @@ export function ExamCard({ exam, headerActions, footer, className = '' }: ExamCa
   const published = exam.status === 'LOCKED';
   const marksDone = published || (exam.marksheetCount > 0 && exam.verifiedCount === exam.marksheetCount);
   const marksStarted = exam.marksheetCount > 0 || exam.verifiedCount > 0;
-  const timelineSteps = [
-    {
-      label: 'Setup',
-      detail: setupDone ? 'Done' : 'Pending',
-      done: setupDone,
-    },
-    {
-      label: 'Marks',
-      detail: marksDone
-        ? 'Verified'
-        : marksStarted
-          ? exam.verifiedCount > 0
-            ? `${exam.verifiedCount}/${exam.marksheetCount} verified`
-            : 'Not verified'
-          : 'No entries',
-      done: marksDone,
-    },
-    {
-      label: 'Published',
-      detail: published ? 'Locked' : 'Pending',
-      done: published,
-    },
-  ];
 
   return (
     <article
@@ -239,45 +216,42 @@ export function ExamCard({ exam, headerActions, footer, className = '' }: ExamCa
             </span>
           </div>
 
-          <div className="grid w-full grid-cols-3 gap-2">
-            {timelineSteps.map((step, index) => {
-              const prevDone = index === 0 ? true : timelineSteps[index - 1]!.done;
-              const current = !step.done && prevDone;
-              return (
-                <div key={step.label} className="min-w-0">
-                  <div className="flex w-full items-center gap-2">
-                    <span
-                      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-[10px] font-bold ${
-                        step.done
-                          ? 'border-emerald-200 bg-emerald-500 text-white'
-                          : current
-                            ? 'border-violet-200 bg-violet-600 text-white'
-                            : 'border-[#E2E8F0] bg-white text-[#94A3B8]'
-                      }`}
-                    >
-                      {step.done ? <Check className="h-3.5 w-3.5" /> : index + 1}
-                    </span>
-                    <span
-                      className={`h-1.5 min-w-0 flex-1 rounded-full ${
-                        index < timelineSteps.length - 1
-                          ? step.done
-                            ? 'bg-emerald-300'
-                            : 'bg-[#E2E8F0]'
-                          : step.done
-                            ? 'bg-emerald-300'
-                            : 'bg-[#E2E8F0]'
-                      }`}
-                    />
-                  </div>
-                  <p className={`mt-2 truncate text-[11px] font-semibold ${step.done || current ? 'text-[#0F172A]' : 'text-[#94A3B8]'}`}>
-                    {step.label}
-                  </p>
-                  <p className="mt-0.5 truncate text-[10px] text-[#64748B]" title={step.detail}>
-                    {step.detail}
-                  </p>
-                </div>
-              );
-            })}
+          <div className="w-full">
+            <div className="relative flex h-4 w-full items-center">
+              <div className="h-2 w-full overflow-hidden rounded-full bg-[#E2E8F0]">
+                <div
+                  className={`h-full rounded-full bg-gradient-to-r ${statusStyle.progress} transition-all duration-500`}
+                  style={{ width: `${published ? 100 : marksDone ? 66.666 : setupDone ? 33.333 : 0}%` }}
+                />
+              </div>
+              <div className="pointer-events-none absolute inset-x-0 top-1/2 flex -translate-y-1/2 items-center justify-between">
+                {[setupDone, marksDone, published].map((done, index) => (
+                  <span
+                    key={index}
+                    className={`h-4 w-4 rounded-full border-2 ${
+                      done ? 'border-emerald-500 bg-emerald-500' : 'border-[#CBD5E1] bg-white'
+                    }`}
+                  />
+                ))}
+              </div>
+            </div>
+
+            <div className="mt-2 grid grid-cols-3 gap-2 text-[10px] font-semibold">
+              <div className={`${setupDone ? 'text-[#0F172A]' : 'text-[#94A3B8]'}`}>
+                <p>Setup</p>
+                <p className="mt-0.5 font-medium text-[#64748B]">{setupDone ? 'Done' : 'Pending'}</p>
+              </div>
+              <div className={`text-center ${marksDone ? 'text-[#0F172A]' : 'text-[#94A3B8]'}`}>
+                <p>Marks</p>
+                <p className="mt-0.5 font-medium text-[#64748B]">
+                  {marksDone ? 'Verified' : marksStarted ? (exam.verifiedCount > 0 ? `${exam.verifiedCount}/${exam.marksheetCount}` : 'Not verified') : 'No entries'}
+                </p>
+              </div>
+              <div className={`text-right ${published ? 'text-[#0F172A]' : 'text-[#94A3B8]'}`}>
+                <p>Published</p>
+                <p className="mt-0.5 font-medium text-[#64748B]">{published ? 'Locked' : 'Pending'}</p>
+              </div>
+            </div>
           </div>
 
           <div className="mt-3 flex flex-wrap gap-1.5">
