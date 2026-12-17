@@ -12,7 +12,7 @@ import { apiErrorMessage } from '../../utils/api-error.js';
 import { compareByRollNumber } from '../../utils/sort-by-roll.js';
 import { Badge } from '../ui/Badge.js';
 import { Button } from '../ui/Button.js';
-import { EmptyState, ErrorBanner, LoadingState, Pill, type PillTone } from '../ui/Feedback.js';
+import { EmptyState, ErrorBanner, LoadingState, Pill } from '../ui/Feedback.js';
 import { Modal } from '../ui/Modal.js';
 
 type RowStatus = MarkStatus | 'NOT_ENTERED';
