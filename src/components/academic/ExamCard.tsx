@@ -128,10 +128,9 @@ export function ExamCard({ exam, headerActions, footer, className = '' }: ExamCa
   }
   const schedulePct = scheduleTotal === 0 ? 0 : Math.round((scheduleDone / scheduleTotal) * 100);
   const teachersPct = totalSubjects === 0 ? 0 : Math.round((assignedSubjects / totalSubjects) * 100);
-  const marksDone = exam.marksheetCount > 0 && exam.verifiedCount === exam.marksheetCount;
-  const marksStarted = exam.marksheetCount > 0 || exam.verifiedCount > 0;
   const published = exam.status === 'LOCKED';
-  const overallPct = (((setupDone ? 1 : 0) + (marksDone ? 1 : marksStarted ? 0.5 : 0) + (published ? 1 : 0)) / 3) * 100;
+  const marksDone = published || (exam.marksheetCount > 0 && exam.verifiedCount === exam.marksheetCount);
+  const marksStarted = exam.marksheetCount > 0 || exam.verifiedCount > 0;
   const timelineSteps = [
     {
       label: 'Setup',
@@ -147,7 +146,7 @@ export function ExamCard({ exam, headerActions, footer, className = '' }: ExamCa
             ? `${exam.verifiedCount}/${exam.marksheetCount} verified`
             : 'Not verified'
           : 'No entries',
-      done: marksDone || (published && !marksStarted),
+      done: marksDone,
     },
     {
       label: 'Published',
@@ -236,7 +235,7 @@ export function ExamCard({ exam, headerActions, footer, className = '' }: ExamCa
           <div className="mb-3 flex items-center justify-between gap-3">
             <p className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">Exam progress</p>
             <span className="text-[10px] font-semibold text-[#64748B]">
-              {[setupDone, marksDone || (published && !marksStarted), published].filter(Boolean).length}/3 steps
+              {[setupDone, marksDone, published].filter(Boolean).length}/3 steps
             </span>
           </div>
 
@@ -271,18 +270,6 @@ export function ExamCard({ exam, headerActions, footer, className = '' }: ExamCa
                 </div>
               );
             })}
-          </div>
-
-          <div className="mt-3">
-            <div
-              className="h-1.5 overflow-hidden rounded-full bg-[#EDE9FE]"
-              aria-label={`Exam progress ${Math.round(overallPct)} percent`}
-            >
-              <div
-                className={`h-full rounded-full bg-gradient-to-r ${statusStyle.progress} transition-all duration-500`}
-                style={{ width: `${overallPct}%` }}
-              />
-            </div>
           </div>
 
           <div className="mt-3 flex flex-wrap gap-1.5">
