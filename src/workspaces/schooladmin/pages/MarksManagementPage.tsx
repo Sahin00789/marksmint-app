@@ -201,6 +201,22 @@ function workflowStage(status: MarksheetStatus | null) {
   return 'DRAFTED' as const;
 }
 
+function subjectStatusView(subject: { status: MarksheetStatus; completion: number; resolved: number; evaluationRows: Array<{ status: MarksheetStatus | null; completion: number }> }) {
+  const total = subject.evaluationRows.length;
+  const returned = subject.evaluationRows.filter((r) => r.status === 'REJECTED').length;
+  const approved = subject.evaluationRows.filter((r) => r.status && WORKFLOW_APPROVED.has(r.status)).length;
+  if (total > 0 && approved === total) {
+    return { label: 'Completed', className: 'bg-emerald-50 text-emerald-700 ring-emerald-200' };
+  }
+  if (returned > 0) {
+    return { label: 'Returned', className: 'bg-rose-50 text-rose-700 ring-rose-200' };
+  }
+  if (subject.resolved > 0 || subject.evaluationRows.some((r) => r.status || r.completion > 0)) {
+    return { label: 'In progress', className: 'bg-amber-50 text-amber-700 ring-amber-200' };
+  }
+  return { label: 'Not started', className: 'bg-slate-100 text-[#64748B] ring-slate-200' };
+}
+
 function SubjectNextStep({
   rows,
 }: {
@@ -696,7 +712,14 @@ export const MarksManagementPage: React.FC = () => {
                           </h3>
                         </div>
                         <div className="flex shrink-0 items-center gap-1.5">
-                          <Badge status={subject.status} />
+                          {(() => {
+                            const view = subjectStatusView(subject);
+                            return (
+                              <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ring-1 ring-inset ${view.className}`}>
+                                {view.label}
+                              </span>
+                            );
+                          })()}
                           {role === 'SCHOOL_ADMIN' && (
                             <button
                               type="button"
