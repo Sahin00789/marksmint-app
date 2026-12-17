@@ -45,19 +45,7 @@ function approvedMarksLabel(row: MarksheetRow | undefined, componentId?: string 
     .join(' / ');
 }
 
-const STATUS_LABELS: Record<RowStatus, string> = {
-  NOT_ENTERED: 'Not entered',
-  PRESENT: 'Present',
-  ABSENT: 'Absent',
-  EXEMPTED: 'Exempted',
-};
 
-const STATUS_TONES: Record<RowStatus, PillTone> = {
-  NOT_ENTERED: 'warning',
-  PRESENT: 'success',
-  ABSENT: 'danger',
-  EXEMPTED: 'purple',
-};
 
 export interface DraftedMarksModalProps {
   open: boolean;
@@ -785,7 +773,6 @@ export const DraftedMarksModal: React.FC<DraftedMarksModalProps> = ({
                 <tr>
                   <th className="px-2 py-1.5 sm:px-3 sm:py-2">Roll</th>
                   <th className="px-2 py-1.5 sm:px-3 sm:py-2">Student</th>
-                  <th className="px-2 py-1.5 sm:px-3 sm:py-2">Status</th>
                   <th
                     className="px-2 py-1.5 sm:px-3 sm:py-2"
                     title={`Approved ${approvedMarksScope} currently on record`}
@@ -820,14 +807,10 @@ export const DraftedMarksModal: React.FC<DraftedMarksModalProps> = ({
                     ? 'GRID'
                     : (componentEntry?.lastUpdatedSource ??
                       (hasComponentEntry ? row.lastUpdatedSource : null));
-                  const rowStatus = statusForRow(row);
                   return (
                     <tr key={row.studentMarkId} className="border-t border-[#F1F5F9]">
                       <td className="px-2 py-1.5 sm:px-3 sm:py-2 text-[#64748B]">{row.rollNumber ?? '—'}</td>
                       <td className="px-2 py-1.5 sm:px-3 sm:py-2 font-medium text-[#0F172A]">{row.studentName}</td>
-                      <td className="px-2 py-1.5 sm:px-3 sm:py-2">
-                        <Pill tone={STATUS_TONES[rowStatus]}>{STATUS_LABELS[rowStatus]}</Pill>
-                      </td>
                       <td className="px-2 py-1.5 sm:px-3 sm:py-2 font-mono text-xs text-[#64748B]">
                         {approvedMarksLabel(acceptedByStudent.get(row.studentId), activeComponentId)}
                       </td>

@@ -191,38 +191,6 @@ function RadialProgress({
   );
 }
 
-function SegmentedProgress({
-  rows,
-}: {
-  rows: Array<{ key: string; completion: number; status: MarksheetStatus | null }>;
-}) {
-  if (rows.length === 0) return null;
-  return (
-    <div className="flex w-full gap-1" aria-label="Evaluation progress by step">
-      {rows.map((row, index) => {
-        const complete = row.completion >= 100;
-        const rejected = row.status === 'REJECTED';
-        const started = row.completion > 0 || Boolean(row.status);
-        const fill = rejected ? 'bg-rose-500' : complete ? 'bg-emerald-500' : 'bg-[#4F46E5]';
-        const track = rejected ? 'bg-rose-100' : complete ? 'bg-emerald-100' : 'bg-[#E2E8F0]';
-        return (
-          <div key={row.key} className="min-w-0 flex-1">
-            <div
-              className={`h-1.5 w-full overflow-hidden rounded-full ${track} sm:h-2`}
-              title={`Step ${index + 1}: ${row.completion}%`}
-            >
-              <div
-                className={`h-full rounded-full transition-all duration-500 ${fill} ${!started ? 'opacity-40' : ''}`}
-                style={{ width: `${Math.max(0, Math.min(100, row.completion))}%` }}
-              />
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
 /** Each evaluation's deadline is the end of its own scheduled exam. */
 function evaluationDeadlineAt(examDate: string | null | undefined, endTime: string | null | undefined) {
   if (!examDate || !endTime) return null;
@@ -744,124 +712,115 @@ export const MarksManagementPage: React.FC = () => {
                         </p>
                       )}
 
-                      <div className="mt-3 rounded-lg border border-[#EEF2F7] bg-[#FAFCFF] p-2.5 sm:mt-4">
-                        <div className="flex items-center gap-3">
-                          <RadialProgress
-                            value={subject.completion}
-                            size={44}
-                            stroke={4}
-                            tone={subjectComplete ? 'success' : subject.completion === 0 ? 'muted' : 'default'}
-                            label={`Subject completion ${subject.completion}%`}
-                          />
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-baseline justify-between gap-2">
-                              <p className="text-[11px] font-semibold text-[#334155]">Overall progress</p>
-                              <p className="font-mono text-[11px] font-bold text-[#0F172A]">
-                                {subject.resolved}/{subject.totalSlots}
-                              </p>
-                            </div>
-                            <p className="mt-0.5 text-[11px] text-[#64748B]">
-                              {completedEvaluations}/{subject.evaluationRows.length} evaluations complete
-                              {remainingEntries > 0 ? ` · ${remainingEntries} left` : ' · all entries done'}
-                            </p>
-                          </div>
+                      <div className="mt-3 rounded-lg border border-[#EEF2F7] bg-[#FAFCFF] px-2.5 py-2 sm:mt-4">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-[10px] font-bold uppercase tracking-wide text-[#94A3B8]">
+                            Progress timeline
+                          </p>
+                          <p className="text-[10px] font-semibold text-[#64748B]">
+                            {completedEvaluations}/{subject.evaluationRows.length} steps · {subject.resolved}/{subject.totalSlots} entries
+                            {remainingEntries > 0 ? ` · ${remainingEntries} left` : ''}
+                          </p>
                         </div>
-                        <div className="mt-2.5">
-                          <SegmentedProgress rows={subject.evaluationRows} />
-                        </div>
-                      </div>
 
-                      {subject.evaluationRows.length > 0 && (
-                        <div className="mt-3">
-                          <div className="mb-1.5 flex items-center justify-between gap-2">
-                            <p className="text-[10px] font-bold uppercase tracking-wide text-[#94A3B8]">
-                              Evaluation steps
-                            </p>
-                            <p className="text-[10px] text-[#94A3B8]">
-                              {subject.evaluationRows.length} step{subject.evaluationRows.length === 1 ? '' : 's'}
-                            </p>
-                          </div>
-                          <div className="space-y-0">
-                            {subject.evaluationRows.map((row, index) => {
-                              const rowDeadline = row.deadlineAt
-                                ? submissionDeadline(row.deadlineAt, row.status ?? 'DRAFT')
-                                : null;
-                              const isLast = index === subject.evaluationRows.length - 1;
-                              const complete = row.completion >= 100;
-                              const rejected = row.status === 'REJECTED';
-                              const tone = rejected ? 'danger' : complete ? 'success' : row.completion > 0 || row.status ? 'default' : 'muted';
-                              return (
-                                <div key={row.key} className="flex gap-2.5">
-                                  <div className="flex w-7 shrink-0 flex-col items-center">
-                                    <RadialProgress
-                                      value={row.completion}
-                                      size={28}
-                                      stroke={3}
-                                      tone={tone}
-                                      label={`${row.label} ${row.completion}% complete`}
-                                    />
-                                    {!isLast && (
-                                      <div
-                                        className={`mt-1 w-px flex-1 min-h-3 ${
-                                          complete ? 'bg-emerald-200' : 'bg-[#E2E8F0]'
-                                        }`}
-                                        aria-hidden="true"
+                        <div className="mt-2">
+                          {subject.evaluationRows.length === 0 ? (
+                            <div className="flex items-center gap-2.5">
+                              <RadialProgress
+                                value={subject.completion}
+                                size={32}
+                                stroke={3}
+                                tone={subjectComplete ? 'success' : subject.completion === 0 ? 'muted' : 'default'}
+                                label={`Subject completion ${subject.completion}%`}
+                              />
+                              <span className="text-[11px] text-[#64748B]">No evaluations configured</span>
+                            </div>
+                          ) : (
+                            <div className="space-y-0">
+                              {subject.evaluationRows.map((row, index) => {
+                                const rowDeadline = row.deadlineAt
+                                  ? submissionDeadline(row.deadlineAt, row.status ?? 'DRAFT')
+                                  : null;
+                                const isLast = index === subject.evaluationRows.length - 1;
+                                const complete = row.completion >= 100;
+                                const rejected = row.status === 'REJECTED';
+                                const tone = rejected ? 'danger' : complete ? 'success' : row.completion > 0 || row.status ? 'default' : 'muted';
+                                return (
+                                  <div key={row.key} className="flex gap-2.5">
+                                    <div className="flex w-7 shrink-0 flex-col items-center">
+                                      <RadialProgress
+                                        value={row.completion}
+                                        size={28}
+                                        stroke={3}
+                                        tone={tone}
+                                        label={`${row.label} ${row.completion}% complete`}
                                       />
-                                    )}
-                                  </div>
-                                  <div className={`min-w-0 flex-1 ${isLast ? 'pb-0' : 'pb-2.5'}`}>
-                                    <div className="flex flex-wrap items-start gap-x-2 gap-y-1 rounded-lg bg-slate-50 px-2 py-1.5">
-                                      <button
-                                        type="button"
-                                        disabled={!row.marksheetId}
-                                        onClick={() =>
-                                          row.marksheetId && setSelectedMarksheetId(row.marksheetId)
-                                        }
-                                        title={row.name}
-                                        className="min-w-0 flex-1 text-left"
-                                      >
-                                        <span className="block truncate text-[11px] font-semibold text-[#334155] hover:text-[#4338CA]">
-                                          {row.label}
-                                          {row.maxMarks != null && (
-                                            <span className="ml-1 font-normal text-[#94A3B8]">
-                                              ({row.maxMarks})
+                                      {!isLast && (
+                                        <div className="relative mt-1 w-1 flex-1 min-h-4 rounded-full bg-[#E9EEF5]">
+                                          <div
+                                            className={`absolute inset-x-0 top-0 rounded-full transition-all duration-500 ${
+                                              rejected ? 'bg-rose-400' : complete ? 'bg-emerald-400' : 'bg-[#818CF8]'
+                                            }`}
+                                            style={{ height: `${Math.max(0, Math.min(100, row.completion))}%` }}
+                                            aria-hidden="true"
+                                          />
+                                        </div>
+                                      )}
+                                    </div>
+                                    <div className={`min-w-0 flex-1 ${isLast ? 'pb-0' : 'pb-2.5'}`}>
+                                      <div className="flex flex-wrap items-start gap-x-2 gap-y-1 rounded-lg bg-white px-2 py-1.5 shadow-2xs ring-1 ring-[#EEF2F7]">
+                                        <button
+                                          type="button"
+                                          disabled={!row.marksheetId}
+                                          onClick={() =>
+                                            row.marksheetId && setSelectedMarksheetId(row.marksheetId)
+                                          }
+                                          title={row.name}
+                                          className="min-w-0 flex-1 text-left"
+                                        >
+                                          <span className="block truncate text-[11px] font-semibold text-[#334155] hover:text-[#4338CA]">
+                                            {row.label}
+                                            {row.maxMarks != null && (
+                                              <span className="ml-1 font-normal text-[#94A3B8]">
+                                                ({row.maxMarks})
+                                              </span>
+                                            )}
+                                          </span>
+                                          <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-[#64748B]">
+                                            <span className="font-mono font-semibold text-[#475569]">
+                                              {row.counts.present + row.counts.absent + row.counts.exempted}/{row.counts.total} entered
+                                            </span>
+                                            <span
+                                              title={rowDeadline?.text ?? 'No evaluation deadline set'}
+                                              className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-semibold ${
+                                                rowDeadline?.classes ?? 'bg-slate-100 text-[#64748B]'
+                                              }`}
+                                            >
+                                              <Clock3 className="h-3 w-3 shrink-0" />
+                                              <span className="truncate">
+                                                {row.deadlineAt ? formatDateTime(row.deadlineAt) : 'No deadline'}
+                                              </span>
+                                            </span>
+                                          </span>
+                                        </button>
+                                        <div className="flex shrink-0 items-center gap-1.5 pt-0.5">
+                                          {row.status ? (
+                                            <Badge status={row.status} />
+                                          ) : (
+                                            <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold uppercase text-[#64748B]">
+                                              Not started
                                             </span>
                                           )}
-                                        </span>
-                                        <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-[#64748B]">
-                                          <span className="font-mono font-semibold text-[#475569]">
-                                            {row.counts.present + row.counts.absent + row.counts.exempted}/{row.counts.total} entered
-                                          </span>
-                                          <span
-                                            title={rowDeadline?.text ?? 'No evaluation deadline set'}
-                                            className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-semibold ${
-                                              rowDeadline?.classes ?? 'bg-slate-100 text-[#64748B]'
-                                            }`}
-                                          >
-                                            <Clock3 className="h-3 w-3 shrink-0" />
-                                            <span className="truncate">
-                                              {row.deadlineAt ? formatDateTime(row.deadlineAt) : 'No deadline'}
-                                            </span>
-                                          </span>
-                                        </span>
-                                      </button>
-                                      <div className="flex shrink-0 items-center gap-1.5 pt-0.5">
-                                        {row.status ? (
-                                          <Badge status={row.status} />
-                                        ) : (
-                                          <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold uppercase text-[#64748B]">
-                                            Not started
-                                          </span>
-                                        )}
+                                        </div>
                                       </div>
                                     </div>
                                   </div>
-                                </div>
-                              );
-                            })}
-                          </div>
+                                );
+                              })}
+                            </div>
+                          )}
                         </div>
-                      )}
+                      </div>
                     </div>
 
                     <div className="mt-3 flex items-center justify-between gap-2 border-t border-[#E2E8F0] pt-2.5 sm:mt-4 sm:pt-3">
