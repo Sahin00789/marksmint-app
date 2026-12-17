@@ -1176,15 +1176,15 @@ export function MarksUpdateModal({ open, marksheetId, onClose }: MarksUpdateModa
             {submittedReview.rows.length === 0 ? (
               <p className="mt-2 text-amber-800">No submitted evaluations were found in this draft.</p>
             ) : (
-              <div className="mt-3 max-h-64 overflow-auto rounded-lg border border-amber-200 bg-white">
-                <table className="w-full min-w-[560px] text-left text-[11px]">
-                  <thead className="bg-[#F8FAFC] text-[10px] uppercase tracking-wide text-[#94A3B8]">
+              <div className="mt-3 max-h-64 overflow-auto rounded-lg border border-amber-200 bg-white [-webkit-overflow-scrolling:touch]">
+                <table className="w-full min-w-[420px] sm:min-w-[560px] text-left text-[10px] sm:text-[11px]">
+                  <thead className="bg-[#F8FAFC] text-[9px] sm:text-[10px] uppercase tracking-wide text-[#94A3B8]">
                     <tr>
-                      <th className="px-2 py-1">Roll</th>
-                      <th className="px-2 py-1">Student</th>
-                      <th className="px-2 py-1">Evaluation type</th>
-                      <th className="px-2 py-1">Marks before</th>
-                      <th className="px-2 py-1">Marks after</th>
+                      <th className="px-1.5 py-1 sm:px-2">Roll</th>
+                      <th className="px-1.5 py-1 sm:px-2">Student</th>
+                      <th className="px-1.5 py-1 sm:px-2">Type</th>
+                      <th className="px-1.5 py-1 sm:px-2">Before</th>
+                      <th className="px-1.5 py-1 sm:px-2">After</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1206,20 +1206,20 @@ export function MarksUpdateModal({ open, marksheetId, onClose }: MarksUpdateModa
                         const changed = beforeStatus !== afterStatus || beforeValue !== afterValue;
                         return (
                           <tr key={`${row.studentMarkId}:${component.id}`} className="border-t border-[#F1F5F9]">
-                            <td className="px-2 py-1 font-mono text-[#94A3B8]">
+                            <td className="px-1.5 py-1 sm:px-2 font-mono text-[#94A3B8]">
                               {row.rollNumber ?? '—'}
                             </td>
-                            <td className="px-2 py-1 font-semibold text-[#0F172A]">
+                            <td className="px-1.5 py-1 sm:px-2 font-semibold text-[#0F172A]">
                               {row.studentName}
                             </td>
-                            <td className="px-2 py-1 text-[#475569]">
+                            <td className="px-1.5 py-1 sm:px-2 text-[#475569]">
                               {evaluationLabel(component.type, component.name)}
                             </td>
-                            <td className="px-2 py-1 font-mono text-[#64748B]">
+                            <td className="px-1.5 py-1 sm:px-2 font-mono text-[#64748B]">
                               {proposedMarkLabel(beforeStatus, beforeValue, component.maxMarks)}
                             </td>
                             <td
-                              className={`px-2 py-1 font-mono ${changed ? 'font-bold text-[#0F766E]' : ''}`}
+                              className={`px-1.5 py-1 sm:px-2 font-mono ${changed ? 'font-bold text-[#0F766E]' : ''}`}
                             >
                               {proposedMarkLabel(afterStatus, afterValue, component.maxMarks)}
                             </td>
