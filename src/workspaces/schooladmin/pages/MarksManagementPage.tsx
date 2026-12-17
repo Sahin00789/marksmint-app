@@ -782,24 +782,6 @@ export const MarksManagementPage: React.FC = () => {
                                       : row.completion > 0 || row.status
                                         ? 'default'
                                         : 'muted';
-                                  const stageLabel =
-                                    stage === 'RETURNED'
-                                      ? 'Returned'
-                                      : stage === 'SUBMITTED'
-                                        ? 'Submitted'
-                                        : stage === 'APPROVED'
-                                          ? 'Approved'
-                                          : row.completion > 0 || row.status
-                                            ? 'Drafted'
-                                            : 'Not started';
-                                  const stageText =
-                                    rejected
-                                      ? 'text-rose-600'
-                                      : stage === 'APPROVED'
-                                        ? 'text-emerald-700'
-                                        : stage === 'SUBMITTED'
-                                          ? 'text-amber-700'
-                                          : 'text-[#64748B]';
                                   return (
                                     <div key={row.key} className="flex gap-2.5">
                                       <div className="flex w-7 shrink-0 flex-col items-center">
@@ -831,16 +813,20 @@ export const MarksManagementPage: React.FC = () => {
                                           className="flex w-full items-center gap-2.5 rounded-lg bg-white px-2.5 py-2 text-left shadow-2xs ring-1 ring-[#EEF2F7] transition-colors hover:bg-slate-50 disabled:cursor-default"
                                         >
                                           <div className="min-w-0 flex-1">
-                                            <div className="flex items-center gap-2">
+                                            <div className="flex flex-wrap items-center gap-2">
                                               <span className="truncate text-[11px] font-semibold text-[#334155]">
                                                 {row.label}
                                                 {row.maxMarks != null && (
                                                   <span className="ml-1 font-normal text-[#94A3B8]">({row.maxMarks})</span>
                                                 )}
                                               </span>
-                                              <span className={`shrink-0 text-[10px] font-semibold ${stageText}`}>
-                                                {stageLabel}
-                                              </span>
+                                              {row.status ? (
+                                                <Badge status={row.status} />
+                                              ) : (
+                                                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase text-[#64748B]">
+                                                  Not started
+                                                </span>
+                                              )}
                                             </div>
                                             <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-[#64748B]">
                                               <span className="font-mono font-semibold text-[#475569]">
