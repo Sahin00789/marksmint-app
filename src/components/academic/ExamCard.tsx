@@ -257,9 +257,17 @@ export function ExamCard({ exam, headerActions, footer, className = '' }: ExamCa
                     >
                       {step.done ? <Check className="h-3.5 w-3.5" /> : index + 1}
                     </span>
-                    {index < timelineSteps.length - 1 && (
-                      <span className={`h-1.5 min-w-0 flex-1 rounded-full ${step.done ? 'bg-emerald-300' : 'bg-[#E2E8F0]'}`} />
-                    )}
+                    <span
+                      className={`h-1.5 min-w-0 flex-1 rounded-full ${
+                        index < timelineSteps.length - 1
+                          ? step.done
+                            ? 'bg-emerald-300'
+                            : 'bg-[#E2E8F0]'
+                          : step.done
+                            ? 'bg-emerald-300'
+                            : 'bg-[#E2E8F0]'
+                      }`}
+                    />
                   </div>
                   <p className={`mt-2 truncate text-[11px] font-semibold ${step.done || current ? 'text-[#0F172A]' : 'text-[#94A3B8]'}`}>
                     {step.label}
