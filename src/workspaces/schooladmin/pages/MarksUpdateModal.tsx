@@ -1106,7 +1106,7 @@ export function MarksUpdateModal({ open, marksheetId, onClose }: MarksUpdateModa
           <button
             type="button"
             onClick={() => setUpdateRequestsOpen(false)}
-            className="rounded-xl border border-[#CBD5E1] px-3 py-1 text-[11px] font-semibold sm:px-4 sm:py-1 sm:text-xs text-[#334155] hover:bg-slate-50"
+            className="w-full sm:w-auto rounded-xl border border-[#CBD5E1] px-4 py-2 text-sm font-semibold text-[#334155] hover:bg-slate-50 sm:px-4 sm:py-1.5 sm:text-xs"
           >
             Close
           </button>
@@ -1234,12 +1234,12 @@ export function MarksUpdateModal({ open, marksheetId, onClose }: MarksUpdateModa
 
             {isAdmin && (
               <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-amber-200 pt-2.5">
-                <label className="flex items-center gap-1.5 text-[10px] font-semibold text-amber-900">
+                <label className="flex w-full sm:w-auto items-center gap-2 text-xs font-semibold text-amber-900">
                   <input
                     type="checkbox"
                     checked={completeOnApproval}
                     onChange={(event) => setCompleteOnApproval(event.target.checked)}
-                    className="h-3.5 w-3.5 accent-emerald-600"
+                    className="h-4 w-4 accent-emerald-600"
                   />
                   Complete on approval
                 </label>
@@ -1268,9 +1268,9 @@ export function MarksUpdateModal({ open, marksheetId, onClose }: MarksUpdateModa
                     setNotice(null);
                     verifyMutation.mutate();
                   }}
-                  className="flex items-center gap-1.5 rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                  className="flex w-full sm:w-auto items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50 sm:py-1.5 sm:text-xs"
                 >
-                  <ShieldCheck className="h-3.5 w-3.5" />
+                  <ShieldCheck className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
                   {verifyMutation.isPending
                     ? 'Approving…'
                     : completeOnApproval
@@ -1286,9 +1286,9 @@ export function MarksUpdateModal({ open, marksheetId, onClose }: MarksUpdateModa
                       : 'Return this submitted draft for correction'
                   }
                   onClick={() => setRejectOpen(true)}
-                  className="flex items-center gap-1.5 rounded-lg border border-amber-600 bg-amber-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-amber-700 disabled:border-amber-300 disabled:bg-white disabled:text-amber-700 disabled:opacity-50"
+                  className="flex w-full sm:w-auto items-center justify-center gap-1.5 rounded-lg border border-amber-600 bg-amber-600 px-3 py-2 text-sm font-semibold text-white hover:bg-amber-700 disabled:border-amber-300 disabled:bg-white disabled:text-amber-700 disabled:opacity-50 sm:py-1.5 sm:text-xs"
                 >
-                  <AlertTriangle className="h-3.5 w-3.5" />
+                  <AlertTriangle className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
                   Return for correction
                 </button>
               </div>
@@ -1440,7 +1440,7 @@ export function MarksUpdateModal({ open, marksheetId, onClose }: MarksUpdateModa
                     type="button"
                     disabled={acceptRequestMutation.isPending}
                     onClick={() => acceptRequestMutation.mutate(request.id)}
-                    className="flex items-center gap-1.5 rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                    className="flex w-full sm:w-auto items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50 sm:py-1.5 sm:text-xs"
                   >
                     <CheckCircle2 className="h-3.5 w-3.5" />
                     Approve & apply marks
@@ -1451,7 +1451,7 @@ export function MarksUpdateModal({ open, marksheetId, onClose }: MarksUpdateModa
                       setRejectRequestId(request.id);
                       setRejectRequestReason('');
                     }}
-                    className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100"
+                    className="w-full sm:w-auto rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-100 sm:py-1.5 sm:text-xs"
                   >
                     Reject
                   </button>
@@ -1470,14 +1470,14 @@ export function MarksUpdateModal({ open, marksheetId, onClose }: MarksUpdateModa
                           rejectRequestMutation.isPending || rejectRequestReason.trim().length < 3
                         }
                         onClick={() => rejectRequestMutation.mutate(request.id)}
-                        className="rounded-lg bg-rose-600 px-2.5 py-1 text-[11px] font-semibold text-white disabled:opacity-50"
+                        className="w-full sm:w-auto rounded-lg bg-rose-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50 sm:py-1.5 sm:text-xs"
                       >
                         Confirm reject
                       </button>
                       <button
                         type="button"
                         onClick={() => setRejectRequestId(null)}
-                        className="text-[11px] font-semibold text-[#64748B]"
+                        className="w-full sm:w-auto text-sm font-semibold text-[#64748B] sm:text-xs"
                       >
                         Cancel
                       </button>
