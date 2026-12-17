@@ -128,30 +128,47 @@ export function ExamCard({ exam, headerActions, footer, className = '' }: ExamCa
   }
   const scheduleComplete = scheduleTotal > 0 && scheduleDone === scheduleTotal;
   const teachersComplete = totalSubjects > 0 && assignedSubjects === totalSubjects;
+  const marksDone = exam.marksheetCount > 0 && exam.verifiedCount === exam.marksheetCount;
+  const marksStarted = exam.marksheetCount > 0;
+  const published = exam.status === 'LOCKED';
   const overallPct =
     (((setupDone ? 1 : 0) +
       (scheduleTotal === 0 ? 0 : scheduleDone / scheduleTotal) +
-      (totalSubjects === 0 ? 0 : assignedSubjects / totalSubjects)) /
-      3) *
+      (totalSubjects === 0 ? 0 : assignedSubjects / totalSubjects) +
+      (marksDone ? 1 : marksStarted ? 0.5 : 0) +
+      (published ? 1 : 0)) /
+      5) *
     100;
   const timelineSteps = [
     {
-      label: 'Class setup',
-      detail: setupDone ? `${exam.classCount} classes · ${exam.subjectCount} subjects` : 'Not configured',
+      label: 'Setup',
+      detail: setupDone ? 'Done' : 'Pending',
       done: setupDone,
-      current: !setupDone,
+      optional: false,
     },
     {
       label: 'Schedule',
-      detail: scheduleTotal === 0 ? 'Not set' : scheduleComplete ? 'Complete' : `${scheduleDone}/${scheduleTotal} set`,
+      detail: scheduleTotal === 0 ? 'No subjects' : scheduleComplete ? 'Done' : `${scheduleDone}/${scheduleTotal}`,
       done: scheduleComplete,
-      current: setupDone && !scheduleComplete,
+      optional: true,
     },
     {
-      label: 'Teacher assign',
-      detail: totalSubjects === 0 ? 'Not assigned' : teachersComplete ? 'Complete' : `${assignedSubjects}/${totalSubjects} assigned`,
+      label: 'Teachers',
+      detail: totalSubjects === 0 ? 'No subjects' : teachersComplete ? 'Done' : `${assignedSubjects}/${totalSubjects}`,
       done: teachersComplete,
-      current: setupDone && !teachersComplete,
+      optional: true,
+    },
+    {
+      label: 'Marks',
+      detail: marksDone ? 'Verified' : marksStarted ? `${exam.verifiedCount}/${exam.marksheetCount}` : 'Pending',
+      done: marksDone,
+      optional: false,
+    },
+    {
+      label: 'Published',
+      detail: published ? 'Locked' : 'Pending',
+      done: published,
+      optional: false,
     },
   ];
 
@@ -233,41 +250,49 @@ export function ExamCard({ exam, headerActions, footer, className = '' }: ExamCa
 
         <div className="mt-4 rounded-xl border border-[#EDF2F7] bg-[#F8FAFC] px-3 py-3">
           <div className="mb-3 flex items-center justify-between gap-3">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">Exam setup</p>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">Exam progress</p>
             <span className="text-[10px] font-semibold text-[#64748B]">
-              {[setupDone, scheduleComplete, teachersComplete].filter(Boolean).length}/3 complete
+              {[setupDone, marksDone, published].filter(Boolean).length}/3 key steps
             </span>
           </div>
 
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
             {timelineSteps.map((step, index) => {
-              const connectorDone = index < timelineSteps.length - 1 && timelineSteps[index + 1]!.done;
+              const prevDone = index === 0 ? true : timelineSteps[index - 1]!.done || timelineSteps[index - 1]!.optional;
+              const current = !step.done && !step.optional && prevDone;
               return (
                 <div key={step.label} className="min-w-0">
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1">
                     <span
-                      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-[10px] font-bold ${
+                      className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-[9px] font-bold sm:h-6 sm:w-6 sm:text-[10px] ${
                         step.done
                           ? 'border-emerald-200 bg-emerald-500 text-white'
-                          : step.current
+                          : current
                             ? 'border-violet-200 bg-violet-600 text-white'
                             : 'border-[#E2E8F0] bg-white text-[#94A3B8]'
                       }`}
                     >
-                      {step.done ? <Check className="h-3.5 w-3.5" /> : index + 1}
+                      {step.done ? <Check className="h-3 w-3" /> : index + 1}
                     </span>
                     {index < timelineSteps.length - 1 && (
                       <span
-                        className={`h-1 flex-1 rounded-full ${
-                          step.done || connectorDone ? 'bg-emerald-300' : 'bg-[#E2E8F0]'
+                        className={`h-1 min-w-0 flex-1 rounded-full ${
+                          step.done ? 'bg-emerald-300' : 'bg-[#E2E8F0]'
                         }`}
                       />
                     )}
                   </div>
-                  <p className={`mt-2 truncate text-[11px] font-semibold ${step.done || step.current ? 'text-[#0F172A]' : 'text-[#94A3B8]'}`}>
+                  <p
+                    className={`mt-1.5 truncate text-[9px] font-semibold sm:text-[10px] ${
+                      step.done || current ? 'text-[#0F172A]' : 'text-[#64748B]'
+                    }`}
+                    title={step.label}
+                  >
                     {step.label}
                   </p>
-                  <p className="mt-0.5 truncate text-[10px] text-[#64748B]">{step.detail}</p>
+                  <p className="truncate text-[9px] text-[#94A3B8] sm:text-[10px]" title={`${step.detail}${step.optional ? ' (optional)' : ''}`}>
+                    {step.detail}
+                  </p>
                 </div>
               );
             })}
