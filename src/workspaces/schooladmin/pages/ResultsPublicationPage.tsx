@@ -737,7 +737,7 @@ export const ResultsPublicationPage: React.FC = () => {
         description={`${selectedExam?.name ?? 'Examination'} · ${activeYear?.name ?? '—'}`}
         footer={
           <>
-            <Button variant="ghost" size="sm" onClick={() => setPublishOpen(false)}>
+            <Button variant="ghost" size="sm" onClick={() => setPublishOpen(false)} disabled={publishMutation.isPending}>
               Cancel
             </Button>
             <Button
@@ -752,6 +752,12 @@ export const ResultsPublicationPage: React.FC = () => {
         }
       >
         <div className="space-y-4">
+          {publishMutation.isPending && (
+            <div className="flex items-center gap-2 rounded-xl border border-teal-200 bg-white px-3.5 py-3 text-xs font-semibold text-[#0F766E]">
+              <RefreshCw className="h-4 w-4 animate-spin" />
+              Publishing snapshots and calculating ranks. Please wait...
+            </div>
+          )}
           <div className="rounded-xl border border-teal-100 bg-teal-50/60 px-3.5 py-3 text-xs leading-relaxed text-[#475569]">
             This freezes the current, approved marks for every class of the selected examination into
             one immutable snapshot and locks the examination. Public lookup will serve only this
@@ -798,7 +804,7 @@ export const ResultsPublicationPage: React.FC = () => {
         description={`${selectedExam?.name ?? 'Examination'} · ${activeYear?.name ?? '—'}`}
         footer={
           <>
-            <Button variant="ghost" size="sm" onClick={() => setUnpublishOpen(false)}>
+            <Button variant="ghost" size="sm" onClick={() => setUnpublishOpen(false)} disabled={unpublishMutation.isPending}>
               Cancel
             </Button>
             <Button
@@ -819,6 +825,12 @@ export const ResultsPublicationPage: React.FC = () => {
         }
       >
         <div className="space-y-4">
+          {unpublishMutation.isPending && (
+            <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-white px-3.5 py-3 text-xs font-semibold text-rose-700">
+              <RefreshCw className="h-4 w-4 animate-spin" />
+              Unpublishing and refreshing overall snapshots. Please wait...
+            </div>
+          )}
           <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3 text-xs leading-relaxed text-rose-800">
             Public lookup and all outstanding download links stop working immediately, and the
             examination is unlocked for marks corrections. Immutable snapshot metadata is preserved.
