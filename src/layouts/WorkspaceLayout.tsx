@@ -177,15 +177,18 @@ export const WorkspaceLayout: React.FC = () => {
 
         {/* Scrollable Page Canvas (only this element scrolls) */}
         <main
-          className={`scrollbar-hidden flex-1 overflow-y-auto w-full p-2 sm:p-4 md:p-5 ${
-            isSecondaryRoute ? 'pb-8' : 'pb-[calc(5.5rem+env(safe-area-inset-bottom))]'
+          className={`scrollbar-hidden flex-1 overflow-y-auto w-full px-2 sm:px-4 md:px-5 ${
+            isSecondaryRoute
+              ? 'pb-8 pt-0'
+              : 'pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-2 sm:pt-4 md:pt-5'
           } lg:pb-8`}
         >
           {/* Secondary screen back topbar (mobile only) — sticky inside the scroll area
-              so it stays pinned to the top while the page content scrolls. Negative
-              margins cancel the canvas padding so the header spans the full width. */}
+              so it stays pinned to the top while the page content scrolls. The canvas
+              drops its top padding on secondary routes and the negative horizontal
+              margins let the header span the full width. */}
           {isSecondaryRoute && activeItem && (
-            <div className="sticky top-0 z-20 -mx-2 -mt-2 mb-2 sm:-mx-4 sm:-mt-4 sm:mb-4 md:-mx-5 md:-mt-5 md:mb-5 lg:hidden">
+            <div className="sticky top-0 z-20 -mx-2 mb-2 sm:-mx-4 sm:mb-4 md:-mx-5 md:mb-5 lg:hidden">
               <SecondaryScreenTopbar
                 item={activeItem}
                 fallbackPath={secondaryFallbackPath}
