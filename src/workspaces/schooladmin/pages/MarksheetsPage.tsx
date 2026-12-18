@@ -356,14 +356,10 @@ export function MarksheetsPage() {
       if (scope === 'EXAM') {
         return [await marksheetsApi.printExam(examId, classId!, academicYearId)];
       }
-      // There is no separate overall snapshot to read: the annual report is the
-      // union of the published snapshots for every exam in the academic year.
-      // Read the exam catalogue rather than the publications list so a missing
-      // or restricted publication query can never blank the annual sheet.
-      const previews = await Promise.all(
-        exams.map((exam) => marksheetsApi.printExam(exam.id, classId!, academicYearId)),
-      );
-      return previews.filter((preview) => preview.rows.length > 0);
+      // Overall annual mark sheets come from the stored OVERALL_CLASS snapshot
+      // via its own route, not from the exam-wise print endpoints.
+      const preview = await marksheetsApi.printOverall(classId!, academicYearId);
+      return preview.rows.length > 0 ? [preview] : [];
     },
     enabled: previewsReady,
     staleTime: 15_000,
