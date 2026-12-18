@@ -1251,7 +1251,7 @@ export function MarksUpdateModal({ open, marksheetId, onClose }: MarksUpdateModa
                     setNotice(null);
                     verifyMutation.mutate();
                   }}
-                  className="flex w-full sm:w-auto items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50 sm:py-1.5 sm:text-xs"
+                  className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-2.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50 sm:flex-none sm:px-3 sm:py-1.5"
                 >
                   <ShieldCheck className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
                   {verifyMutation.isPending ? 'Approving…' : 'Approve & complete'}
@@ -1419,7 +1419,7 @@ export function MarksUpdateModal({ open, marksheetId, onClose }: MarksUpdateModa
                     type="button"
                     disabled={acceptRequestMutation.isPending}
                     onClick={() => acceptRequestMutation.mutate(request.id)}
-                    className="flex w-full sm:w-auto items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50 sm:py-1.5 sm:text-xs"
+                    className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-2.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50 sm:flex-none sm:px-3 sm:py-1.5"
                   >
                     <CheckCircle2 className="h-3.5 w-3.5" />
                     Approve & apply marks
