@@ -40,8 +40,10 @@ export function buildStudentMarksheets({
   subjectNames,
   className,
 }: BuildStudentMarksheetsInput): StudentMarksheet[] {
-  const overallPreview = previews.find((preview) => preview.examId === 'OVERALL') ?? null;
-  const examPreviews = previews.filter((preview) => preview.examId !== 'OVERALL');
+  // Defensive against persisted/cached payloads written by older deployments.
+  const previewList: readonly ExamResultPreview[] = Array.isArray(previews) ? previews : [];
+  const overallPreview = previewList.find((preview) => preview.examId === 'OVERALL') ?? null;
+  const examPreviews = previewList.filter((preview) => preview.examId !== 'OVERALL');
   const overallRows = new Map<string, ResultPreviewRow>(
     (overallPreview?.rows ?? []).map((row) => [row.studentId, row]),
   );
@@ -102,7 +104,7 @@ export function buildStudentMarksheets({
     );
     const computedPercentage =
       computedFull === 0 ? 0 : roundPercentage2((computedObtained / computedFull) * 100);
-    const computedRank = previews
+    const computedRank = previewList
       .map((preview) => preview.rows.find((row) => row.studentId === student.id))
       .find((row) => row?.rank != null)?.rank ?? null;
     const hasIncompleteExam = exams.length === 0 || exams.some((exam) => exam.status === 'INCOMPLETE');
