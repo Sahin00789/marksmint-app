@@ -769,11 +769,11 @@ export function SignatureRow({ items, scale = 1 }: { items: SignatureItem[]; sca
     <View style={[s.signatureRow, { marginTop: scaled(4) }]}>
       {items.map((item) => (
         <View key={item.label} style={[s.signature, { marginRight: scaled(18) }]}>
-          <View style={[s.signatureArea, { height: scaled(18) }]}>
+          <View style={[s.signatureArea, { height: scaled(30) }]}>
             {item.imageUrl ? (
               <Image
                 src={item.imageUrl}
-                style={[s.signatureImage, { maxHeight: scaled(34), maxWidth: scaled(110) }]}
+                style={[s.signatureImage, { height: scaled(28), maxWidth: scaled(130) }]}
               />
             ) : item.name ? (
               <Text style={[s.signatureName, { fontSize: scaled(9), marginBottom: scaled(2) }]}>
@@ -1387,13 +1387,13 @@ const s = StyleSheet.create({
     marginRight: 18,
   },
   signatureArea: {
-    height: 18,
+    height: 30,
     alignItems: 'center',
     justifyContent: 'flex-end',
   },
   signatureImage: {
-    maxHeight: 34,
-    maxWidth: 110,
+    height: 28,
+    maxWidth: 130,
     objectFit: 'contain',
   },
   signatureName: {

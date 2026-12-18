@@ -160,6 +160,7 @@ function PrintContextTile({ label, value }: { label: string; value: string }) {
 export function MarksheetsPage() {
   const queryClient = useQueryClient();
   const school = useAuthStore((state) => state.school);
+  const user = useAuthStore((state) => state.user);
   const { year: activeYear } = useActiveAcademicYear();
   const rememberedExamId = useSelectionStore((state) => state.examId);
   const rememberedClassId = useSelectionStore((state) => state.classId);
@@ -429,6 +430,13 @@ export function MarksheetsPage() {
       .map((record) => ({ name: record.activityName, grade: record.grade }))
       .sort((a, b) => a.name.localeCompare(b.name)),
     publishedDate: new Date().toISOString().slice(0, 10),
+    issuedBy: user
+      ? {
+          fullName: user.fullName,
+          designation: user.designation,
+          signatureDataUrl: user.signatureDataUrl,
+        }
+      : null,
   });
 
   const reportPdfProgress = (percent: number) => setPdfProgress(percent);

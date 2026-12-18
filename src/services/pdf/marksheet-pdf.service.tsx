@@ -57,6 +57,12 @@ export interface MarksheetPdfData {
   academicYear: string;
   coScholastic: Array<{ name: string; grade: string }>;
   publishedDate?: string | null;
+  /** School admin whose uploaded signature is printed in the Principal slot. */
+  issuedBy?: {
+    fullName: string;
+    designation?: string | null;
+    signatureDataUrl?: string | null;
+  } | null;
   showSignatures?: boolean;
   gradeBands?: Array<{ grade: string; minPercentage: number; maxPercentage: number }>;
 }
@@ -805,7 +811,11 @@ function MarksheetPage({ data, assets }: { data: MarksheetPdfData; assets: Docum
             scale={scale}
             items={[
               { label: 'Class teacher' },
-              { label: 'Principal' },
+              {
+                label: data.issuedBy?.designation?.trim() || 'Principal',
+                imageUrl: data.issuedBy?.signatureDataUrl,
+                name: data.issuedBy?.fullName,
+              },
               { label: 'Parent / guardian' },
             ]}
           />
