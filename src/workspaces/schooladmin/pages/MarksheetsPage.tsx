@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { ArrowRight, ClipboardList, Download, FileText, Printer } from 'lucide-react';
+import { ArrowRight, ClipboardList, Download, FileText, Printer, RefreshCw } from 'lucide-react';
 import { ClassSelectorCard } from '../../../components/academic/ClassSelectorCard.js';
 import { ExamSelectorCard } from '../../../components/academic/ExamSelectorCard.js';
 import { Button } from '../../../components/ui/Button.js';
@@ -157,6 +157,7 @@ function PrintContextTile({ label, value }: { label: string; value: string }) {
 }
 
 export function MarksheetsPage() {
+  const queryClient = useQueryClient();
   const school = useAuthStore((state) => state.school);
   const { year: activeYear } = useActiveAcademicYear();
   const rememberedExamId = useSelectionStore((state) => state.examId);
@@ -697,6 +698,20 @@ export function MarksheetsPage() {
           breadcrumbs={[{ label: 'Academic Records' }, { label: 'Marksheets' }]}
           icon={FileText}
           iconAccent={SCREEN_ACCENTS.marksheets}
+          actions={
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                void queryClient.invalidateQueries({ type: 'active' });
+              }}
+              aria-label="Refresh data"
+            >
+              <RefreshCw className="h-4 w-4" />
+              Refresh
+            </Button>
+          }
         />
       </div>
 
