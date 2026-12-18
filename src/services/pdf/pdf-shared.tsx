@@ -449,7 +449,6 @@ export function BrandBranchChip({
           paddingHorizontal: scaled(4),
           paddingVertical: scaled(1),
           borderRadius: scaled(7),
-          top: scaled(-1.4),
         },
       ]}
     >
@@ -498,8 +497,8 @@ export function BrandHeader({
 
       <View style={s.brandMain}>
         <View style={s.schoolNameRow}>
-          <Text style={[s.schoolName, { fontSize: scaled(16) }]}>
-            {clip(school.name.toUpperCase(), Math.round(48 / scale))}
+          <Text style={[s.schoolName, { fontSize: scaled(15) }]}>
+            {clip(school.name.toUpperCase(), Math.round(52 / scale))}
           </Text>
           <BrandBranchChip branchName={school.branchName} scale={scale} />
         </View>
@@ -1139,8 +1138,8 @@ const s = StyleSheet.create({
   },
   schoolName: {
     color: '#FFFFFF',
-    fontFamily: PDF_FONT_HEAVY,
-    fontSize: 16,
+    fontFamily: PDF_FONT_BOLD,
+    fontSize: 15,
     letterSpacing: 0.4,
     minWidth: 0,
   },
@@ -1149,7 +1148,6 @@ const s = StyleSheet.create({
     borderColor: '#C7D2FE',
     borderWidth: 0.6,
     alignSelf: 'center',
-    position: 'relative',
     marginLeft: 4,
     marginBottom: 0,
   },

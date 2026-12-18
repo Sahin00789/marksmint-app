@@ -8,7 +8,6 @@ export const SCHOOL_BRANCH_CHIP_CSS = `
 .school-branch-line { display: flex; flex-wrap: wrap; align-items: center; gap: 1mm; min-width: 0; }
 .school-branch-chip {
   display: inline-flex; align-items: center; max-width: 100%;
-  position: relative; top: -0.3mm; vertical-align: super;
   padding: 0.25mm 1.2mm; border-radius: 99px;
   background: #EEF2FF; border: 0.15mm solid #C7D2FE; color: #312E81;
   font-size: 0.74em; font-weight: 800; line-height: 1.15; white-space: normal;

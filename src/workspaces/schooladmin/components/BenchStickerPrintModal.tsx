@@ -56,7 +56,7 @@ ${printThemeCssVars(THEME)}
 .bench-sticker__logo img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .bench-sticker__school { flex: 1; min-width: 0; }
 .bench-sticker__school-name {
-  font-size: 7.2pt; line-height: 1.05; font-weight: 800; letter-spacing: -0.06mm;
+  font-size: 6.8pt; line-height: 1.05; font-weight: 900; letter-spacing: -0.06mm;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .bench-sticker__address {
