@@ -175,6 +175,17 @@ export function MarksheetsPage() {
   const [noticeLoading, setNoticeLoading] = useState(false);
   const [noticePdfBusy, setNoticePdfBusy] = useState(false);
   const [noticeError, setNoticeError] = useState<unknown>(null);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const handleRefresh = async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    try {
+      await queryClient.refetchQueries({ type: 'active' });
+    } finally {
+      setRefreshing(false);
+    }
+  };
   const [noticeData, setNoticeData] = useState<NoticeBoardPdfData | null>(null);
   const [pdfBusy, setPdfBusy] = useState(false);
   const [pdfTask, setPdfTask] = useState<PdfTask>(null);
@@ -703,13 +714,12 @@ export function MarksheetsPage() {
               type="button"
               variant="secondary"
               size="sm"
-              onClick={() => {
-                void queryClient.invalidateQueries({ type: 'active' });
-              }}
+              onClick={() => void handleRefresh()}
+              loading={refreshing}
               aria-label="Refresh data"
             >
-              <RefreshCw className="h-4 w-4" />
-              Refresh
+              <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
+              {refreshing ? 'Refreshing...' : 'Refresh'}
             </Button>
           }
         />
