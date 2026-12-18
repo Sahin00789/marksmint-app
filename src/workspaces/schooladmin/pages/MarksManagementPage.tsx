@@ -693,29 +693,25 @@ export const MarksManagementPage: React.FC = () => {
                 return (
                   <article
                     key={subject.key}
-                    className="flex min-w-0 flex-col justify-between rounded-lg border border-[#E2E8F0] bg-white p-3 shadow-xs transition-shadow hover:shadow-md sm:rounded-xl sm:p-4"
+                    className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-[#DCE5F2] bg-white shadow-xs transition-shadow hover:shadow-md"
                   >
-                    <div>
-                      <div className="mb-2 flex items-start justify-between gap-2 sm:mb-3">
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                            <p className="truncate text-[11px] font-semibold text-[#64748B]">
-                              {subject.examName}
-                            </p>
-                            <span className="text-[10px] text-[#CBD5E1]">•</span>
-                            <p className="truncate text-[11px] text-[#64748B]">
-                              {subject.academicYearName}
-                            </p>
+                    <div className="p-3 sm:p-4">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-[#64748B]">
+                            <span className="truncate font-semibold">{subject.examName}</span>
+                            <span className="hidden text-[#CBD5E1] sm:inline">•</span>
+                            <span className="truncate">{subject.academicYearName}</span>
                           </div>
-                          <h3 className="mt-0.5 text-sm font-bold text-[#0F172A] sm:text-base">
+                          <h3 className="mt-1 text-base font-bold leading-tight text-[#0F172A] sm:text-[17px]">
                             {subject.subjectName}
                           </h3>
                         </div>
-                        <div className="flex shrink-0 items-center gap-1.5">
+                        <div className="flex shrink-0 items-start gap-1.5">
                           {(() => {
                             const view = subjectStatusView(subject);
                             return (
-                              <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ring-1 ring-inset ${view.className}`}>
+                              <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide ring-1 ring-inset ${view.className}`}>
                                 {view.label}
                               </span>
                             );
@@ -726,7 +722,7 @@ export const MarksManagementPage: React.FC = () => {
                               aria-label={`Set evaluation deadlines for ${subject.subjectName}`}
                               title="Set evaluation deadlines"
                               onClick={() => setDeadlineSubject(subject)}
-                              className="rounded-lg p-1.5 text-[#0F766E] transition-colors hover:bg-teal-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F766E]"
+                              className="rounded-lg p-2 text-[#0F766E] transition-colors hover:bg-teal-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F766E]"
                             >
                               <Clock3 className="h-4 w-4" />
                             </button>
@@ -734,49 +730,51 @@ export const MarksManagementPage: React.FC = () => {
                         </div>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-slate-50 px-2.5 py-1.5 text-[11px] text-[#475569]">
-                        <span
-                          className="inline-flex min-w-0 items-center gap-1"
-                          title={
-                            primary?.schedule
-                              ? `Exam held at ${formatExamHeldAt(primary.schedule)}`
-                              : 'Exam not scheduled'
-                          }
-                        >
-                          <CalendarDays className="h-3.5 w-3.5 shrink-0 text-[#94A3B8]" />
-                          <span className="truncate font-medium">
-                            {formatExamHeldAt(primary?.schedule ?? null)}
+                      <div className="mt-3 grid grid-cols-1 gap-2 rounded-xl bg-slate-50/80 p-2.5 text-[11px] text-[#475569] sm:grid-cols-3 sm:gap-3">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white text-[#64748B] ring-1 ring-[#E2E8F0]">
+                            <CalendarDays className="h-3.5 w-3.5" />
                           </span>
-                        </span>
-                        <span
-                          className="inline-flex min-w-0 items-center gap-1"
-                          title={`Assigned to ${subject.teacherName ?? 'Unassigned'}`}
-                        >
-                          <UserRound className="h-3.5 w-3.5 shrink-0 text-[#94A3B8]" />
-                          <span className="truncate font-medium">
-                            {subject.teacherName ?? 'Unassigned'}
+                          <div className="min-w-0">
+                            <p className="text-[10px] font-medium uppercase tracking-wide text-[#94A3B8]">Held</p>
+                            <p className="truncate font-semibold text-[#334155]" title={primary?.schedule ? `Exam held at ${formatExamHeldAt(primary.schedule)}` : 'Exam not scheduled'}>
+                              {formatExamHeldAt(primary?.schedule ?? null)}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white text-[#64748B] ring-1 ring-[#E2E8F0]">
+                            <UserRound className="h-3.5 w-3.5" />
                           </span>
-                        </span>
-                        <span className="inline-flex items-center gap-1" title="Full marks">
-                          <Award className="h-3.5 w-3.5 shrink-0 text-[#94A3B8]" />
-                          <span className="font-mono font-semibold text-[#0F172A]">
-                            {subject.fullMarks}
+                          <div className="min-w-0">
+                            <p className="text-[10px] font-medium uppercase tracking-wide text-[#94A3B8]">Teacher</p>
+                            <p className="truncate font-semibold text-[#334155]" title={subject.teacherName ?? 'Unassigned'}>
+                              {subject.teacherName ?? 'Unassigned'}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white text-[#64748B] ring-1 ring-[#E2E8F0]">
+                            <Award className="h-3.5 w-3.5" />
                           </span>
-                          <span className="text-[#94A3B8]">marks</span>
-                        </span>
+                          <div className="min-w-0">
+                            <p className="text-[10px] font-medium uppercase tracking-wide text-[#94A3B8]">Full marks</p>
+                            <p className="font-mono font-semibold text-[#334155]">{subject.fullMarks}</p>
+                          </div>
+                        </div>
                       </div>
 
                       {subject.examStatus === 'LOCKED' && (
-                        <p className="mt-1.5 text-[11px] font-semibold text-purple-700 sm:mt-2">
+                        <p className="mt-3 rounded-lg bg-purple-50 px-2.5 py-2 text-[11px] font-semibold text-purple-700 ring-1 ring-purple-100">
                           Examination locked — marks entry is closed.
                         </p>
                       )}
 
-                      <div className="mt-3 space-y-2 sm:mt-4">
+                      <div className="mt-3 space-y-2.5 sm:mt-4">
                         <SubjectNextStep rows={subject.evaluationRows} />
 
-                        <div className="rounded-lg border border-[#EEF2F7] bg-[#FAFCFF] px-2.5 py-2">
-                          <div className="flex items-center justify-between gap-2">
+                        <div className="rounded-xl border border-[#E8EEF6] bg-[#FBFCFE] p-2.5 sm:p-3">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
                             <p className="text-[10px] font-bold uppercase tracking-wide text-[#94A3B8]">
                               Evaluations
                             </p>
@@ -786,7 +784,7 @@ export const MarksManagementPage: React.FC = () => {
                             </p>
                           </div>
 
-                          <div className="mt-2">
+                          <div className="mt-2.5">
                             {subject.evaluationRows.length === 0 ? (
                               <span className="text-[11px] text-[#64748B]">No evaluations configured</span>
                             ) : (
@@ -806,9 +804,11 @@ export const MarksManagementPage: React.FC = () => {
                                         ? 'default'
                                         : 'muted';
                                   return (
-                                    <div key={row.key} className="flex gap-2.5">
-                                      <div className="flex w-7 shrink-0 flex-col items-center">
-                                        <div className="mt-0.5 h-2 w-2 rounded-full bg-[#CBD5E1]" aria-hidden="true" />
+                                    <div key={row.key} className="flex gap-2 sm:gap-2.5">
+                                      <div className="flex w-5 shrink-0 flex-col items-center sm:w-6">
+                                        <div className={`mt-2 h-2.5 w-2.5 rounded-full ring-2 ring-white ${
+                                          rejected ? 'bg-rose-400' : stage === 'APPROVED' ? 'bg-emerald-500' : stage === 'SUBMITTED' ? 'bg-amber-400' : 'bg-[#94A3B8]'
+                                        }`} aria-hidden="true" />
                                         {!isLast && (
                                           <div className="relative mt-1 w-1 flex-1 min-h-4 rounded-full bg-[#E9EEF5]">
                                             <div
@@ -833,16 +833,18 @@ export const MarksManagementPage: React.FC = () => {
                                           disabled={!row.marksheetId}
                                           onClick={() => row.marksheetId && setSelectedMarksheetId(row.marksheetId)}
                                           title={row.name}
-                                          className="flex w-full items-center gap-2.5 rounded-lg bg-white px-2.5 py-2 text-left shadow-2xs ring-1 ring-[#EEF2F7] transition-colors hover:bg-slate-50 disabled:cursor-default"
+                                          className="group flex w-full items-start gap-3 rounded-xl bg-white px-3 py-2.5 text-left ring-1 ring-[#E8EEF6] transition-all hover:bg-slate-50 hover:ring-[#CBD5E1] disabled:cursor-default sm:items-center"
                                         >
                                           <div className="min-w-0 flex-1">
-                                            <div className="flex flex-wrap items-center gap-2">
-                                              <span className="truncate text-[11px] font-semibold text-[#334155]">
+                                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                              <span className="truncate text-[12px] font-semibold text-[#1E293B] group-hover:text-[#334155]">
                                                 {row.label}
-                                                {row.maxMarks != null && (
-                                                  <span className="ml-1 font-normal text-[#94A3B8]">({row.maxMarks})</span>
-                                                )}
                                               </span>
+                                              {row.maxMarks != null && (
+                                                <span className="shrink-0 text-[10px] font-medium text-[#94A3B8]">
+                                                  {row.maxMarks} marks
+                                                </span>
+                                              )}
                                               {row.status ? (
                                                 <Badge status={row.status} />
                                               ) : (
@@ -851,13 +853,13 @@ export const MarksManagementPage: React.FC = () => {
                                                 </span>
                                               )}
                                             </div>
-                                            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-[#64748B]">
+                                            <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] text-[#64748B]">
                                               <span className="font-mono font-semibold text-[#475569]">
                                                 {row.counts.present + row.counts.absent + row.counts.exempted}/{row.counts.total} entered
                                               </span>
                                               <span
                                                 title={rowDeadline?.text ?? 'No evaluation deadline set'}
-                                                className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-semibold ${
+                                                className={`inline-flex max-w-full items-center gap-1 rounded-md px-1.5 py-0.5 font-semibold ${
                                                   rowDeadline?.classes ?? 'bg-slate-100 text-[#64748B]'
                                                 }`}
                                               >
@@ -868,13 +870,15 @@ export const MarksManagementPage: React.FC = () => {
                                               </span>
                                             </div>
                                           </div>
-                                          <RadialProgress
-                                            value={row.completion}
-                                            size={34}
-                                            stroke={3}
-                                            tone={tone}
-                                            label={`${row.label} ${row.completion}% complete`}
-                                          />
+                                          <div className="shrink-0 pt-0.5 sm:pt-0">
+                                            <RadialProgress
+                                              value={row.completion}
+                                              size={38}
+                                              stroke={3.5}
+                                              tone={tone}
+                                              label={`${row.label} ${row.completion}% complete`}
+                                            />
+                                          </div>
                                         </button>
                                       </div>
                                     </div>
@@ -887,47 +891,41 @@ export const MarksManagementPage: React.FC = () => {
                       </div>
                     </div>
 
-                    <div className="mt-3 flex items-center justify-between gap-2 border-t border-[#E2E8F0] pt-2.5 sm:mt-4 sm:pt-3">
-                      <span
-                        title={
-                          subject.lastModifiedAt
-                            ? `Saved ${formatDateTime(subject.lastModifiedAt)}`
-                            : 'Never saved'
-                        }
-                        className="min-w-0 flex-1 truncate text-[10px] text-[#94A3B8] sm:text-[11px]"
-                      >
-                        {subject.lastModifiedAt
-                          ? `Saved ${formatDateTime(subject.lastModifiedAt)}`
-                          : 'Never saved'}
-                      </span>
-                      <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
-                        <button
-                          type="button"
-                          disabled={!primary}
-                          onClick={() => primary && setDraftedMarksheetId(primary.id)}
-                          aria-label={`Drafted marks for ${subject.subjectName}`}
-                          title={
-                            canUpdate
-                              ? 'Edit drafted marks, add remarks and submit for approval'
-                              : 'Review marks and propose a marks update request'
-                          }
-                          className="flex items-center gap-1 rounded-lg border border-[#CBD5E1] bg-white px-2 py-1.5 text-[11px] font-semibold text-[#334155] transition-colors hover:bg-slate-50 disabled:opacity-50 sm:gap-1.5 sm:rounded-xl sm:px-2.5 sm:text-xs"
+                    <div className="mt-auto border-t border-[#E8EEF6] bg-slate-50/60 px-3 py-3 sm:px-4">
+                      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+                        <span
+                          title={subject.lastModifiedAt ? `Saved ${formatDateTime(subject.lastModifiedAt)}` : 'Never saved'}
+                          className="truncate text-[10px] text-[#94A3B8] sm:text-[11px]"
                         >
-                          <ClipboardList className="h-3.5 w-3.5 shrink-0 text-[#4F46E5]" />
-                          <span className="2xl:hidden">Draft</span>
-                          <span className="hidden 2xl:inline">Drafted marks</span>
-                        </button>
-                        <button
-                          type="button"
-                          disabled={!primary}
-                          onClick={() => primary && setSelectedMarksheetId(primary.id)}
-                          aria-label={`View marks for ${subject.subjectName}`}
-                          className="flex items-center gap-1 rounded-lg bg-[#4F46E5] px-2.5 py-1.5 text-[11px] font-bold text-white transition-colors hover:bg-[#4338CA] disabled:opacity-50 sm:gap-1.5 sm:rounded-xl sm:px-3.5 sm:text-xs"
-                        >
-                          <span className="2xl:hidden">View</span>
-                          <span className="hidden 2xl:inline">View marks</span>
-                          <ArrowRight className="h-3.5 w-3.5 shrink-0" />
-                        </button>
+                          {subject.lastModifiedAt ? `Saved ${formatDateTime(subject.lastModifiedAt)}` : 'Never saved'}
+                        </span>
+                        <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0 sm:items-center">
+                          <button
+                            type="button"
+                            disabled={!primary}
+                            onClick={() => primary && setDraftedMarksheetId(primary.id)}
+                            aria-label={`Drafted marks for ${subject.subjectName}`}
+                            title={
+                              canUpdate
+                                ? 'Edit drafted marks, add remarks and submit for approval'
+                                : 'Review marks and propose a marks update request'
+                            }
+                            className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-3 text-[11px] font-semibold text-[#334155] transition-colors hover:bg-slate-50 disabled:opacity-50 sm:min-h-0 sm:rounded-xl sm:py-1.5 sm:text-xs"
+                          >
+                            <ClipboardList className="h-3.5 w-3.5 shrink-0 text-[#4F46E5]" />
+                            <span>Draft</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={!primary}
+                            onClick={() => primary && setSelectedMarksheetId(primary.id)}
+                            aria-label={`View marks for ${subject.subjectName}`}
+                            className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-[#4F46E5] px-3 text-[11px] font-bold text-white transition-colors hover:bg-[#4338CA] disabled:opacity-50 sm:min-h-0 sm:rounded-xl sm:py-1.5 sm:text-xs"
+                          >
+                            <span>View marks</span>
+                            <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+                          </button>
+                        </div>
                       </div>
                     </div>
                   </article>
