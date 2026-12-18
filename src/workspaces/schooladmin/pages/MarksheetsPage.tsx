@@ -181,6 +181,7 @@ export function MarksheetsPage() {
     if (refreshing) return;
     setRefreshing(true);
     try {
+      await queryClient.invalidateQueries({ type: 'active' });
       await queryClient.refetchQueries({ type: 'active' });
     } finally {
       setRefreshing(false);

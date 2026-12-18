@@ -1,7 +1,6 @@
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, RefreshCw } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import type { NavItemConfig } from '../../constants/nav.js';
 import { SuppressPageHeadingContext } from '../ui/PageHeader.js';
 
@@ -31,19 +30,7 @@ export function SecondaryScreenTopbar({
   initialHistoryIndex = 0,
 }: SecondaryScreenTopbarProps) {
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const [refreshing, setRefreshing] = useState(false);
   const Icon = item.icon;
-
-  const handleRefresh = async () => {
-    if (refreshing) return;
-    setRefreshing(true);
-    try {
-      await queryClient.refetchQueries({ type: 'active' });
-    } finally {
-      setRefreshing(false);
-    }
-  };
 
   const goBack = () => {
     // `idx > 0` is not enough: after a deep link or reload the previous entry
@@ -75,18 +62,9 @@ export function SecondaryScreenTopbar({
       >
         <Icon size={15} strokeWidth={2.4} />
       </span>
-      <strong className="min-w-0 flex-1 truncate text-[13px] font-bold tracking-tight text-[#0F172A]">
+      <strong className="min-w-0 truncate text-[13px] font-bold tracking-tight text-[#0F172A]">
         {item.label}
       </strong>
-      <button
-        type="button"
-        onClick={() => void handleRefresh()}
-        disabled={refreshing}
-        aria-label={refreshing ? 'Refreshing data' : 'Refresh data'}
-        className="inline-flex h-8 w-8 flex-none items-center justify-center rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] text-[#536177] transition-colors hover:bg-[#F1F5F9] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F766E] disabled:cursor-not-allowed disabled:opacity-70"
-      >
-        <RefreshCw size={15} className={refreshing ? 'animate-spin' : ''} />
-      </button>
     </header>
   );
 }
