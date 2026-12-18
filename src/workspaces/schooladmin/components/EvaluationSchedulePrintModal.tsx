@@ -93,7 +93,7 @@ ${printThemeCssVars(THEME)}
 }
 .es-logo img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .es-school { flex: 1; min-width: 0; }
-.es-school-name { font-size: 13pt; line-height: 1.05; font-weight: 900; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.es-school-name { font-size: 14pt; line-height: 1.05; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .es-school-address { margin-top: 0.8mm; color: var(--print-on-dark); font-size: 6.4pt; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .es-school-meta { margin-top: 1.2mm; display: flex; gap: 5mm; font-size: 6.2pt; font-weight: 800; color: var(--print-on-dark); }
 .es-school-meta b { color: #fff; margin-right: 0.6mm; }

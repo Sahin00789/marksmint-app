@@ -85,7 +85,7 @@ ${printThemeCssVars(THEME)}
 }
 .hp-logo img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .hp-school { flex: 1; min-width: 0; }
-.hp-school-name { font-size: 15pt; line-height: 1.1; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hp-school-name { font-size: 16pt; line-height: 1.1; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hp-school-address {
   margin-top: 0.8mm; color: var(--print-on-dark); font-size: 8pt; font-weight: 500; line-height: 1.25;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;

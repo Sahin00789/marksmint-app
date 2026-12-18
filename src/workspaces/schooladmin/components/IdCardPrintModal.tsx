@@ -114,6 +114,7 @@ ${printThemeCssVars(THEME)}
 }
 .id-card__branch-divider .school-branch-chip {
   flex: 0 1 auto; max-width: 64%; padding: 0.12mm 0.85mm;
+  top: 0; vertical-align: baseline;
   font-size: 5.1pt; line-height: 1.05; letter-spacing: 0.01mm;
   border-width: 0.12mm; text-align: center;
 }
