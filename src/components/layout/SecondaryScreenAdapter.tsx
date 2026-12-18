@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, RefreshCw } from 'lucide-react';
 import type { NavItemConfig } from '../../constants/nav.js';
 import { SuppressPageHeadingContext } from '../ui/PageHeader.js';
 
@@ -62,9 +62,17 @@ export function SecondaryScreenTopbar({
       >
         <Icon size={15} strokeWidth={2.4} />
       </span>
-      <strong className="min-w-0 truncate text-[13px] font-bold tracking-tight text-[#0F172A]">
+      <strong className="min-w-0 flex-1 truncate text-[13px] font-bold tracking-tight text-[#0F172A]">
         {item.label}
       </strong>
+      <button
+        type="button"
+        onClick={() => navigate(0)}
+        aria-label="Refresh page"
+        className="inline-flex h-8 w-8 flex-none items-center justify-center rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] text-[#536177] transition-colors hover:bg-[#F1F5F9] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F766E]"
+      >
+        <RefreshCw size={15} />
+      </button>
     </header>
   );
 }
