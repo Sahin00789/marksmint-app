@@ -648,6 +648,8 @@ export interface ResultPreviewRow {
 
 export interface ExamResultPreview {
   examId: string;
+  /** Frozen examination name from the snapshot reference (overall payload only). */
+  examName?: string;
   classId: string;
   className: string;
   policyVersion: number;

@@ -1,7 +1,7 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { ArrowRight, ClipboardList, Download, FileText, Printer, RefreshCw } from 'lucide-react';
+import { ArrowRight, ClipboardList, Download, FileText, Printer } from 'lucide-react';
 import { ClassSelectorCard } from '../../../components/academic/ClassSelectorCard.js';
 import { ExamSelectorCard } from '../../../components/academic/ExamSelectorCard.js';
 import { Button } from '../../../components/ui/Button.js';
@@ -25,6 +25,7 @@ import { schoolApi } from '../../../services/endpoints/school.api.js';
 import { studentApi } from '../../../services/endpoints/students.api.js';
 import { useAuthStore } from '../../../stores/auth.store.js';
 import { useSelectionStore } from '../../../stores/selection.store.js';
+import { useTopbarActionsStore } from '../../../stores/topbar-actions.store.js';
 import type { ExamResultPreview, ExamSummary, PageEnvelope } from '../../../types/domain.js';
 import type {
   TabulationMarkEvaluation,
@@ -177,7 +178,7 @@ export function MarksheetsPage() {
   const [noticeError, setNoticeError] = useState<unknown>(null);
   const [refreshing, setRefreshing] = useState(false);
 
-  const handleRefresh = async () => {
+  const handleRefresh = useCallback(async () => {
     if (refreshing) return;
     setRefreshing(true);
     try {
@@ -186,7 +187,16 @@ export function MarksheetsPage() {
     } finally {
       setRefreshing(false);
     }
-  };
+  }, [queryClient, refreshing]);
+
+  // The refresh control lives in the sticky workspace topbar, not in page body.
+  useEffect(() => {
+    useTopbarActionsStore
+      .getState()
+      .setRefresh('marksheets', { onClick: handleRefresh, busy: refreshing });
+    return () => useTopbarActionsStore.getState().clearRefresh('marksheets');
+  }, [handleRefresh, refreshing]);
+
   const [noticeData, setNoticeData] = useState<NoticeBoardPdfData | null>(null);
   const [pdfBusy, setPdfBusy] = useState(false);
   const [pdfTask, setPdfTask] = useState<PdfTask>(null);
@@ -357,9 +367,9 @@ export function MarksheetsPage() {
         return [await marksheetsApi.printExam(examId, classId!, academicYearId)];
       }
       // Overall annual mark sheets come from the stored OVERALL_CLASS snapshot
-      // via its own route, not from the exam-wise print endpoints.
-      const preview = await marksheetsApi.printOverall(classId!, academicYearId);
-      return preview.rows.length > 0 ? [preview] : [];
+      // via its own route, not from the exam-wise print endpoints. The array is
+      // [overall aggregate, ...frozen exam snapshots].
+      return marksheetsApi.printOverall(classId!, academicYearId);
     },
     enabled: previewsReady,
     staleTime: 15_000,
@@ -706,19 +716,6 @@ export function MarksheetsPage() {
           breadcrumbs={[{ label: 'Academic Records' }, { label: 'Marksheets' }]}
           icon={FileText}
           iconAccent={SCREEN_ACCENTS.marksheets}
-          actions={
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => void handleRefresh()}
-              loading={refreshing}
-              aria-label="Refresh data"
-            >
-              <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
-              {refreshing ? 'Refreshing...' : 'Refresh'}
-            </Button>
-          }
         />
       </div>
 
@@ -815,12 +812,11 @@ export function MarksheetsPage() {
             previewsQuery.data.length === 0 && (
               <EmptyState
                 compact
-                title="No published exam results for this class"
+                title="No published overall snapshot for this class"
                 description={
                   <>
-                    The overall marksheet is assembled from published exam snapshots. Publish an
-                    exam result for this class, or select a class that already has published
-                    results.{' '}
+                    Publish an exam result for this class to generate its stored annual snapshot,
+                    or select a class that already has a published overall result.{' '}
                     <Link
                       to="/schooladmin/results"
                       className="inline-flex items-center gap-0.5 font-semibold text-[#0F766E] underline-offset-2 hover:underline"

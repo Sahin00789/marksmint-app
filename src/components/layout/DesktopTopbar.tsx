@@ -4,6 +4,7 @@ import type { NavItemConfig } from '../../constants/nav.js';
 import { ConnectionStatusBadge } from '../status/ConnectionStatus.js';
 import { NotificationBell } from '../notifications/NotificationBell.js';
 import { SchoolBranchChip } from '../profile/SchoolBranchChip.js';
+import { TopbarRefreshButton } from './TopbarRefreshButton.js';
 
 export interface DesktopTopbarProps {
   schoolName: string;
@@ -89,6 +90,8 @@ export const DesktopTopbar: React.FC<DesktopTopbarProps> = ({
         )}
 
         <ConnectionStatusBadge />
+
+        <TopbarRefreshButton />
 
         {/* Notification Bell */}
         <NotificationBell />

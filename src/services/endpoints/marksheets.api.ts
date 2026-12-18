@@ -10,8 +10,12 @@ export const marksheetsApi = {
         params: { examinationId, classId, academicYearId },
       }),
     ),
+  /**
+   * Returns `[overall, ...examSnapshots]`: the first preview is the stored
+   * OVERALL_CLASS aggregate and the rest are its frozen exam-wise snapshots.
+   */
   printOverall: (classId: string, academicYearId?: string) =>
-    unwrap<ExamResultPreview>(
+    unwrap<ExamResultPreview[]>(
       apiClient.get('/marksheets/print/overall', { params: { classId, academicYearId } }),
     ),
 };

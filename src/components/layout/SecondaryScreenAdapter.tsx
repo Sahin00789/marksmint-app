@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import type { NavItemConfig } from '../../constants/nav.js';
 import { SuppressPageHeadingContext } from '../ui/PageHeader.js';
+import { TopbarRefreshButton } from './TopbarRefreshButton.js';
 
 /** Browser history index, or 0 when the platform does not expose one. */
 export function getHistoryIndex(): number {
@@ -65,6 +66,9 @@ export function SecondaryScreenTopbar({
       <strong className="min-w-0 truncate text-[13px] font-bold tracking-tight text-[#0F172A]">
         {item.label}
       </strong>
+      <span className="ml-auto flex flex-none items-center">
+        <TopbarRefreshButton />
+      </span>
     </header>
   );
 }
