@@ -776,11 +776,11 @@ export const MarksManagementPage: React.FC = () => {
                         <div className="rounded-xl border border-[#E8EEF6] bg-[#FBFCFE] p-2.5 sm:p-3">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <p className="text-[10px] font-bold uppercase tracking-wide text-[#94A3B8]">
-                              Evaluations
+                              Evaluation status
                             </p>
                             <p className="text-[10px] font-semibold text-[#64748B]">
                               {subject.resolved}/{subject.totalSlots} entries
-                              {remainingEntries > 0 ? ` · ${remainingEntries} left` : ' · complete'}
+                              {remainingEntries > 0 ? ` · ${remainingEntries} left` : ' · all entered'}
                             </p>
                           </div>
 
