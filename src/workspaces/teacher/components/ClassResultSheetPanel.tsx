@@ -210,7 +210,7 @@ function ResultTable({
                 {ranksVisible && (
                   <td className="whitespace-nowrap px-3 py-2 text-center">
                     <span className="inline-flex h-7 min-w-7 items-center justify-center rounded-full bg-gradient-to-br from-[#0F766E] to-[#0D9488] px-1.5 font-mono text-[10px] font-black text-white shadow-sm">
-                      {row.rank ? `#${row.rank}${row.rankTied ? '*' : ''}` : '—'}
+                      {row.rank ? `#${row.rank}` : '-'}
                     </span>
                   </td>
                 )}
@@ -248,7 +248,7 @@ function ResultCards({
   return (
     <div className="space-y-3">
       {rows.map((row) => {
-        const rank = row.rank ? `#${row.rank}${row.rankTied ? '*' : ''}` : '—';
+        const rank = row.rank ? `#${row.rank}` : '-';
         return (
           <article
             key={row.studentId}
@@ -570,7 +570,7 @@ export function ClassResultSheetPanel() {
 
             {ranksVisible && (
               <p className="mt-2 px-1 text-[10px] text-[#64748B]">
-                * Ranks are taken from the published snapshot. Equal percentages share a rank.
+                * Ranks are taken from the published snapshot (percentage desc, roll no. tie-break).
               </p>
             )}
           </div>
