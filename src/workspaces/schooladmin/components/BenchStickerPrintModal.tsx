@@ -95,11 +95,6 @@ ${printThemeCssVars(THEME)}
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .bench-sticker__field--roll .bench-sticker__field-value { font-size: 15pt; color: var(--print-deep); }
-.bench-sticker__brandline {
-  flex: none; height: 4.5mm; padding: 0 1.4mm 0.5mm;
-  display: flex; align-items: flex-end; justify-content: center;
-}
-.bench-sticker__brand { flex: none; }
 ${SCHOOL_BRANCH_CHIP_CSS}
 .bench-sticker .school-branch-line { flex-wrap: nowrap; gap: 0.4mm; min-width: 0; }
 .bench-sticker .school-branch-chip {
@@ -111,8 +106,8 @@ ${SCHOOL_BRANCH_CHIP_CSS}
 
 const SHEET_CSS = `
 .a4-sticker-sheet {
-  width: 210mm; height: 297mm; padding: 6mm; box-sizing: border-box;
-  display: flex; align-items: center; justify-content: center;
+  width: 210mm; height: 297mm; padding: 4mm 6mm; box-sizing: border-box;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
   background: #fff; border: 1px solid #eef2f7; border-radius: 2mm;
   box-shadow: 0 12px 28px -14px rgba(15,23,42,.4);
   break-after: page; page-break-after: always;
@@ -122,6 +117,10 @@ const SHEET_CSS = `
   flex: 0 0 auto; display: grid;
   grid-template-columns: repeat(3, 64mm); grid-template-rows: repeat(7, 38mm);
   gap: 3mm; width: 198mm; height: 284mm;
+}
+.a4-sticker-sheet__foot {
+  flex: none; height: 3mm; margin-top: 1mm;
+  display: flex; align-items: center; justify-content: center;
 }
 `;
 
@@ -221,7 +220,6 @@ function buildStickerMarkup(student: AdmitCardStudent, options: StickerOptions):
         <div class="bench-sticker__field-value" title="${escapeHtml(student.rollNumber)}">${escapeHtml(student.rollNumber || '—')}</div>
       </div>
     </div>
-    <div class="bench-sticker__brandline">${marksMintLockupHtml('bench-sticker__brand', { heightMm: 3 })}</div>
   </div>`;
 }
 
@@ -231,6 +229,7 @@ function buildSheetMarkup(pageEntries: readonly StickerEntry[]): string {
     <div class="a4-sticker-sheet__grid">
       ${pageEntries.map((entry) => buildStickerMarkup(entry.student, entry.options)).join('')}
     </div>
+    <div class="a4-sticker-sheet__foot">${marksMintLockupHtml('a4-sticker-sheet__brand', { heightMm: 3 })}</div>
   </div>`;
 }
 
