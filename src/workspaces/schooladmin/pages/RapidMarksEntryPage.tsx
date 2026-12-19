@@ -251,13 +251,6 @@ export const RapidMarksEntryPage: React.FC = () => {
 
   const [setupOpen, setSetupOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
-  // Keep the student list visible on phones by default; it is the primary way to
-  // jump between students when the hardware keyboard is not available.
-  const [listOpen, setListOpen] = useState(
-    () =>
-      typeof window !== 'undefined' &&
-      Boolean(window.matchMedia?.('(max-width: 639px)').matches),
-  );
   const [draftReviewOpen, setDraftReviewOpen] = useState(false);
   const [draftClassId, setDraftClassId] = useState<string | undefined>(classId);
   const [draftExamId, setDraftExamId] = useState<string | undefined>(examId);
@@ -1081,16 +1074,6 @@ export const RapidMarksEntryPage: React.FC = () => {
           </div>
           <button
             type="button"
-            onClick={() => setListOpen((open) => !open)}
-            aria-label={listOpen ? 'Hide student list' : 'Show student list'}
-            aria-expanded={listOpen}
-            title={listOpen ? 'Hide student list' : 'Show student list'}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#E2E8F0] bg-white text-[#64748B] hover:bg-slate-50 hover:text-[#0F172A] sm:hidden"
-          >
-            <ClipboardList className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
             onClick={() => setShortcutsOpen(true)}
             aria-label="Keyboard shortcuts"
             title="Keyboard shortcuts"
@@ -1247,11 +1230,7 @@ export const RapidMarksEntryPage: React.FC = () => {
                   icon={ClipboardList}
                 />
               ) : (
-                <section
-                  className={`overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-sm ${
-                    listOpen ? '' : 'hidden sm:block'
-                  }`}
-                >
+                <section className="overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-sm">
                   <div className="flex items-center justify-between gap-3 border-b border-[#F1F5F9] px-4 py-3">
                     <div className="min-w-0">
                       <h2 className="text-xs font-extrabold text-[#0F172A]">Marks overview</h2>
