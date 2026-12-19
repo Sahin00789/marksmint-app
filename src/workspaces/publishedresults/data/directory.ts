@@ -59,31 +59,18 @@ export function toPublicSchools(directory: PublicDirectory): PublicSchool[] {
     activeAcademicYearId: school.activeAcademicYearId,
     activeAcademicYearName: school.activeAcademicYearName,
     info: school.info,
-    entries: [
-      ...school.examResults.map((entry) => ({
-        id: `exam:${entry.examinationId}:${entry.academicYearId}:${entry.classId}`,
-        type: 'EXAM' as const,
-        title: entry.examinationName,
-        academicYearId: entry.academicYearId,
-        academicYearName: entry.academicYearName,
-        examinationId: entry.examinationId,
-        classId: entry.classId,
-        className: entry.className,
-        publishedAt: entry.publishedAt,
-        requiresPin: entry.requiresPin,
-      })),
-      ...school.overallResults.map((entry) => ({
-        id: `overall:${entry.academicYearId}:${entry.classId}`,
-        type: 'OVERALL' as const,
-        title: 'Annual Consolidated Result',
-        academicYearId: entry.academicYearId,
-        academicYearName: entry.academicYearName,
-        classId: entry.classId,
-        className: entry.className,
-        publishedAt: entry.publishedAt,
-        requiresPin: entry.requiresPin,
-      })),
-    ],
+    entries: school.examResults.map((entry) => ({
+      id: `exam:${entry.examinationId}:${entry.academicYearId}:${entry.classId}`,
+      type: 'EXAM' as const,
+      title: entry.examinationName,
+      academicYearId: entry.academicYearId,
+      academicYearName: entry.academicYearName,
+      examinationId: entry.examinationId,
+      classId: entry.classId,
+      className: entry.className,
+      publishedAt: entry.publishedAt,
+      requiresPin: entry.requiresPin,
+    })),
   }));
 }
 

@@ -206,16 +206,27 @@ const RapidRow = memo(function RapidRow({
         isActive ? 'bg-indigo-50' : 'hover:bg-slate-50'
       }`}
     >
-      <td className="px-3 py-1.5 font-mono font-bold text-[#475569]">{item.rollNumber ?? '—'}</td>
-      <td className="truncate px-3 py-1.5 font-bold text-[#0F172A]">{item.studentName}</td>
+      <td className="whitespace-nowrap px-2 py-1 font-mono font-bold text-[#475569] sm:px-3 sm:py-1.5">
+        {item.rollNumber ?? '-'}
+      </td>
       <td
-        className={`px-3 py-1.5 text-right text-[11px] font-bold text-[#94A3B8] ${
+        className="truncate px-2 py-1 font-bold text-[#0F172A] sm:px-3 sm:py-1.5"
+        title={item.studentName}
+      >
+        {item.studentName}
+      </td>
+      <td
+        className={`whitespace-nowrap px-2 py-1 text-right text-[10px] font-bold text-[#94A3B8] sm:px-3 sm:py-1.5 sm:text-[11px] ${
           /^\d/.test(actualLabel) ? 'font-mono' : ''
         }`}
       >
         {actualLabel}
       </td>
-      <td className={`px-3 py-1.5 text-right font-extrabold ${/^\d/.test(label) ? 'font-mono' : ''} ${toneClass}`}>
+      <td
+        className={`whitespace-nowrap px-2 py-1 text-right font-extrabold sm:px-3 sm:py-1.5 ${
+          /^\d/.test(label) ? 'font-mono' : ''
+        } ${toneClass}`}
+      >
         {label}
       </td>
     </tr>
@@ -1278,20 +1289,20 @@ export const RapidMarksEntryPage: React.FC = () => {
                       <ClipboardList className="h-4 w-4 text-[#94A3B8]" />
                     </div>
                   </div>
-                  <div className="overflow-x-auto">
-                    <table className="w-full min-w-[380px] text-left text-xs">
-                      <thead className="bg-[#F8FAFC] text-[10px] font-bold uppercase tracking-wide text-[#94A3B8]">
+                  <div className="w-full">
+                    <table className="w-full table-fixed text-left text-[11px] sm:text-xs">
+                      <thead className="bg-[#F8FAFC] text-[9px] font-bold uppercase tracking-wide text-[#94A3B8] sm:text-[10px]">
                         <tr>
-                          <th className="w-16 px-3 py-1.5">Roll</th>
-                          <th className="px-3 py-1.5">Student</th>
+                          <th className="w-14 px-2 py-1 sm:w-16 sm:px-3 sm:py-1.5">Roll</th>
+                          <th className="px-2 py-1 sm:px-3 sm:py-1.5">Student</th>
                           <th
-                            className="px-3 py-1.5 text-right"
+                            className="w-14 px-2 py-1 text-right sm:w-16 sm:px-3 sm:py-1.5"
                             title={`Accepted ${evaluationLabel} marks on record (read-only)`}
                           >
                             Actual
                           </th>
                           <th
-                            className="px-3 py-1.5 text-right"
+                            className="w-14 px-2 py-1 text-right sm:w-16 sm:px-3 sm:py-1.5"
                             title={`Editable ${evaluationLabel} draft`}
                           >
                             Draft

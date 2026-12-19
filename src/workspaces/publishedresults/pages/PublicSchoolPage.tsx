@@ -190,9 +190,6 @@ export const PublicSchoolPage: React.FC = () => {
   const examGroups = groupPublishedEntries(
     scopedEntries.filter((entry) => entry.type === 'EXAM'),
   );
-  const overallGroups = groupPublishedEntries(
-    scopedEntries.filter((entry) => entry.type === 'OVERALL'),
-  );
 
   const classCount = new Set(scopedEntries.map((entry) => entry.classId)).size;
   const yearCount = academicYears.length;
@@ -336,7 +333,7 @@ export const PublicSchoolPage: React.FC = () => {
             <div className="min-w-0">
               <h2 className="text-sm font-bold text-[#0F172A]">Published results</h2>
               <p className="text-[11px] text-[#64748B]">
-                Select an examination or consolidated result to look up.
+                Select an examination result to look up.
               </p>
             </div>
             <div className="grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap sm:items-center">
@@ -401,13 +398,12 @@ export const PublicSchoolPage: React.FC = () => {
             <div className="flex items-start gap-2 rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC]/60 px-3 py-2.5 sm:items-center sm:px-3.5 sm:py-3">
               <FileCheck2 className="mt-0.5 h-4 w-4 shrink-0 text-[#94A3B8] sm:mt-0" />
               <p className="text-[12px] leading-snug text-[#64748B] sm:text-sm">
-                No published results yet — check back after this school publishes a result.
+                No published results yet - check back after this school publishes a result.
               </p>
             </div>
           ) : (
             <div className="space-y-3 sm:space-y-5">
               <PublishedGroupSection school={school} title="Examination results" groups={examGroups} />
-              <PublishedGroupSection school={school} title="Overall results" groups={overallGroups} />
             </div>
           )}
         </div>

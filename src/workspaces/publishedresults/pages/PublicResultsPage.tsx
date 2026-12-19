@@ -136,9 +136,6 @@ export const PublicResultsPage: React.FC = () => {
             const examGroups = groupPublishedEntries(
               school.entries.filter((entry) => entry.type === 'EXAM'),
             );
-            const overallGroups = groupPublishedEntries(
-              school.entries.filter((entry) => entry.type === 'OVERALL'),
-            );
 
             return (
               <section
@@ -189,13 +186,12 @@ export const PublicResultsPage: React.FC = () => {
                   <div className="flex items-center gap-2 px-4 py-4 sm:px-5">
                     <FileCheck2 className="h-4 w-4 shrink-0 text-[#94A3B8]" />
                     <p className="text-sm text-[#64748B]">
-                      No published results yet — check back after this school publishes a result.
+                      No published results yet - check back after this school publishes a result.
                     </p>
                   </div>
                 ) : (
                   <div className="space-y-4 p-4 sm:p-5">
                     <PublishedGroupSection school={school} title="Examination results" groups={examGroups} />
-                    <PublishedGroupSection school={school} title="Overall results" groups={overallGroups} />
                   </div>
                 )}
               </section>
